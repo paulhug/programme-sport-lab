@@ -202,3 +202,16 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - STUDY-RELIEF-TILES.md (GLO-30, SRTM, RGE ALTI ; aucun téléchargement).
 - `privacy/PrivacyDefaults` : heures option B, LocationPolicy, ResumeSnapshotStore (TTL 7 j). Façade/contrat **v6** (§13) — défauts à confirmer.
 - Tests à neuf : JVM 1 434 / 0 ; Robolectric 48 / 0 ; instrumentés compilés seulement. Reprise : requalification Work ; confirmation des défauts vie privée ; mesure GLO-30 optionnelle.
+
+
+## G15 — Préqualification adversariale famille 6 (11/10/2026 21:52–22:50 Paris)
+- Départ `64aaee4`. Correctifs dans `ceab95a`. Dossier : `docs/grok/QUALIFICATION-FAMILY6.md`. Contrat v7 (§14).
+- Défauts corrigés :
+  - GEO-STORE-04 (Work : temporaires en lien symbolique) ;
+  - D-STORE-04 (concurrence entre instances et entre processus) ;
+  - D-NAV-01 (raccourci) ;
+  - D-NAV-02 (demi-tour) ;
+  - D-PRIV-01 (`toString`).
+- Mutation : 27 mutants manuels, 24 tués, 3 équivalents justifiés.
+- Suites fraîches après v7 : JVM 1457 tests, 0 échec ; Robolectric 48 tests, 0 échec ; tests instrumentés compilés seulement.
+- Point de reprise : attendre la requalification Work de `ceab95a` et des commits suivants ; aucune autre famille commencée.

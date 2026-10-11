@@ -35,3 +35,6 @@ Aucun élément ABSENT ni PARTIEL côté moteur après G13. Bancs : voir CLOSURE
 
 | Style carte et surcouche (G14) | OK (candidat visuel Claude) | docs/grok/maplibre/outdoor-style.json, RouteOverlay, MvtInspect | MapStyleTest (4) ; 1 | Claude : visuel ; Work : polices PBF, rendu |
 | Courbes / ombrage | Faisabilité documentée | STUDY-RELIEF-TILES.md | — | Non bloquant ; mesure GLO-30 possible |
+
+
+> G15 (préqualification) : voir QUALIFICATION-FAMILY6.md. Guidage : ré-accrochage `REJOINED` et demi-tour réel (v7). Magasins : verrou de dossier et temporaires sans suivi de lien.
