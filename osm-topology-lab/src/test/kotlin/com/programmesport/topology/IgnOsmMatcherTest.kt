@@ -133,4 +133,19 @@ class IgnOsmMatcherTest {
         assertEquals(null, m.referencedWay)
         assertEquals(listOf(1L, 2L), m.referencingWays)
     }
+
+    @Test
+    fun `pont au-dessus de l etape - croisement ponctuel jamais candidat, voie parallele sous le pont oui`() {
+        val cov = IgnOsmMatcher.Coverage(43.9, 5.9, 44.1, 6.1)
+        val road = listOf(GeoPoint(44.0, 6.0), GeoPoint(44.0, 6.003))                      // ~240 m d'est en ouest
+        val step = IgnOsmMatcher.IgnStep("TRONROUT0000000000000042", "Route à 1 chaussée", null, road)
+        val bridge = IgnOsmMatcher.OsmWay(1, listOf(GeoPoint(43.999, 6.0015), GeoPoint(44.001, 6.0015)), mapOf("highway" to "path", "bridge" to "yes", "layer" to "1"))
+        val same = IgnOsmMatcher.OsmWay(2, road.map { it.copy(lat = it.lat + 2 / 111_195.0) }, mapOf("highway" to "tertiary"))
+        val m = IgnOsmMatcher.match(listOf(step), listOf(bridge, same), cov).single()
+        assertEquals(Kind.GEOMETRIC_CANDIDATE, m.kind)
+        assertEquals(2L, m.candidates.single().wayId)
+        assertFalse(m.identityProven)
+        val only = IgnOsmMatcher.match(listOf(step), listOf(bridge), cov).single()
+        assertEquals(Kind.NO_CANDIDATE, only.kind)
+    }
 }
