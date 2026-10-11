@@ -1,0 +1,105 @@
+package com.programmesport.topology
+
+import com.programmesport.GeoPoint
+import kotlin.math.cos
+import kotlin.math.hypot
+
+/**
+ * Rapprochement IGN BD TOPO (étapes d'itinéraire, identifiant `cleabs`) ↔ voies OSM, SANS jamais déduire
+ * une identité de la proximité (mandat §3.A ; OsmTopologyEvidence : « IGN CLEABS, nearby lines and relation
+ * ordering are never silently converted into OSM IDs »).
+ *
+ * - [Kind.EXPLICIT_REFERENCE] : une voie OSM porte la valeur `cleabs` dans un tag explicite. Seul cas où
+ *   [Match.identityProven] est vrai ; c'est la source OSM qui l'affirme, pas ce code.
+ * - [Kind.GEOMETRIC_CANDIDATE] / [Kind.AMBIGUOUS] : voies proches (écart maximal mesuré ≤ tolérance).
+ *   Ce sont des CANDIDATES : utiles pour signaler un désaccord d'attributs ou chercher une preuve, jamais
+ *   pour transférer des attributs comme s'il s'agissait du même tronçon.
+ * - [Kind.NO_CANDIDATE] : extrait OSM couvrant l'étape mais aucune voie assez proche.
+ * - [Kind.OUT_OF_COVERAGE] : l'étape sort de l'emprise de l'extrait OSM : on ne sait pas.
+ */
+object IgnOsmMatcher {
+    data class IgnStep(val cleabs: String, val nature: String?, val accesPieton: String?, val geometry: List<GeoPoint>)
+    data class OsmWay(val id: Long, val geometry: List<GeoPoint>, val tags: Map<String, String>)
+    data class Coverage(val south: Double, val west: Double, val north: Double, val east: Double) {
+        fun contains(p: GeoPoint) = p.lat in south..north && p.lon in west..east
+    }
+
+    enum class Kind { EXPLICIT_REFERENCE, GEOMETRIC_CANDIDATE, AMBIGUOUS, NO_CANDIDATE, OUT_OF_COVERAGE, INVALID_STEP }
+    enum class Category { ROAD, TRACK, PATH, OTHER, UNKNOWN }
+
+    data class Candidate(val wayId: Long, val maxOffsetM: Double, val meanOffsetM: Double, val osmCategory: Category, val categoryConflict: Boolean)
+
+    data class Match(val step: IgnStep, val kind: Kind, val candidates: List<Candidate>, val referencedWay: Long?) {
+        val identityProven: Boolean get() = kind == Kind.EXPLICIT_REFERENCE
+        val ignCategory: Category get() = ignCategory(step.nature)
+    }
+
+    /** Valeurs `nature` observées dans les réponses IGN des fixtures ; le reste est OTHER, jamais deviné. */
+    fun ignCategory(nature: String?): Category = when (nature?.trim()?.lowercase()) {
+        null, "" -> Category.UNKNOWN
+        "route à 1 chaussée", "route à 2 chaussées", "route empierrée", "bretelle", "rond-point", "type autoroutier" -> Category.ROAD
+        "chemin" -> Category.TRACK
+        "sentier", "escalier" -> Category.PATH
+        else -> Category.OTHER
+    }
+
+    fun osmCategory(highway: String?): Category = when (highway) {
+        null -> Category.UNKNOWN
+        "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "service",
+        "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" -> Category.ROAD
+        "track" -> Category.TRACK
+        "path", "footway", "steps", "bridleway", "cycleway", "pedestrian" -> Category.PATH
+        else -> Category.OTHER
+    }
+
+    fun match(steps: List<IgnStep>, ways: List<OsmWay>, coverage: Coverage, toleranceM: Double = 8.0): List<Match> {
+        require(toleranceM > 0 && toleranceM <= 50) { "tolérance bornée : la proximité n'est qu'un indice" }
+        val byRef = HashMap<String, Long>()
+        ways.forEach { w -> w.tags.values.forEach { v -> v.split(';').forEach { byRef.putIfAbsent(it.trim(), w.id) } } }
+        return steps.map { step ->
+            if (step.geometry.size < 2 || step.geometry.any { !it.valid() }) return@map Match(step, Kind.INVALID_STEP, emptyList(), null)
+            byRef[step.cleabs]?.takeIf { step.cleabs.isNotBlank() }?.let { return@map Match(step, Kind.EXPLICIT_REFERENCE, emptyList(), it) }
+            if (!step.geometry.all { coverage.contains(it) }) return@map Match(step, Kind.OUT_OF_COVERAGE, emptyList(), null)
+            val probes = densify(step.geometry, 5.0)
+            val ign = ignCategory(step.nature)
+            val candidates = ways.mapNotNull { w ->
+                if (w.geometry.size < 2) return@mapNotNull null
+                val offsets = probes.map { distanceToPolyline(it, w.geometry) }
+                val max = offsets.max()
+                if (max > toleranceM) return@mapNotNull null
+                val osm = osmCategory(w.tags["highway"])
+                Candidate(w.id, max, offsets.average(), osm, ign !in setOf(Category.UNKNOWN, Category.OTHER) && osm !in setOf(Category.UNKNOWN, Category.OTHER) && ign != osm)
+            }.sortedBy { it.maxOffsetM }
+            val kind = when (candidates.size) { 0 -> Kind.NO_CANDIDATE; 1 -> Kind.GEOMETRIC_CANDIDATE; else -> Kind.AMBIGUOUS }
+            Match(step, kind, candidates, null)
+        }
+    }
+
+    private fun densify(line: List<GeoPoint>, stepM: Double): List<GeoPoint> = buildList {
+        line.zipWithNext().forEach { (a, b) ->
+            val n = maxOf(1, (planar(a, b) / stepM).toInt())
+            for (i in 0 until n) add(GeoPoint(a.lat + (b.lat - a.lat) * i / n, a.lon + (b.lon - a.lon) * i / n))
+        }
+        add(line.last())
+    }
+
+    private const val M_PER_DEG = 111_195.0
+    private fun planar(a: GeoPoint, b: GeoPoint): Double {
+        val k = cos(Math.toRadians((a.lat + b.lat) / 2))
+        return hypot((b.lon - a.lon) * M_PER_DEG * k, (b.lat - a.lat) * M_PER_DEG)
+    }
+
+    /** Distance (m) d'un point à une polyligne, projection locale équirectangulaire (échelle d'une étape). */
+    fun distanceToPolyline(p: GeoPoint, line: List<GeoPoint>): Double {
+        val k = cos(Math.toRadians(p.lat))
+        var best = Double.POSITIVE_INFINITY
+        line.zipWithNext().forEach { (a, b) ->
+            val ax = (a.lon - p.lon) * M_PER_DEG * k; val ay = (a.lat - p.lat) * M_PER_DEG
+            val dx = (b.lon - a.lon) * M_PER_DEG * k; val dy = (b.lat - a.lat) * M_PER_DEG
+            val sq = dx * dx + dy * dy
+            val t = if (sq == 0.0) 0.0 else (-(ax * dx + ay * dy) / sq).coerceIn(0.0, 1.0)
+            best = minOf(best, hypot(ax + dx * t, ay + dy * t))
+        }
+        return best
+    }
+}
