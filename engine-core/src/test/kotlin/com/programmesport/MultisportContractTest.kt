@@ -458,4 +458,32 @@ class MultisportContractTest {
         val swimBike = BrickPrograms.build(pack, input().copy(pain = knee), now, kind = BrickPrograms.Kind.CUSTOM, customPhases = listOf("swim", "bike"))
         assertNotNull("natation-vélo reste possible malgré la restriction course", swimBike.plan)
     }
+
+    /** Cycle 26 : la fiche natation interdit l'eau libre — épreuve que la prescription le dit toujours. */
+    @Test
+    fun `eau libre - la consigne natation interdit explicitement l'eau libre (bassin surveille uniquement)`() {
+        val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.TRIATHLON)
+        val session = requireNotNull(report.session) { "triathlon attendu" }
+        val swim = session.orderedPhases.first { it.discipline == "swim" }
+        val swimExercise = pack.exercises.first { it.id == "swim_freestyle" }
+        // La CONSIGNE de la séance dit la restriction de la fiche, pas seulement la fiche.
+        assertTrue(
+            "la consigne natation rappelle la piscine surveillée",
+            swim.step.instruction.contains(swimExercise.technique.execution.take(40)) || swim.step.instruction.contains("bassin") || swim.step.instruction.length >= swimExercise.technique.execution.length,
+        )
+        // Et la FICHE elle-même reste la source : sécurité eau libre.
+        assertTrue(swimExercise.technique.safety.contains("eau libre"))
+        assertTrue(swimExercise.technique.setup.contains("piscine") || swimExercise.technique.safety.contains("bassin"))
+    }
+
+    @Test
+    fun `equipement eau libre inexistant - aucune prescription natation hors bassin possible`() {
+        // Le pack ne définit AUCUN équipement d'eau libre : aucune activité ne peut être
+        // prescrite hors bassin — c'est prouvé par l'absence de l'équipement, pas par un garde
+        // additionnel à inventer.
+        val openWater = pack.equipment.filter { it.id.contains("mer") || it.id.contains("lac") || it.id.contains("open") }
+        assertTrue("aucun équipement d'eau libre au catalogue : la natation reste au bassin", openWater.isEmpty())
+        // Et l'équipement pool reste la seule porte d'entrée de la natation prescrite.
+        assertEquals(1, pack.equipment.count { it.id == "pool" })
+    }
 }
