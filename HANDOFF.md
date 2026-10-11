@@ -19,11 +19,11 @@
 ### Checkpoint 14 — `47a23eb7b8254a7ad84f54bef0c923df04de7dd0` (11/10/2026) : BikeReferences — références vélo fondées (lacune n°2)
 
 - HEAD réel : `47a23eb7b8254a7ad84f54bef0c923df04de7dd0` sur `mistral/sport-2027`, arbre propre, push vérifié.
-- Manque métier démontré : la phase vélo n'était prescrite qu'en durée (correct mais incomplet) ;  existaient sans aucune source de vérité pour les remplir — aucune référence vélo n'existait dans le moteur.
-- Code et tests :  — une référence vélo est une **sortie mesurée déclarée** (date de réalisation + durée + distance, toutes positives ; watts uniquement si capteur déclaré, aucune conversion vitesse→watts) ; fenêtre 28 j (même règle que le test course) ; vitesse = la mesure elle-même, bornée 3–60 km/h (hors bornes = donnée invalide) ; périmée/absente → durée seule avec **raison dite** (« aucune vitesse n'est inventée »).  accepte  et porte la vitesse chiffrée dans la consigne ET les métriques de session.
+- Manque métier démontré : la phase vélo n'était prescrite qu'en durée (correct mais incomplet) ; les métriques km/h/watts existaient dans `PhaseMetrics` sans aucune source de vérité pour les remplir — aucune référence vélo n'existait dans le moteur.
+- Code et tests : `BikeReferences.kt` — une référence vélo est une **sortie mesurée déclarée** (date de réalisation + durée + distance, toutes positives ; watts uniquement si capteur déclaré, aucune conversion vitesse→watts) ; fenêtre 28 j (même règle que le test course) ; vitesse = la mesure elle-même, bornée 3–60 km/h (hors bornes = donnée invalide) ; périmée/absente → durée seule avec **raison dite** (« aucune vitesse n'est inventée »). `BrickPrograms` accepte `declaredRides` et porte la vitesse chiffrée dans la consigne ET les métriques de session.
 - Contre-tests (7 verts) : vitesse calculée de la mesure ; watts seulement si déclarés ; périmée ignorée avec raison ; la plus récente retenue ; durée/distance/puissance nulles refusées à la construction ; vitesse implausible (500 km/h) refusée ; dans le brick : consigne avec vitesse chiffrée fondée ou durée seule avec raison, métriques cohérentes.
 - Preuve : JVM 1 107 tests engine-core, 0 échec (7 nouveaux, hérités rejoués) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
-- Pour Work :  = le contrat de saisie d'une sortie vélo mesurée (durée+distance obligatoires, date de réalisation, watts optionnels) ;  rend la référence ou la raison exacte.
+- Pour Work : `DeclaredRide` = le contrat de saisie d'une sortie vélo mesurée (durée+distance obligatoires, date de réalisation, watts optionnels) ; `BikeReferences.applicable` rend la référence ou la raison exacte.
 - Prochain cycle choisi : contre-épreuves d'adjacence des transitions et bornes de métriques invalides (MISSION §2, lacune n°4 qualité).
 
 ### Checkpoint 13 — `ca9bc66` (11/10/2026) : MultisportJournal — boucle correction par phase (lacune n°3 du HANDOFF, scénario B de la MISSION)
