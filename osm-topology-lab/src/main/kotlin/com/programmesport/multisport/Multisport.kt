@@ -42,6 +42,9 @@ data class Segment(
     val declaredDistanceM: Double? = null,
     /** Contraintes connues (fermeture, horaires, combinaison…), texte de la source. */
     val constraints: List<String> = emptyList(),
+    /** Profil d'altitude échantillonné d'une autre source (ex. RGE ALTI) quand la géométrie n'en porte pas. */
+    val elevationProfile: List<GeoPoint> = emptyList(),
+    val elevationSource: String? = null,
 ) {
     init { require(id.isNotBlank()); require(geometry.all { s -> s.all { it.valid() } }) }
     val label: String get() = customLabel?.takeIf { it.isNotBlank() } ?: discipline.fr
@@ -140,13 +143,15 @@ object Multisport {
             }
             val pts = s.geometry.flatten()
             val rel = s.discipline.reliefRelevant && pts.isNotEmpty()
-            val asc = if (rel) s.geometry.map { RouteMath.ascent(it) }.let { l -> if (l.all { a -> a != null }) l.sumOf { a -> a!! } else null } else null
-            val desc = if (rel) s.geometry.map { RouteMath.ascent(it.reversed()) }.let { l -> if (l.all { a -> a != null }) l.sumOf { a -> a!! } else null } else null
+            fun sum(f: (List<GeoPoint>) -> Double?) = s.geometry.map(f).let { l -> if (l.all { a -> a != null }) l.sumOf { a -> a!! } else null }
+            // Altitudes portées par la géométrie d'abord ; sinon profil échantillonné complet (source indiquée), sinon inconnu.
+            val asc = if (!rel) null else sum { RouteMath.ascent(it) } ?: s.elevationProfile.takeIf { it.size >= 2 }?.let { RouteMath.ascent(it) }
+            val desc = if (!rel) null else sum { RouteMath.ascent(it.reversed()) } ?: s.elevationProfile.takeIf { it.size >= 2 }?.let { RouteMath.ascent(it.reversed()) }
             if (rel && asc == null) out += Finding(Kind.RELIEF_UNKNOWN, s.id, null, null, "${s.label} : altitudes absentes ou partielles, dénivelé inconnu")
             if (len != null && s.declaredDistanceM != null && kotlin.math.abs(len - s.declaredDistanceM) > maxOf(100.0, 0.05 * s.declaredDistanceM))
                 out += Finding(Kind.DECLARED_DISTANCE_DIFFERS, s.id, null, len - s.declaredDistanceM, "${s.label} : ${"%.2f".format(java.util.Locale.ROOT, len / 1000)} km mesurés pour ${"%.2f".format(java.util.Locale.ROOT, s.declaredDistanceM / 1000)} km annoncés")
             SegmentReport(s.id, i, s.discipline, s.label, s.origin, len, asc, desc, s.discipline.reliefRelevant, s.declaredDistanceM,
-                listOfNotNull(s.source), s.constraints)
+                listOfNotNull(s.source, s.elevationSource), s.constraints)
         }
         val trs = it.transitions.mapIndexed { i, t ->
             val a = it.segments[i]; val b = it.segments[i + 1]; val end = last(a); val start = first(b)
@@ -173,6 +178,7 @@ object Multisport {
 
     // ---------- Fraîcheur et éditions ----------
     fun segmentKey(s: Segment): String = sha(buildString {
+        append(s.elevationProfile.size).append(s.elevationSource).append('|')
         append(s.discipline.name).append('|').append(s.customLabel).append('|').append(s.origin.name)
         s.geometry.forEach { seg -> append('['); seg.forEach { p -> append(p.lat).append(',').append(p.lon).append(',').append(p.elevation).append(';') }; append(']') }
     })
@@ -220,7 +226,7 @@ object Multisport {
             ascentM = s.geometry.map { RouteMath.ascent(it) }.let { l -> if (l.all { a -> a != null }) l.sumOf { a -> a!! } else null },
             mode = if (travel == TravelMode.RUN) RunMode.EASY else RunMode.EASY, source = s.source ?: "multisport", computedAt = computedAt,
             segments = s.geometry.filter { it.isNotEmpty() }, imported = s.origin == GeometryOrigin.IMPORTED, closed = false,
-            travel = travel, shape = RouteShape.ORDERED)
+            travel = travel, shape = RouteShape.ORDERED, elevationProfile = s.elevationProfile)
     }
 
     /** Préparation hors ligne : un plan par segment (eau comprise : fond de carte autour du plan d'eau). */

@@ -55,6 +55,8 @@ object MultisportGpx {
         if (omittedT.isNotEmpty()) notes += "Transitions sans emplacement non écrites (${omittedT.size})."
         if (r.findings.any { f -> f.kind == Multisport.Kind.GAP_INCOMPLETE || f.kind == Multisport.Kind.INTERNAL_GAP }) notes += "Lacunes conservées telles quelles : aucun raccord ajouté."
         if (it.transitions.any { t -> t.userDurationS != null }) notes += "Durées de transition non exportées : GPX n'a pas d'élément pour elles."
+        if (it.segments.any { s -> s.elevationProfile.isNotEmpty() && s.geometry.flatten().any { p -> p.elevation == null } })
+            notes += "Relief échantillonné à part (IGN) non exporté : après réimport, le dénivelé de ces segments redevient inconnu."
         notes += "La discipline est écrite dans <type> (GPX 1.1) ; d'autres applications peuvent l'ignorer."
         return Written(sb.toString().toByteArray(), omittedS, omittedT, notes)
     }

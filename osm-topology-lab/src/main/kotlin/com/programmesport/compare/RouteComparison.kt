@@ -59,7 +59,13 @@ object RouteComparison {
         val diff = mutableListOf<String>(); val unknown = mutableListOf<String>(); val verify = mutableListOf<String>()
         if (!match) diff += "Les deux variantes ne relient pas les mêmes points (écart > ${ENDPOINT_TOLERANCE_M.toInt()} m) : comparaison indicative seulement."
         val dl = fb.lengthM - fa.lengthM
-        diff += "« ${fb.label} » est ${if (dl >= 0) "plus longue" else "plus courte"} de ${"%.0f".format(kotlin.math.abs(dl))} m (${"%.0f".format(fa.lengthM)} m contre ${"%.0f".format(fb.lengthM)} m)."
+        val samePath = a.route.points.size == b.route.points.size && a.route.points.zip(b.route.points).all { (p, q) -> RouteMath.distance(p, q) < 1.0 }
+        // Défaut corrigé (cycle A) : « plus longue de 0 m » pour deux variantes identiques.
+        diff += when {
+            samePath -> "Tracés identiques : « ${fb.label} » ne change rien par rapport à « ${fa.label} » (${"%.0f".format(fa.lengthM)} m)."
+            kotlin.math.abs(dl) < 1.0 -> "Même longueur (${"%.0f".format(fa.lengthM)} m) mais tracés différents."
+            else -> "« ${fb.label} » est ${if (dl >= 0) "plus longue" else "plus courte"} de ${"%.0f".format(kotlin.math.abs(dl))} m (« ${fa.label} » ${"%.0f".format(fa.lengthM)} m, « ${fb.label} » ${"%.0f".format(fb.lengthM)} m)."
+        }
         if (fa.ascentM != null && fb.ascentM != null)
             diff += "Dénivelé positif : ${"%.0f".format(fa.ascentM)} m (« ${fa.label} ») contre ${"%.0f".format(fb.ascentM)} m (« ${fb.label} »)."
         listOf(fa, fb).forEach { f ->
