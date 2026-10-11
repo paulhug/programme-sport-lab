@@ -44,3 +44,10 @@ Statut : **candidats testés en JVM hôte uniquement** (aucun essai Android/Gala
 
 ## 5. Lumière du jour
 `SunlightWindows` (Mistral, `b176c31`) conservé tel quel. Matériau de décision : `REVIEW-SUNLIGHTWINDOWS.md` (écart NOAA max 1,02 min sur 16 lieux × 73 jours ; défaut « départ après le coucher » ; mention BSD-2 suncalc à arbitrer). Questions pour Claude/Work : (1) une seule implémentation (`OutdoorPreparation` ou `SunlightWindows`) ; (2) correction du défaut nuit par son propriétaire ; (3) libellés. Aucune implémentation concurrente côté Grok.
+
+
+## Android (jalon 8)
+Adaptateurs candidats dans `outdoor-android-probe/src/main/kotlin/com/programmesport/probe/` : `AndroidGpxFiles` (lecture
+ContentResolver bornée, refus ≠ erreur E/S, export atomique) et `CancellablePipeline` (annulation coopérative, jeton de
+fraîcheur capturé à la soumission). Contrat hôte : `RouteHostContractTest` (`RouteComputationHost`). Détails et niveaux de
+preuve : `ANDROID-PROBE.md`.

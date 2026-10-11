@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.programmesport.probe.RouteHostContractTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-10-11T13:38:18.599Z" hostname="grok-bot-vm-478409253" time="4.827">
+  <properties/>
+  <testcase name="soumissions_successives_seule_la_derniere_compte[34]" classname="com.programmesport.probe.RouteHostContractTest" time="1.488"/>
+  <testcase name="edition_pendant_le_calcul_rien_de_perime_publie[34]" classname="com.programmesport.probe.RouteHostContractTest" time="0.049"/>
+  <testcase name="un_calcul_publie_un_rapport[34]" classname="com.programmesport.probe.RouteHostContractTest" time="0.038"/>
+  <testcase name="annulation_rien_publie_apres[34]" classname="com.programmesport.probe.RouteHostContractTest" time="0.015"/>
+  <testcase name="soumissions_successives_seule_la_derniere_compte" classname="com.programmesport.probe.RouteHostContractTest" time="2.701"/>
+  <testcase name="edition_pendant_le_calcul_rien_de_perime_publie" classname="com.programmesport.probe.RouteHostContractTest" time="0.047"/>
+  <testcase name="un_calcul_publie_un_rapport" classname="com.programmesport.probe.RouteHostContractTest" time="0.029"/>
+  <testcase name="annulation_rien_publie_apres" classname="com.programmesport.probe.RouteHostContractTest" time="0.013"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

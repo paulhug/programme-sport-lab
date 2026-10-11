@@ -18,7 +18,11 @@ object CancellablePipeline {
         data class Stale(val computedFor: String, val current: String) : Result
     }
 
-    fun run(input: OutdoorPipeline.Input, isCancelled: () -> Boolean, currentFingerprint: () -> String?): Result {
+    /**
+     * [submittedFor] : empreinte de la demande hôte capturée à la soumission (pas celle de la trace importée,
+     * qui diffère par construction : nom, mode par défaut…). Publication seulement si elle est toujours courante.
+     */
+    fun run(input: OutdoorPipeline.Input, submittedFor: String?, isCancelled: () -> Boolean, currentFingerprint: () -> String?): Result {
         if (isCancelled()) return Result.Cancelled
         val routes = GpxImport.parse(input.gpx, input.importedAt.toEpochMilli())
         if (isCancelled()) return Result.Cancelled
@@ -29,8 +33,7 @@ object CancellablePipeline {
         }
         if (isCancelled()) return Result.Cancelled
         val now = currentFingerprint()
-        val computed = reports.firstOrNull()?.fingerprint
-        if (now != null && computed != null && now != computed) return Result.Stale(computed, now)
+        if (now != null && submittedFor != null && now != submittedFor) return Result.Stale(submittedFor, now)
         return Result.Done(reports)
     }
 

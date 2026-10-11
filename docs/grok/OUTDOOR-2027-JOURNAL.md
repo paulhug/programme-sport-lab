@@ -195,3 +195,15 @@ Reprise : HEAD local = distant = `3447d70`, rien de non publié, aucun commit é
 
 ## 15. Point de reprise
 Plus rien de réalisable dans le labo sans décision : migrations heures GPX (Work), libellés et affichage (Claude), essais Galaxy (protocole INTEGRATION-WORK §4), licence FIT (propriétaire). Matrice §13 toujours valable, complétée : heures reçues = **candidat prêt**, offline long tracé = **fait (découpe)**, intégration = **exemple exécutable**.
+
+## Jalon 8 — validation Android (`outdoor-android-probe`) — 11/10/2026
+
+Voir `docs/grok/ANDROID-PROBE.md`. Niveaux atteints : 1 JVM, 2 compilation Android (APK de test dexé), 3 Robolectric (22 exécutions,
+SDK 34 + 36). Niveau 4 **non atteint** : KVM imbriqué de la machine de travail fait planter le noyau à la création du vCPU (preuve
+conservée). Candidat CI inactif `docs/grok/ci/android-emulator-probe.yml.candidate`.
+Environnement : Android SDK cmdline-tools dans `~/android-sdk` (platform 37.0, build-tools 37.0.0, emulator 37.2.12, image API 34
+default x86_64), JDK 17 (`~/tools/jdk17`) + JDK 21 (`~/tools/jdk21`, pour Robolectric SDK 36).
+
+**Point de reprise** : `JAVA_HOME=~/tools/jdk21 ANDROID_HOME=~/android-sdk gradle --dependency-verification=strict
+-Porg.gradle.java.installations.paths=~/tools/jdk17 :outdoor-android-probe:testDebugUnitTest :outdoor-android-probe:assembleDebugAndroidTest`.
+Prochaine étape possible uniquement hors de cette machine : `connectedDebugAndroidTest` sur émulateur KVM fonctionnel ou appareil.

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.programmesport.probe.OutdoorProbeTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-10-11T13:38:23.431Z" hostname="grok-bot-vm-478409253" time="4.952">
+  <properties/>
+  <testcase name="gros_volume_20000_points_import_profil_pentes[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.364"/>
+  <testcase name="gpx_hostile_ou_illisible_refus_ou_erreur_ES_distincts[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.037"/>
+  <testcase name="gpx_fichiers_Android_aller_retour_sans_changement_silencieux[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.039"/>
+  <testcase name="annulation_resultat_perime_editions_successives[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.401"/>
+  <testcase name="pipeline_bout_en_bout_run52_et_velo_210_km[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.708"/>
+  <testcase name="milliers_de_voies_matcher_et_topologie_monde[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.964"/>
+  <testcase name="heures_recues_et_modes_apres_import[34]" classname="com.programmesport.probe.OutdoorProbeTest" time="0.013"/>
+  <testcase name="gros_volume_20000_points_import_profil_pentes" classname="com.programmesport.probe.OutdoorProbeTest" time="0.283"/>
+  <testcase name="gpx_hostile_ou_illisible_refus_ou_erreur_ES_distincts" classname="com.programmesport.probe.OutdoorProbeTest" time="0.031"/>
+  <testcase name="gpx_fichiers_Android_aller_retour_sans_changement_silencieux" classname="com.programmesport.probe.OutdoorProbeTest" time="0.028"/>
+  <testcase name="annulation_resultat_perime_editions_successives" classname="com.programmesport.probe.OutdoorProbeTest" time="0.339"/>
+  <testcase name="pipeline_bout_en_bout_run52_et_velo_210_km" classname="com.programmesport.probe.OutdoorProbeTest" time="0.649"/>
+  <testcase name="milliers_de_voies_matcher_et_topologie_monde" classname="com.programmesport.probe.OutdoorProbeTest" time="1.075"/>
+  <testcase name="heures_recues_et_modes_apres_import" classname="com.programmesport.probe.OutdoorProbeTest" time="0.012"/>
+  <system-out><![CDATA[PROBE GPX 20 000 points : 1123 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] import GPX 20 000 points (ContentResolver) : 98.0 ms, tas avant 109324 Ko, tas fin 164216 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] RouteIndex+RouteProfile+GradeSections 20 000 points : 54.3 ms, tas avant 110643 Ko, tas fin 117299 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] ElevationQuality 20 000 points : 13.5 ms, tas avant 110646 Ko, tas fin 115844 Ko
+PROBE 20k : couverture 1.0, sections 17, lacunes [], profil 0
+PROBE hostile dtd → Refused(reasonFr=GPX refusé : utiliser un fichier UTF-8 sans DTD ni entité externe)
+PROBE hostile tronque → Refused(reasonFr=GPX illisible : structure XML invalide)
+PROBE hostile nan → Refused(reasonFr=Coordonnée GPX invalide)
+PROBE hostile vide → Refused(reasonFr=GPX illisible : structure XML invalide)
+PROBE environnement : Robolectric/JVM hôte (SDK simulé 34)
+PROBE aller-retour : points 621 → 621, segments [350, 271] → [350, 271], premiers z [1652.24, 1652.08, 1651.81] → [1652.2, 1652.1, 1651.8]
+PROBE [Robolectric/JVM hôte (SDK simulé 34)] tas avant/après 30 pipelines : 108121 → 107646 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] OutdoorPipeline run52 (7,9 km, IGN + RGE ALTI) : 46.1 ms, tas avant 107916 Ko, tas fin 126348 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] BicycleRoutes.parse 210 km : 54.5 ms, tas avant 109863 Ko, tas fin 134951 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] OutdoorPipeline vélo 210 km (BRouter) : 428.1 ms, tas avant 109616 Ko, tas fin 166549 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] OfflineCorridor 210 km : 27.7 ms, tas avant 109703 Ko, tas fin 113799 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] RouteComparison run52 vs IGN direct : 6.2 ms, tas avant 109708 Ko, tas fin 111244 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] IgnOsmMatcher 300 étapes × 6 000 voies : 895.2 ms, tas avant 109089 Ko, tas fin 273412 Ko
+PROBE antiméridien sans segments explicites : 10644.921818375806 m, legs 1
+PROBE GPX 20 000 points : 1123 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] import GPX 20 000 points (ContentResolver) : 62.5 ms, tas avant 110130 Ko, tas fin 167337 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] RouteIndex+RouteProfile+GradeSections 20 000 points : 57.5 ms, tas avant 111269 Ko, tas fin 117925 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] ElevationQuality 20 000 points : 13.4 ms, tas avant 111271 Ko, tas fin 116469 Ko
+PROBE 20k : couverture 1.0, sections 17, lacunes [], profil 0
+PROBE hostile dtd → Refused(reasonFr=GPX refusé : utiliser un fichier UTF-8 sans DTD ni entité externe)
+PROBE hostile tronque → Refused(reasonFr=GPX illisible : structure XML invalide)
+PROBE hostile nan → Refused(reasonFr=Coordonnée GPX invalide)
+PROBE hostile vide → Refused(reasonFr=GPX illisible : structure XML invalide)
+PROBE environnement : Robolectric/JVM hôte (SDK simulé 36)
+PROBE aller-retour : points 621 → 621, segments [350, 271] → [350, 271], premiers z [1652.24, 1652.08, 1651.81] → [1652.2, 1652.1, 1651.8]
+PROBE [Robolectric/JVM hôte (SDK simulé 36)] tas avant/après 30 pipelines : 108632 → 108119 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] OutdoorPipeline run52 (7,9 km, IGN + RGE ALTI) : 29.7 ms, tas avant 108349 Ko, tas fin 126269 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] BicycleRoutes.parse 210 km : 56.8 ms, tas avant 110198 Ko, tas fin 134774 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] OutdoorPipeline vélo 210 km (BRouter) : 372.5 ms, tas avant 109929 Ko, tas fin 269161 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] OfflineCorridor 210 km : 32.9 ms, tas avant 110005 Ko, tas fin 114101 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] RouteComparison run52 vs IGN direct : 4.6 ms, tas avant 110006 Ko, tas fin 111542 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] IgnOsmMatcher 300 étapes × 6 000 voies : 1023.4 ms, tas avant 109402 Ko, tas fin 232850 Ko
+PROBE antiméridien sans segments explicites : 10644.921818375806 m, legs 1
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

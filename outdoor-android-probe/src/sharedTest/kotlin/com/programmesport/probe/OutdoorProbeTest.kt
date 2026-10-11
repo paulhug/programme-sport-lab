@@ -95,6 +95,12 @@ class OutdoorProbeTest {
         // Fichier géant : lecture interrompue au plafond, sans tout charger.
         val big = File(d, "big.gpx"); big.outputStream().use { o -> val blk = ByteArray(1_000_000) { ' '.code.toByte() }; repeat(5) { o.write(blk) } }
         assertTrue(viaResolver(big) is AndroidGpxFiles.Outcome.Refused)
+        // Flux interrompu en cours de lecture (fournisseur distant, carte retirée) : erreur d'E/S, pas un refus de contenu.
+        val broken = object : java.io.InputStream() { var n = 0; var closed = false
+            override fun read(): Int { if (++n > 1000) throw java.io.IOException("coupure"); return ' '.code }
+            override fun close() { closed = true } }
+        assertTrue(AndroidGpxFiles.read(broken, 0) is AndroidGpxFiles.Outcome.IoFailure)
+        assertTrue("flux non fermé", broken.closed)
         // Fichier disparu entre la sélection et la lecture.
         assertTrue(viaResolver(File(d, "absent.gpx")) is AndroidGpxFiles.Outcome.IoFailure)
     }
@@ -183,15 +189,15 @@ class OutdoorProbeTest {
         val trek = Env.run52()
         val gpx = RouteExport.export(trek).bytes
         val input = OutdoorPipeline.Input(gpx, at, ElevationQuality.Source.DEM_IGN_RGE_ALTI)
-        assertEquals(CancellablePipeline.Result.Cancelled, CancellablePipeline.run(input, { true }, { null }))
+        assertEquals(CancellablePipeline.Result.Cancelled, CancellablePipeline.run(input, null, { true }, { null }))
         var calls = 0
-        assertEquals(CancellablePipeline.Result.Cancelled, CancellablePipeline.run(input, { ++calls > 2 }, { null }))
+        assertEquals(CancellablePipeline.Result.Cancelled, CancellablePipeline.run(input, null, { ++calls > 2 }, { null }))
         // Demande modifiée pendant le calcul : résultat non publié.
         val edited = RouteFreshness.Request.of(trek.copy(waypoints = listOf(RouteWaypoint("w", "x", GeoPoint(44.65, 6.79)))))
-        assertTrue(CancellablePipeline.run(input, { false }, { CancellablePipeline.fingerprintOf(edited) }) is CancellablePipeline.Result.Stale)
+        assertTrue(CancellablePipeline.run(input, CancellablePipeline.fingerprintOf(RouteFreshness.Request.of(trek)), { false }, { CancellablePipeline.fingerprintOf(edited) }) is CancellablePipeline.Result.Stale)
         // 30 exécutions successives : pas de croissance anormale du tas.
         val h0 = Env.heapUsedKb()
-        repeat(30) { assertTrue(CancellablePipeline.run(input, { false }, { null }) is CancellablePipeline.Result.Done) }
+        repeat(30) { assertTrue(CancellablePipeline.run(input, null, { false }, { null }) is CancellablePipeline.Result.Done) }
         val h1 = Env.heapUsedKb()
         Env.log("[${Env.label}] tas avant/après 30 pipelines : $h0 → $h1 Ko")
         assertTrue("croissance du tas ${h1 - h0} Ko", h1 - h0 < 32_000)

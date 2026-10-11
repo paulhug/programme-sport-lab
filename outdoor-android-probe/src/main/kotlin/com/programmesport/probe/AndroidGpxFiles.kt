@@ -23,8 +23,14 @@ object AndroidGpxFiles {
     }
 
     fun read(resolver: ContentResolver, uri: Uri, importedAtMillis: Long, maxBytes: Int = GpxImport.MAX_BYTES): Outcome {
+        val stream = try { resolver.openInputStream(uri) } catch (e: IOException) { null } catch (e: SecurityException) { return Outcome.IoFailure("Accès au fichier révoqué") }
+        return read(stream ?: return Outcome.IoFailure("Fichier indisponible"), importedAtMillis, maxBytes)
+    }
+
+    /** Variante flux (fournisseur de documents distant, flux interrompu) : le flux est toujours fermé. */
+    fun read(stream: java.io.InputStream, importedAtMillis: Long, maxBytes: Int = GpxImport.MAX_BYTES): Outcome {
         val bytes = try {
-            (resolver.openInputStream(uri) ?: return Outcome.IoFailure("Fichier indisponible")).use { input ->
+            stream.use { input ->
                 val buf = java.io.ByteArrayOutputStream()
                 val chunk = ByteArray(64 * 1024)
                 while (true) {
