@@ -49,4 +49,14 @@ class OfflineCoverageTest {
         assertEquals(OfflineCoverage.Status.PARTIAL, r.status)
         assertEquals(OfflineCoverage.Status.NOT_COVERED, OfflineCoverage.check(manifest, crossing).status)
     }
+
+    @Test
+    fun `arete qui franchit 180 - jamais couverte par une carte autour de 0 degre`() {
+        val crossing = route(listOf(GeoPoint(-17.0, 179.995), GeoPoint(-17.0, -179.995)), emptyList())
+        // Emprise autour du méridien 0 : l'ancienne interpolation naïve traversait 0° et la croyait couverte au milieu.
+        val m = manifest.copy(route = crossing, bounds = MapBounds(-1.0, -18.0, 1.0, -16.0))
+        val r = OfflineCoverage.check(m, crossing, stepM = 50.0)
+        assertEquals(OfflineCoverage.Status.NOT_COVERED, r.status)
+        assertEquals(0.0, r.coveredFraction, 0.0)
+    }
 }

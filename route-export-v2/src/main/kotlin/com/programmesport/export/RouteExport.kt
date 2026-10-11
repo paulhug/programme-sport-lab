@@ -125,7 +125,14 @@ object RouteExport {
     fun fileName(route: RunningRoute, format: ExportFormat): String {
         val ascii = Normalizer.normalize(route.name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         val base = ascii.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').lowercase().take(60).trim('-').ifBlank { "itineraire" }
-        return "$base.${format.extension}"
+        // Lettres non latines (japonais, grec, arabe…) perdues par la translittération ASCII exigée par le
+        // contrat : une empreinte courte du nom distingue deux itinéraires sans en inventer de transcription.
+        val lost = ascii.any { it.isLetter() && it.code > 0x24F }
+        if (!lost) return "$base.${format.extension}"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(Normalizer.normalize(route.name, Normalizer.Form.NFC).encodeToByteArray())
+        val tag = digest.take(3).joinToString("") { "%02x".format(it) }
+        return "${base.take(53)}-$tag.${format.extension}"
     }
 
     /** Décimal XML (`xsd:decimal`) : jamais de notation scientifique, indépendant de la locale. */

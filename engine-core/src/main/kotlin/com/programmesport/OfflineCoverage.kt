@@ -61,5 +61,12 @@ object OfflineCoverage {
         return Result(status, fraction, uncovered, notice)
     }
 
-    private fun lerp(a: GeoPoint, b: GeoPoint, t: Double) = GeoPoint(a.lat + (b.lat - a.lat) * t, a.lon + (b.lon - a.lon) * t)
+    /** Interpolation par le plus court chemin en longitude (une arête qui franchit 180° ne passe pas par 0°). */
+    private fun lerp(a: GeoPoint, b: GeoPoint, t: Double): GeoPoint {
+        var d = b.lon - a.lon
+        if (d > 180) d -= 360 else if (d < -180) d += 360
+        var lon = a.lon + d * t
+        if (lon > 180) lon -= 360 else if (lon < -180) lon += 360
+        return GeoPoint(a.lat + (b.lat - a.lat) * t, lon)
+    }
 }

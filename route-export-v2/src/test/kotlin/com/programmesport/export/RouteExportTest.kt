@@ -216,4 +216,20 @@ class RouteExportTest {
         assertEquals(trek.waypoints.size, Regex("<wpt ").findAll(again).count())
         assertFalse(again.contains("<time>"))
     }
+
+    @Test
+    fun nonLatinNamesGetAStableAsciiTagInsteadOfCollapsing() {
+        val pts = listOf(GeoPoint(35.625, 139.243), GeoPoint(35.626, 139.244))
+        fun r(n: String) = RunningRoute("p", n, pts[0], pts, 150.0, null, null, mode = RunMode.EASY, computedAt = 0)
+        val a = RouteExport.fileName(r("自然研究路1号路"), ExportFormat.GPX_TRACK)
+        val b = RouteExport.fileName(r("自然研究路4号路"), ExportFormat.GPX_TRACK)
+        val g = RouteExport.fileName(r("Χρύσανθου Σερρών"), ExportFormat.GPX_TRACK)
+        assertTrue(a, Regex("^1-[0-9a-f]{6}\\.gpx$").matches(a))
+        assertTrue(b != a)
+        assertTrue(g, Regex("^itineraire-[0-9a-f]{6}\\.gpx$").matches(g))
+        assertEquals(g, RouteExport.fileName(r("Χρύσανθου Σερρών"), ExportFormat.GPX_TRACK))
+        assertTrue(listOf(a, b, g).all { f -> f.all { it.code < 128 } })
+        // Inchangé pour les noms latins (contrat ROUTE-EXPORT-V2).
+        assertEquals("col-lac-bleu.gpx", RouteExport.fileName(r("Col du Lac Bleu").copy(name = "Col Lac Bleu"), ExportFormat.GPX_TRACK))
+    }
 }

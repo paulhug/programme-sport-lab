@@ -1,6 +1,7 @@
 package com.programmesport.topology
 
 import com.programmesport.GeoPoint
+import com.programmesport.map.GeoWrap
 import kotlin.math.cos
 import kotlin.math.hypot
 
@@ -21,7 +22,8 @@ object IgnOsmMatcher {
     data class IgnStep(val cleabs: String, val nature: String?, val accesPieton: String?, val geometry: List<GeoPoint>)
     data class OsmWay(val id: Long, val geometry: List<GeoPoint>, val tags: Map<String, String>)
     data class Coverage(val south: Double, val west: Double, val north: Double, val east: Double) {
-        fun contains(p: GeoPoint) = p.lat in south..north && p.lon in west..east
+        /** `west > east` : emprise qui franchit l'antiméridien (de `west` à 180° puis de −180° à `east`). */
+        fun contains(p: GeoPoint) = p.lat in south..north && (if (west <= east) p.lon in west..east else p.lon >= west || p.lon <= east)
     }
 
     enum class Kind { EXPLICIT_REFERENCE, GEOMETRIC_CANDIDATE, AMBIGUOUS, NO_CANDIDATE, OUT_OF_COVERAGE, INVALID_STEP }
@@ -78,7 +80,7 @@ object IgnOsmMatcher {
     private fun densify(line: List<GeoPoint>, stepM: Double): List<GeoPoint> = buildList {
         line.zipWithNext().forEach { (a, b) ->
             val n = maxOf(1, (planar(a, b) / stepM).toInt())
-            for (i in 0 until n) add(GeoPoint(a.lat + (b.lat - a.lat) * i / n, a.lon + (b.lon - a.lon) * i / n))
+            for (i in 0 until n) add(GeoWrap.interpolate(a, b, i.toDouble() / n))
         }
         add(line.last())
     }
@@ -86,16 +88,20 @@ object IgnOsmMatcher {
     private const val M_PER_DEG = 111_195.0
     private fun planar(a: GeoPoint, b: GeoPoint): Double {
         val k = cos(Math.toRadians((a.lat + b.lat) / 2))
-        return hypot((b.lon - a.lon) * M_PER_DEG * k, (b.lat - a.lat) * M_PER_DEG)
+        return hypot(GeoWrap.deltaLon(a.lon, b.lon) * M_PER_DEG * k, (b.lat - a.lat) * M_PER_DEG)
     }
 
-    /** Distance (m) d'un point à une polyligne, projection locale équirectangulaire (échelle d'une étape). */
+    /**
+     * Distance (m) d'un point à une polyligne, projection locale équirectangulaire (échelle d'une étape),
+     * longitudes ramenées par le plus court chemin (antiméridien). Non validée au-delà de quelques km ni
+     * à moins de ~1° des pôles (cos(lat) → 0).
+     */
     fun distanceToPolyline(p: GeoPoint, line: List<GeoPoint>): Double {
         val k = cos(Math.toRadians(p.lat))
         var best = Double.POSITIVE_INFINITY
         line.zipWithNext().forEach { (a, b) ->
-            val ax = (a.lon - p.lon) * M_PER_DEG * k; val ay = (a.lat - p.lat) * M_PER_DEG
-            val dx = (b.lon - a.lon) * M_PER_DEG * k; val dy = (b.lat - a.lat) * M_PER_DEG
+            val ax = GeoWrap.deltaLon(p.lon, a.lon) * M_PER_DEG * k; val ay = (a.lat - p.lat) * M_PER_DEG
+            val dx = GeoWrap.deltaLon(a.lon, b.lon) * M_PER_DEG * k; val dy = (b.lat - a.lat) * M_PER_DEG
             val sq = dx * dx + dy * dy
             val t = if (sq == 0.0) 0.0 else (-(ax * dx + ay * dy) / sq).coerceIn(0.0, 1.0)
             best = minOf(best, hypot(ax + dx * t, ay + dy * t))

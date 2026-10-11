@@ -83,4 +83,18 @@ class IgnOsmMatcherTest {
         val partial = IgnOsmMatcher.OsmWay(13, listOf(GeoPoint(44.0, 6.0), GeoPoint(44.0, 6.0005)), mapOf("highway" to "path"))
         assertEquals(Kind.NO_CANDIDATE, IgnOsmMatcher.match(listOf(step), listOf(partial), cov).single().kind)
     }
+
+    @Test
+    fun `antimeridien - voie OSM de l autre cote de 180 reste candidate, emprise qui franchit 180`() {
+        // Étape synthétique de 180 m centrée sur 180° (Taveuni, Fidji), voie décalée de 3 m au nord.
+        val step = IgnOsmMatcher.IgnStep("X", "Sentier", null, listOf(GeoPoint(-16.8, 179.999), GeoPoint(-16.8, -179.9993)))
+        val way = IgnOsmMatcher.OsmWay(1, step.geometry.map { it.copy(lat = it.lat + 3 / 111_195.0) }, mapOf("highway" to "path"))
+        val cov = IgnOsmMatcher.Coverage(-16.9, 179.9, -16.7, -179.9)
+        assertTrue(cov.contains(GeoPoint(-16.8, 179.95)) && cov.contains(GeoPoint(-16.8, -179.95)))
+        assertFalse(cov.contains(GeoPoint(-16.8, 0.0)))
+        val m = IgnOsmMatcher.match(listOf(step), listOf(way), cov).single()
+        assertEquals(Kind.GEOMETRIC_CANDIDATE, m.kind)
+        assertTrue(m.candidates.single().maxOffsetM < 4.0)
+        assertFalse(m.identityProven)
+    }
 }
