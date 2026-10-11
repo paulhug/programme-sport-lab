@@ -134,4 +134,31 @@ class MultisportProgressTest {
         val short = MultisportProgress.byDiscipline(pack, triGoal(), close, now)
         short.forEach { assertEquals("Tendance non établie : historique trop court.", it.trend) }
     }
+
+    /** Cycle 25 : les séries par discipline entrent dans le flux standard GoalProgress.series d'un objectif hybride. */
+    @Test
+    fun `goal progress standard - les series par discipline d'un objectif hybride sont dans le flux habituel`() {
+        val equipment = pack.equipment.map { it.copy(confirmed = true) }
+        val acts = listOf(triathlonAt(now - 14L * day, "t1"), triathlonAt(now - 7L * day, "t2"), triathlonAt(now - 1L * day, "t3"))
+        val input = Input(acts, listOf(triGoal()), emptyList(), equipment, Settings(easyPace = 390))
+        val series = GoalProgress.series(pack, triGoal(), input, emptyList(), emptyList(), now)
+        val disciplines = series.map { it.id }.filter { it.startsWith("discipline:") }
+        assertEquals(setOf("discipline:bike", "discipline:run", "discipline:swim"), disciplines.toSet())
+        // Chaque série porte des faits datés de SA discipline, avec provenance activité:phase.
+        val swim = series.first { it.id == "discipline:swim" }
+        assertEquals(3, swim.review.facts.size)
+        assertTrue(swim.review.facts.all { f -> f.evidence.contains(":") })
+        assertTrue(swim.review.projection.contains("aucune conversion"))
+        // La tendance honnête est transportée.
+        assertTrue(swim.review.trend.isNotEmpty())
+    }
+
+    @Test
+    fun `objectif course - pas de series discipline (le flux course reste inchangé)`() {
+        val equipment = pack.equipment.map { it.copy(confirmed = true) }
+        val runGoal = Goal("g-run", "Course · 10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, null, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
+        val input = Input(listOf(Activity("r", "run", now - day, "UTC", duration = 2700, distanceM = 6000.0, rpe = 4.0, sources = emptyList())), listOf(runGoal), emptyList(), equipment, Settings(easyPace = 390))
+        val series = GoalProgress.series(pack, runGoal, input, emptyList(), emptyList(), now)
+        assertTrue(series.none { it.id.startsWith("discipline:") })
+    }
 }
