@@ -152,4 +152,60 @@ class HyroxProgramsTest {
         )
         plan.steps.forEach { assertFalse("aucune étape déclarée 'test'", it.purpose.contains("test", ignoreCase = true) && it.hard) }
     }
+
+    /**
+     * Exposition complète de burpees : la prescription d'origine (targets) est présente,
+     * 3 séries cible de 12 toutes faites, technique confirmée, RIR renseigné — les conditions
+     * de [WorkReference] pour un repère de travail fiable.
+     */
+    private fun burpeeExposure(at: Long, activityId: String = "burpee-act") = Activity(
+        activityId, "strength", at, "UTC", sources = emptyList(),
+        targets = listOf(
+            Step("hyrox-station-burpee", "burpee", Block.MAIN, sets = 3, reps = 12, load = Load(LoadKind.BODYWEIGHT), rest = 75, tempo = "2 / 1 / 2", rir = 4, instruction = "Prescription d'origine.", purpose = "Station."),
+        ),
+        sets = (1..3).map { n ->
+            SetResult("bs$n", "hyrox-station-burpee", "burpee", Block.MAIN, n, at, Load(LoadKind.BODYWEIGHT), reps = 12, rir = 4, realRest = 75, techniqueOk = true)
+        },
+    )
+
+    @Test
+    fun `dose reprise de la derniere exposition complete - provenance datede dans les raisons`() {
+        val at = now - 2 * 86_400_000L
+        val report = HyroxPrograms.build(pack, input(activities = withReference() + burpeeExposure(at)), now)
+        val plan = report.plan ?: return
+        val burpee = plan.steps.firstOrNull { it.exercise == "burpee" }
+        assertNotNull("station burpee presente", burpee)
+        assertEquals("dose reprise du r\u00e9alis\u00e9 complet : 12 r\u00e9p.", 12, burpee!!.reps)
+        assertTrue(
+            "la provenance est dat\u00e9e",
+            plan.reasons.any { it.contains("dose reprise de la derni\u00e8re exposition compl\u00e8te") },
+        )
+    }
+
+    @Test
+    fun `exposition incomplete - dose facile par defaut, jamais le maximum partiel`() {
+        val at = now - 2 * 86_400_000L
+        // Une seule série faite sur 3 prescrites : WorkReference.issues non vide → pas un repère.
+        val partial = Activity(
+            "partial", "strength", at, "UTC", sources = emptyList(),
+            sets = listOf(SetResult("s1", "st", "burpee", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), reps = 20, rir = 1, techniqueOk = true)),
+        )
+        val report = HyroxPrograms.build(pack, input(activities = withReference() + partial), now)
+        val plan = report.plan ?: return
+        val burpee = plan.steps.firstOrNull { it.exercise == "burpee" } ?: return
+        assertEquals("dose facile par d\u00e9faut, pas le 20 d'une s\u00e9rie isol\u00e9e", 10, burpee.reps)
+        assertTrue(plan.reasons.any { it.contains("dose facile par d\u00e9faut") })
+    }
+
+    @Test
+    fun `stations avec reference complete placees en tete - trie par historique`() {
+        val at = now - 2 * 86_400_000L
+        val report = HyroxPrograms.build(pack, input(activities = withReference() + burpeeExposure(at)), now)
+        val plan = report.plan ?: return
+        val mainStations = plan.steps.filter { it.block == Block.MAIN && it.exercise != "run" }
+        assertTrue(
+            "la station prouv\u00e9e (burpee) est en t\u00eate",
+            mainStations.first().exercise == "burpee",
+        )
+    }
 }

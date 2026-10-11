@@ -119,13 +119,29 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
             val id = "hyrox-station-${station.exercise}"
             val load2 = load ?: if (station.bodyweight) Load(LoadKind.BODYWEIGHT) else null
             if (load2 == null) return@forEach
+            // Dose : reprise de la dernière exposition fiable du même exercice, même charge et
+            // convention ; sinon dose facile par défaut — la raison est dite.
+            // Exposition complète au sens de WorkReference la plus récente ; les saisies sans
+            // prescription d'origine ou incomplètes ne deviennent jamais une dose.
+            val exposure = ExerciseProgress.exposures(input.activities, station.exercise, now)
+                .filter {
+                    it.usual && it.techniqueKnown && it.key == ExerciseLoad(load2, exercise.unilateral) &&
+                        WorkReference.issues(it).isEmpty()
+                }
+                .maxWithOrNull(compareBy<ExerciseExposure> { it.at }.thenBy { it.activity })
+            val proven = exposure != null
+            // La dose réalisée ne devient une dose prescrite QUE si l'exposition est complète
+            // (référence de prescription présente, toutes les séries faites, technique confirmée).
+            // Une exposition partielle ou sans prescription d'origine reste une dose facile par défaut.
+            val doneReps = if (proven) exposure?.sets?.maxOfOrNull { it.reps ?: 0 }?.takeIf { it > 0 } else null
+            val doneSeconds = if (proven) exposure?.sets?.maxOfOrNull { it.seconds ?: 0 }?.takeIf { it > 0 } else null
             val step = Step(
                 id = id,
                 exercise = station.exercise,
                 block = Block.MAIN,
                 sets = if (recovery.blocksHardWork) 2 else 3,
-                reps = if (exercise.type == "carry") null else 10,
-                seconds = if (exercise.type == "carry") 45 else null,
+                reps = if (exercise.type == "carry") null else (doneReps ?: 10),
+                seconds = if (exercise.type == "carry") (doneSeconds ?: 45) else null,
                 distanceM = null,
                 load = load2,
                 rest = 75,
@@ -134,14 +150,21 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
                 perSide = exercise.unilateral,
                 paceLow = null,
                 paceHigh = null,
-                instruction = exercise.technique.execution + " Encha\u00eener apr\u00e8s la course sans pause longue.",
+                instruction = exercise.technique.execution + " Enchaîner après la course sans pause longue.",
                 purpose = "Station de force hybride ${exercise.fr} ; dose facile (RIR au moins 4), pas un test.",
                 hard = false,
             )
             val errors = engine.stepSafetyErrors(step, input, false) + validator.stepErrors(step, input.equipment)
-            if (errors.isEmpty()) stations += step
+            if (errors.isEmpty()) {
+                stations += step
+                notes += if (proven && exposure != null)
+                    "${exercise.fr} : dose reprise de la dernière exposition complète du ${dayLabel(exposure.at)} (${load2.label()})."
+                else
+                    "${exercise.fr} : dose facile par défaut, aucune référence de travail complète récente à cette charge."
+            }
             else notes += "${exercise.fr} : station écartée (${errors.first()})."
         }
+
         if (stations.isEmpty()) {
             blockers += "Aucune station de force compatible avec vos restrictions et votre matériel ; complétez le mat\u00e9riel confirmé ou choisissez des exercices au poids du corps."
             return Report(goal, null, blockers.distinct(), notes)
@@ -165,7 +188,13 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
         else Report(goal, null, errors.map { "S\u00e9ance hybride invalide : $it" }, notes.distinct())
     }
 
-    /** Stations retenues : poids du corps toujours ; chargées si matériel confirmé à valeur unique. */
+    /**
+     * Stations retenues, **guidées par l’historique d’exposition** : poids du corps toujours ;
+     * chargées si matériel confirmé à valeur unique. Les stations dont une référence de travail
+     * fiable existe (exposition complète : toutes les séries faites, technique confirmée, dose
+     * atteinte — [WorkReference.issues] vide) passent **en tête** et dans l’ordre du réalisé le
+     * plus récent ; les autres suivent à dose facile par défaut, la raison est dite.
+     */
     private fun selectStations(pack: Pack, input: Input, now: Long, blocksHard: Boolean): List<Pair<Station, Load?>> {
         val out = mutableListOf<Pair<Station, Load?>>()
         bodyweightStations.forEach { s ->
@@ -187,7 +216,19 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
                 }
             }
         }
-        return out.take(if (blocksHard) 2 else 4)
+        val cap = if (blocksHard) 2 else 4
+        // Tri : station avec exposition fiable récente d'abord (réalisé le plus frais), puis ordre stable du catalogue.
+        return out
+            .mapIndexed { index, pair ->
+                val exposure = ExerciseProgress.exposures(input.activities, pair.first.exercise, now)
+                    .filter { it.usual && it.techniqueKnown }
+                    .maxWithOrNull(compareBy<ExerciseExposure> { it.at }.thenBy { it.activity })
+                val reliable = exposure?.let { WorkReference.issues(it).isEmpty() } == true
+                Triple(pair, if (reliable) 0 else 1 + index, exposure?.at ?: 0L)
+            }
+            .sortedWith(compareBy<Triple<Pair<Station, Load?>, Int, Long>> { it.second }.thenBy { it.third })
+            .map { it.first }
+            .take(cap)
     }
 
     /** Segments de course : trois (avant, entre, après), à l'allure facile déclarée. */
@@ -206,6 +247,8 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
             run("$id-run-close", mid, Block.MAIN, "Course de fermeture de l\u2019alternance."),
         )
     }
+
+    private fun dayLabel(at: Long) = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString()
 
     private fun interleave(runs: List<Step>, stations: List<Step>): List<Step> =
         buildList {
