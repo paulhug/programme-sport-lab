@@ -182,3 +182,10 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Façade/contrat **v3** (§10). `docs/grok/CLOSURE-MATRIX.md` : exigences → code → tests → preuves, commandes de bancs.
 - Tests à neuf : JVM 1 404 / 0 ; Robolectric 44 / 0 ; instrumentés compilés seulement.
 - Reste externe : requalification Work du HEAD, concurrence multi-processus (verrou), ART/appareil/Galaxy, décision heures GPS.
+
+## G12 — Famille 06 : matrice + guidage (11/10/2026 ~21:45 Paris)
+- `docs/grok/FAMILY6-MATRIX.md` (inventaire main 433c5dbd, lecture seule).
+- Nouveau `nav/LiveGuidance` (continuité, manœuvres mesurées, hors itinéraire à hystérésis, ETA mesurée seulement, pause/reprise, instantané, retour au départ) et `nav/SamplingPolicy` (proposition). Façade/contrat **v4** (§11).
+- Tests à neuf : JVM 1 417 / 0 ; Robolectric 46 / 0 (GuidanceProbeTest) ; instrumentés compilés seulement.
+- PR #3 : Work a reçu 6a23db1, requalification en préparation ; aucun défaut nouveau.
+- Reprise : réponse Work à la requalification GEO-STORE ; réglage des seuils de guidage sur traces réelles (Work) ; tuiles hors ligne (décision licence).

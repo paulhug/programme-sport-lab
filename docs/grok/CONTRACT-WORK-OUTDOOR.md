@@ -1,4 +1,4 @@
-# Contrat d'intégration Work ← Outdoor (lab Grok) — version 3 (v1 inchangée, ajouts §9, §10)
+# Contrat d'intégration Work ← Outdoor (lab Grok) — version 4 (v1 inchangée, ajouts §9, §10, §11)
 
 Candidat, **non adopté**. Work reste propriétaire du raccord Android, de la persistance, de la publication et du réseau.
 Aligné sur la branche Work `chatgpt/samsung-health-android-043` relue en lecture seule à `9ae6565` (11/10/2026 16:51 heure de Paris) :
@@ -118,3 +118,14 @@ Coût : une liste d'`Instant?` par trace (≈ 16–24 o/point), aucun calcul sup
 raccourci quand l'enregistrement s'est interrompu. Risques : heures fausses de l'appareil (horloge) → mauvais classement, d'où
 heures seulement depuis le sidecar validé ; aucune heure inventée, aucun consentement supposé : stockage et usage des heures
 relèvent de la décision Work/propriétaire (sidecar, PROPOSAL-GPX-RECEIVED-TIMES.md). Retrait : ne pas passer `times`.
+
+## 11. v4 (11/10/2026, ~21:45 Paris) — guidage
+
+`OutdoorFacade.startGuidance(route, options, resumeFrom = null)` → `Outcome<LiveGuidance>` (Refused si l'instantané ne correspond plus
+à la géométrie). Puis `feed(Fix(lat, lon, timeMs, accuracyM))` → `Update(state, alongM, remainingM, offsetM, next, toNextM, eta, etaWhyNotFr,
+movingS, movingM, alerts, returnToStart)`. Un seul fil par session. `snapshot()` à persister par Work pour reprendre après interruption.
+États : WAITING_START, ON_ROUTE, OFF_ROUTE, PAUSED, FINISHED. Alertes émises une fois par transition. Positions imprécises (> 50 m),
+temps non croissant, invalides ou sauts impossibles : ignorées et signalées. ETA : allure mesurée en mouvement (≥ 500 m et 120 s) ou
+allure fournie explicitement (`PLANNED_SPEED`), sinon null avec raison. Manœuvres déduites de la géométrie (angle), jamais de nom de rue.
+`SamplingPolicy.recommend` : PROPOSITION de cadence/regroupement ; mécanisme et énergie réels à mesurer par Work.
+Budgets (JVM hôte) : 253 km, 36 275 positions, 3,8–9,5 µs/position ; Robolectric run52 : 310 positions en 12–20 ms.

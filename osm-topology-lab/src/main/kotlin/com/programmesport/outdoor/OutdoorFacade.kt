@@ -33,7 +33,7 @@ import java.time.Instant
  */
 object OutdoorFacade {
     /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 3
+    const val CONTRACT_VERSION = 4
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -99,6 +99,18 @@ object OutdoorFacade {
     fun alignTrack(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>, cancel: Cancellation = NEVER,
                    receivedTimes: List<Instant?>? = null) =
         guarded(cancel) { com.programmesport.track.TrackAlignment.align(planned, observed, times = receivedTimes) }
+
+    /**
+     * v4 — Session de guidage le long d'un itinéraire (§11). Construction seulement (index + manœuvres) ; `feed` est ensuite
+     * appelé par Work à chaque position, sur UN fil (objet non partagé). Aucune position, aucun son, aucune carte ici.
+     */
+    fun startGuidance(route: RunningRoute, options: com.programmesport.nav.LiveGuidance.Options = com.programmesport.nav.LiveGuidance.Options(),
+                      resumeFrom: com.programmesport.nav.LiveGuidance.Snapshot? = null, cancel: Cancellation = NEVER) =
+        guarded(cancel) {
+            if (resumeFrom != null) com.programmesport.nav.LiveGuidance.restore(route, resumeFrom, options)
+                ?: throw IllegalArgumentException("Itinéraire modifié depuis l'interruption : reprise refusée")
+            else com.programmesport.nav.LiveGuidance(route, options)
+        }
 
     /** v2 — Écarts planifié / calculé / observé expliqués par composantes mesurées. */
     fun explainDistance(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>?, declaredM: Double? = null, cancel: Cancellation = NEVER) =
