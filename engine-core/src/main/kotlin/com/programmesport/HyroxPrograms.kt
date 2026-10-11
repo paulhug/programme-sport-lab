@@ -186,6 +186,35 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
                         notes += "${exercise.fr} : ${station.load.label()} — ${advice.reason}"
                     }
                 }
+                // Au poids du corps, la charge ne change pas ; les RÉPÉTITIONS suivent la même
+                // discipline que Progression : deux expositions complètes comparables où la cible
+                // a été atteinte avec la marge prévue ouvrent UN pas borné (+2 répétitions) ;
+                // sinon la cible est conservée. Jamais de pas depuis une séance isolée.
+                if (station.load.kind == LoadKind.BODYWEIGHT && station.reps != null && !recovery.blocksHardWork) {
+                    val comparable = ExerciseProgress.exposures(input.activities, station.exercise, now)
+                        .filter {
+                            it.usual && it.techniqueKnown && it.key == ExerciseLoad(station.load, station.perSide) &&
+                                WorkReference.issues(it).isEmpty()
+                        }
+                        .sortedBy { it.at }
+                    val lastTwo = comparable.takeLast(2)
+                    val succeeded = lastTwo.size == 2 &&
+                        lastTwo.all { e ->
+                            e.sets.all { it.reps != null && it.reps!! >= (doneReps ?: 10) && it.rir != null && it.rir!! >= 4 }
+                        }
+                    if (succeeded && lastTwo.map { it.activity }.distinct().size == 2) {
+                        station = station.copy(
+                            reps = station.reps!! + 2,
+                            adjustment = PrescriptionAdjustment(
+                                "increase",
+                                "Deux séances complètes à la cible avec marge : +2 répétitions sur cette station, une seule variable à la fois.",
+                                lastTwo.map { it.activity },
+                                PrescriptionPlanning.dose(station),
+                            ),
+                        )
+                        notes += "${exercise.fr} : +2 répétitions après deux séances complètes réussies (poids du corps)."
+                    }
+                }
                 stations += station
                 notes += if (proven && exposure != null)
                     "${exercise.fr} : dose reprise de la dernière exposition complète du ${dayLabel(exposure.at)} (${station.load.label()})."
@@ -248,7 +277,7 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
         }
         val cap = if (blocksHard) 2 else 4
         // Tri : station avec exposition fiable récente d'abord (réalisé le plus frais), puis ordre stable du catalogue.
-        return out
+        val ranked = out
             .mapIndexed { index, pair ->
                 val exposure = ExerciseProgress.exposures(input.activities, pair.first.exercise, now)
                     .filter { it.usual && it.techniqueKnown }
@@ -259,6 +288,36 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
             .sortedWith(compareBy<Triple<Pair<Station, Load?>, Int, Long>> { it.second }.thenBy { it.third })
             .map { it.first }
             .take(cap)
+        return anatomicallyInterleaved(pack, ranked)
+    }
+
+    /**
+     * Réarrangement stable : à dominante anatomique égale, deux stations voisines sont
+     * séparées par une station d'une autre dominante quand le pool le permet (haut du
+     * corps vs bas du corps). Le tri prioritaire est préservé : un échange n'a lieu que
+     * dans le respect de l'ordre déjà établi.
+     */
+    private fun anatomicallyInterleaved(pack: Pack, ranked: List<Pair<Station, Load?>>): List<Pair<Station, Load?>> {
+        fun dominant(pair: Pair<Station, Load?>): String {
+            val ex = pack.exercises.firstOrNull { it.id == pair.first.exercise } ?: return "inconnu"
+            val z = ex.zones
+            return when {
+                z.any { it in setOf("hanche", "genou", "cheville", "cuisse", "ischios", "fessiers", "mollet", "tibia") } -> "bas"
+                z.any { it in setOf("epaule", "coude", "poignet", "thorax", "dos", "bras", "avant_bras") } -> "haut"
+                else -> "inconnu"
+            }
+        }
+        val result = ranked.toMutableList()
+        for (i in 0 until result.size - 1) {
+            if (dominant(result[i]) == "inconnu" || dominant(result[i]) != dominant(result[i + 1])) continue
+            val swap = result.indices.drop(i + 2).firstOrNull { dominant(result[it]) != dominant(result[i]) }
+            if (swap != null) {
+                val tmp = result[i + 1]
+                result[i + 1] = result[swap]
+                result[swap] = tmp
+            }
+        }
+        return result
     }
 
     /** Segments de course : trois (avant, entre, après), à l'allure facile déclarée. */

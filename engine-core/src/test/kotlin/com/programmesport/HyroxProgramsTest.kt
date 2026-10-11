@@ -260,4 +260,56 @@ class HyroxProgramsTest {
         val kb = plan.steps.firstOrNull { it.exercise == "kb_swing" } ?: return
         assertEquals("restriction active : charge conservée", 16.0, kb.load.kg!!, 0.0)
     }
+
+    @Test
+    fun `repetitions au poids du corps - un pas de +2 seulement apres deux seances completes reussies`() {
+        // Une seule exposition complète : cible conservée.
+        val one = HyroxPrograms.build(pack, input(activities = withReference() + burpeeExposure(now - 2L * 86_400_000L)), now)
+        val plan1 = one.plan ?: return
+        val burpee1 = plan1.steps.first { it.exercise == "burpee" }
+        assertEquals(12, burpee1.reps)
+        assertNull(burpee1.adjustment)
+
+        // Deux expositions complètes réussies : +2 répétitions, une seule variable.
+        val two = HyroxPrograms.build(
+            pack,
+            input(activities = withReference() + burpeeExposure(now - 4L * 86_400_000L, "burpee-1") + burpeeExposure(now - 2L * 86_400_000L, "burpee-2")),
+            now,
+        )
+        val plan2 = two.plan ?: return
+        val burpee2 = plan2.steps.first { it.exercise == "burpee" }
+        assertEquals("un pas de +2 apr\u00e8s deux r\u00e9ussites", 14, burpee2.reps)
+        assertNotNull(burpee2.adjustment)
+        assertTrue(plan2.reasons.any { it.contains("+2 r\u00e9p\u00e9titions") })
+    }
+
+    @Test
+    fun `alternance anatomique - deux stations de meme dominante ne restent pas voisines si le pool le permet`() {
+        // Stations au poids du corps : burpee (bas), fente (bas), pompes (haut), step-up (bas) ?
+        // Le réarrangement doit séparer deux voisines de même dominante quand une autre existe.
+        val report = HyroxPrograms.build(pack, input(activities = withReference()), now)
+        val plan = report.plan ?: return
+        val stations = plan.steps.filter { it.block == Block.MAIN && it.exercise != "run" }
+        if (stations.size < 3) return
+        fun dominant(id: String): String {
+            val ex = pack.exercises.first { it.id == id }
+            return when {
+                ex.zones.any { it in setOf("hanche", "genou", "cheville", "cuisse", "ischios", "fessiers", "mollet", "tibia") } -> "bas"
+                ex.zones.any { it in setOf("epaule", "coude", "poignet", "thorax", "dos", "bras", "avant_bras") } -> "haut"
+                else -> "inconnu"
+            }
+        }
+        // Si le pool contient au moins une station "haut" et une "bas", aucune paire voisine
+        // de même dominante ne doit subsister.
+        val doms = stations.map { dominant(it.exercise) }
+        val hasBoth = doms.contains("haut") && doms.contains("bas")
+        if (hasBoth) {
+            doms.zipWithNext().forEach { (a, b) ->
+                assertTrue(
+                    "alternance anatomique : deux stations voisines de dominante ${a} alors que le pool mélange (${doms})",
+                    a != b || a == "inconnu",
+                )
+            }
+        }
+    }
 }
