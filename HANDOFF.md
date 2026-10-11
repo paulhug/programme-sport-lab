@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 36 — 3db102a : substitution par douleur exposée dans Coach (ENCHAÎNÉ)
+
+- HEAD réel : 3db102a sur mistral/sport-2027.
+- Code : Coach.build expose désormais les substitutions PlateauResponse des étapes MAIN douloureuses des plans proposés (course/hybride/préhension) en notices nommées. Constat honnête documenté dans le code : la seule paire substituable du pack actuel est pullup→low_row (douleur poignet + cable confirmé) et aucun template Coach ne contient pullup en MAIN — le raccord est donc silencieux tant que le pack n'évolue pas, ce qui est le comportement correct (aucune fabrication, aucune notice d'absence inventée).
+- Non-régression : 1 209 tests engine-core, 0 échec | Robolectric 17 verts.
+- Prochain cycle (commencé immédiatement) : revue de la matrice familles 1-5 pour la prochaine lacune réalisable.
+
 ### Checkpoint 35 — c182eac : raccord LongDistanceCalibration à Coach.build (ENCHAÎNÉ)
 
 - HEAD réel : c182eac sur `mistral/sport-2027`.
