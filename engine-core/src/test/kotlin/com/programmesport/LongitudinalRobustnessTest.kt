@@ -389,4 +389,45 @@ class LongitudinalRobustnessTest {
         // Seuil de surveillance honnête (JVM) : la progression volumineuse reste abordable.
         assertTrue("coût trop élevé sur 400 bricks : ${elapsedMs}ms", elapsedMs < 10_000)
     }
+
+    /** Cycle 24 : Coach.build complet sur journal multisport volumineux (bricks + objectifs concurrents). */
+    @Test
+    fun `coach sur journal multisport volumineux - trajectoire complete, cout et determinisme`() {
+        val day = this.day
+        val tri = Goal("g-tri", "Triathlon", "hybrid", "general_hybrid", null, "qualit\u00e9", 1.0, null, GoalStatus.ACTIVE, t0, t0)
+        val run = runGoal(deadline = t0 + 100L * day)
+        val swimPhase = Step("brick-0-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Crawl.", purpose = "Natation.")
+        val bikePhase = Step("brick-1-bike", "bike_easy", Block.MAIN, sets = 1, seconds = 2400, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "V\u00e9lo.", purpose = "V\u00e9lo.")
+        val runPhase = Step("brick-2-run", "run", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), paceLow = 390, paceHigh = 410, instruction = "Course.", purpose = "Course.")
+        val activities = mutableListOf<Activity>()
+        var at = t0
+        var i = 0
+        while (i < 200) {
+            at += 2L * day
+            activities += Activity(
+                "b$i", "hyrox", at, "UTC", sources = emptyList(),
+                targets = listOf(swimPhase, bikePhase, runPhase),
+                sets = listOf(
+                    SetResult("b$i-s", "brick-0-swim", "swim_freestyle", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                    SetResult("b$i-b", "brick-1-bike", "bike_easy", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 2400, techniqueOk = true),
+                    SetResult("b$i-r", "brick-2-run", "run", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                ),
+            )
+            i++
+        }
+        fun build() = Coach.build(pack, input(activities, listOf(tri, run), emptyList(), at), emptyList(), at)
+        // Échauffement, mesure, trajectoire saine.
+        build()
+        val start = System.nanoTime()
+        val t = build()
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+        println("PROBE perf: Coach.build complet sur 200 bricks + 2 objectifs = ${elapsedMs}ms, ${t.sessions.size} s\u00e9ances")
+        assertTrue(t.sessions.isNotEmpty())
+        assertTrue("co\u00fbt abordable : ${elapsedMs}ms", elapsedMs < 30_000)
+        // D\u00e9terminisme.
+        assertEquals(t, build())
+    }
 }
