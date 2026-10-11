@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 27 — `1072d05b5e2ca6b11674e4ca74ca0adae8cdb9a7` : fixtures physiques JSON publiées pour Work (cycle identifié au 26, ENCHAÎNÉ)
+
+- HEAD réel : `1072d05b5e2ca6b11674e4ca74ca0adae8cdb9a7` sur `mistral/sport-2027`.
+- Manque démontré (revue ACCEPTANCE question 4) : les fixtures de Claude étaient synthétiques et aucune sortie physique du moteur n'était publiée — Work n'avait rien à rejouer sans recréer le moteur.
+- Code/tests : `FixtureGenerationTest` génère les **trois fixtures du contrat CW-ENGINES-001** par les MÉCANISMES RÉELS et les publie dans `docs/evidence/mistral-sport/fixtures/` (`progression.json`, `return-after-gap.json`, `pain-protection.json`) ; un **test de régression** compare le moteur aux fichiers publiés — toute divergence est explicite, jamais silencieuse. Contenu vérifié : cause PROGRESSION/percent 5/baseline datée/charge « au total, barre comprise » ; RETURN_AFTER_GAP 80 %/étape 2/3/18 jours ; PAIN_PROTECTION avec faits PAIN datés (UNKNOWN sans invention).
+- Preuve : JVM **1 166 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Work : les trois fichiers sont consommables tels quels pour valider le branchement de l'Experience. Pour Claude : mêmes champs que ses fixtures synthétiques, valeurs désormais issues du moteur — son `DecisionExplainer` peut être re-testé contre elles sans modification.
+- Prochain cycle choisi : revue MISSION complète — les candidates restantes (protocole natation standardisé futur, intégration Android = Work) et toute lacune encore réalisable ; sinon état de maturité LAB documenté.
+
 ### Checkpoint 26 — `94b102e` : restriction eau libre éprouvée + cycle 25-26 clos (ENCHAÎNÉS)
 
 - HEAD réel : `94b102e` sur `mistral/sport-2027`.
