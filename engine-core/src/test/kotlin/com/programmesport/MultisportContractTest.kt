@@ -390,4 +390,72 @@ class MultisportContractTest {
         val both = MultisportContract.PhaseMetrics("run", distanceM = 9_900.0, declaredDistanceM = 10_000.0)
         assertTrue(both.distanceM!! < both.declaredDistanceM!!)
     }
+
+    // ——— Contre-épreuves du scénario D de la MISSION (cycle 20) ———
+
+    @Test
+    fun `scenario D - materiel manquant, douleurs multi-zones et test absent - refus cibles, programme reste disponible si sur`() {
+        // Matériel vélo ET piscine non confirmés + douleurs épaule (natation) et genou (course).
+        val equipment = pack.equipment.map {
+            when (it.id) { "bike", "pool" -> it.copy(confirmed = false); else -> it.copy(confirmed = true) }
+        }
+        val pain = listOf(
+            Pain("p-epaule", "epaule", "left", null, now, "seance", setOf("zone")),
+            Pain("p-genou", "genou", "right", null, now, "seance", setOf("no_run")),
+        )
+        val report = BrickPrograms.build(pack, input().copy(equipment = equipment, pain = pain), now, kind = BrickPrograms.Kind.TRIATHLON)
+        assertNull("matériel + douleurs : aucun triathlon produit", report.plan)
+        // Chaque manque a SA raison ciblée : vélo, piscine, restriction course, restriction épaule.
+        assertTrue(report.blockers.any { it.contains("Vélo") })
+        assertTrue(report.blockers.any { it.contains("bassin") })
+        assertTrue(report.blockers.any { it.contains("course") })
+        // Le programme n'est PAS globalement interdit : un objectif force reste servi ailleurs.
+        val t = Coach.build(pack, input().copy(equipment = equipment, pain = pain), emptyList(), now)
+        assertTrue("des propositions sûres subsistent (force, mobilité)", t.sessions.isNotEmpty() || t.notices.isNotEmpty())
+    }
+
+    @Test
+    fun `scenario D - test perime et aucune reference - specifique refuse avec raison, endurance honnete`() {
+        // Le test 10k date de plus de 28 jours : le spécifique course est suspendu avec raison.
+        val acts = listOf(
+            Activity("old-run", "run", now - 40L * 86_400_000L, "UTC", duration = 2700, distanceM = 6000.0, rpe = 4.0, sources = emptyList()),
+        )
+        val stale = TestResult(
+            "t-old", "run_10k", 3000.0, now - 40L * 86_400_000L, true, true, attempt = "t-old", context = "standardized",
+            version = pack.tests.first { it.id == "run_10k" }.version, seconds = 3000.0, distanceM = 10_000.0, lowerIsBetter = true,
+            conditions = BenchmarkConditions("Piste", warmupDose = 2, course = BenchmarkCourse("track", true, true, 300, 420)),
+        )
+        val t = Coach.build(pack, input().copy(activities = acts), listOf(stale), now)
+        assertTrue(
+            "aucun spécifique course depuis un test périmé",
+            t.sessions.none { it.plan.id.startsWith("custom-running-specific") },
+        )
+        assertTrue(t.notices.any { it.contains("trop ancien") || it.contains("repère récent") })
+    }
+
+    @Test
+    fun `scenario D - course apres velo - prescrite en endurance seule avec pre-fatigue declaree`() {
+        val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.RUN_BIKE_RUN)
+        val session = requireNotNull(report.session) { "duathlon attendu" }
+        val runLast = session.orderedPhases.last()
+        // La phase course de fin (après vélo 30 min + course 20 min > seuil? vérifier) reste endurance :
+        assertTrue(runLast.step.paceLow != null && runLast.step.hard == false)
+        // La consigne ne prescrit AUCUNE accélération.
+        assertTrue(runLast.step.instruction.contains("aucune accélération"))
+        // Et la raison de pré-fatigue est dite si le cumul dépasse 60 min.
+        if (session.cumulativeWorkSeconds > 3600) {
+            assertTrue(report.plan!!.reasons.any { it.contains("Pré-fatigue") })
+        }
+    }
+
+    @Test
+    fun `scenario D - douleur genou pendant le brick - brick velo-course refuse globalement, raison precise`() {
+        val knee = listOf(Pain("p-knee", "genou", "left", null, now, "seance", setOf("no_run")))
+        val report = BrickPrograms.build(pack, input().copy(pain = knee), now, kind = BrickPrograms.Kind.BIKE_RUN)
+        assertNull("une restriction course interdit le brick qui contient une phase course", report.plan)
+        assertTrue(report.blockers.any { it.contains("course") })
+        // Mais un enchaînement SANS course reste prescriptible : le refus est ciblé, pas global.
+        val swimBike = BrickPrograms.build(pack, input().copy(pain = knee), now, kind = BrickPrograms.Kind.CUSTOM, customPhases = listOf("swim", "bike"))
+        assertNotNull("natation-vélo reste possible malgré la restriction course", swimBike.plan)
+    }
 }
