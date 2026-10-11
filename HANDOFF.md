@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 34 — `4a4df94` : familles 3 et 5 P2 — PlateauResponse + LongDistanceCalibration (ENCHAÎNÉ)
+
+- HEAD réel : `4a4df94...` sur `mistral/sport-2027`.
+- Manque démontré (matrice familles 1-5) : (a) famille 3 — le moteur détectait le plateau (ProgressionStates) mais ne proposait ni déchargement ni substitution d'exercice par douleur ; (b) famille 5 — BrickPrograms produisait des séances en durée de base, sans calibrage longitudinal Ironman par discipline.
+- **Famille 3 — ** : déchargement sur plateau (≥ 4 échecs comparables sur les 6 dernières expositions, plateau installé ≥ 14 jours depuis le PREMIER fait du plateau, 90 % de charge proposé jamais imposé, répétitions/repos conservés) ; douleur causale active = refus de décharger (restriction ≠ plateau) ; technique non confirmée = refus. Substitution par douleur : remplaçant DIRECT pour la même qualité, SANS zone douloureuse overlappante, matériel CONFIRMÉ requis (low_row sans cable = pas de substitution), red flag = arrêt pas remplacement, aucune performance transférée, déterministe. Constat honnête du pack : le développé couché avec douleur thorax n'a AUCUN remplaçant push valide (toutes les alternatives sollicitent épaule/coude/poignet) — le moteur dit « aucune substitution », il n'invente pas.
+- **Famille 5 — ** : calibrage longue distance par discipline sur le journal RÉEL — volume hebdomadaire avéré (4 semaines), palier unique +10 % sur le volume avéré, sortie longue plafonnée à 110 % du fait démontré, distances uniquement si ≥ 3 expositions mesurées et plafonnées aux faits, activités annulées/futures exclues, natation sans exposition = découverte (jamais d'ambition), eau libre jamais activée implicitement, aucune prédiction physiologique, déterminisme.
+- Contre-tests : 10 (PlateauResponse) + 5 (LongDistanceCalibration), verts au premier passage après implémentation ; non-régression complète.
+- Preuve : JVM **1 208 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle (commencé immédiatement) : revue MISSION/matrice pour la prochaine lacune — candidates : exposition de LongDistanceCalibration dans Coach.build (raccord trajectoire), substitution dans les plans Coach existants, progression Ironman par discipline vers GoalProgress.
+
 ### Checkpoint 33 — `d6b98c7` : défauts Work campagne O corrigés en priorité — digest SHA-256 complet, stagnation sur plateau réel, PAIN_PROTECTION protectrice (ENCHAÎNÉ)
 
 - HEAD réel : `d6b98c7...` sur `mistral/sport-2027`.
