@@ -36,3 +36,23 @@ Instrumenté, intégré et Galaxy sont ❌ partout : rien n'a été exécuté su
 
 Cycles prévus : A planification multisport, B recherche de lieux élargie, C cohérence inter-moteurs, D robustesse/perf.
 L'état après chaque cycle est ajouté ci-dessous.
+
+## État après cycles A–D (11/10/2026)
+
+| Capacité | Mod | Algo | Chaîne | Réel | AC | RB | Instr | Intég | Galaxy | Preuve / reste |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Multisport : géométrie par discipline (planificateur) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | contrats produit IGN/BRouter rejouant 3 réponses réelles ; transport HTTP réel = Work |
+| Multisport : relief RGE ALTI des segments routés | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | relief échantillonné non exportable en GPX (dit à l'export) |
+| Multisport : recalcul partiel, résultat tardif, variantes, provenance | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | 60 éditions aléatoires, 20 calculs concurrents |
+| Multisport : IRONMAN réel | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | **toujours un gabarit** : aucune géométrie réelle d'un parcours Ironman |
+| Multisport : limites GPX produit | ✅ | ✅ | ✅ | — | ✅ | ❌ | ❌ | ❌ | ❌ | 50 traces / 20 000 points / 4 Mo : refus explicite, signalé à l'export |
+| Lieux : banc adverse (quartier, rue, adresse, sommet, lac, équipement, faute, étranger, ancien nom, abréviation) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | 13 requêtes réelles ; échecs fournisseur constatés (Celliac, Châlons-sur-Marne, « ceilla ») |
+| Lieux : international multi-fournisseur | ◐ | ◐ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | IGN = France seulement (dit) ; aucun fournisseur mondial sans nouveau fournisseur |
+| Adaptateur données MapLibre | ✅ | ✅ | ◐ | ◐ | ✅ | ❌ | ❌ | ❌ | ❌ | GeoJSON seulement ; rendu réel MapLibre non testé |
+| Cohérence inter-moteurs bout en bout | ✅ | ✅ | ✅ | ✅ | — | ❌ | ❌ | ❌ | ❌ | recherche → … → export → relecture → reconstruction (JVM) |
+| Tests par propriétés | ✅ | — | ✅ | — | — | — | ❌ | ❌ | ❌ | 400 itinéraires aléatoires, 4 zones dont antiméridien et 78° N |
+| Contrat géographique Mistral | ✅ | — | — | — | — | — | — | ❌ | — | `GEO-CONTRACT-MISTRAL.md` |
+
+Défauts corrigés pendant ces cycles (tous dans du code lab) : profil échantillonné d'un aller-retour (RouteProfile :
+couverture 50 % → 100 %), « plus longue de 0 m » (RouteComparison), emprise MapLibre de 360° à l'antiméridien,
+transition GPX en double prise au hasard, « St » abrégé en milieu de nom.

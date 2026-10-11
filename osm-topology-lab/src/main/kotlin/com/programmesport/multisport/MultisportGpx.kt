@@ -54,6 +54,8 @@ object MultisportGpx {
         if (omittedS.isNotEmpty()) notes += "Segments sans tracé non écrits (${omittedS.size}) : le fichier ne contient pas tout l'enchaînement."
         if (omittedT.isNotEmpty()) notes += "Transitions sans emplacement non écrites (${omittedT.size})."
         if (r.findings.any { f -> f.kind == Multisport.Kind.GAP_INCOMPLETE || f.kind == Multisport.Kind.INTERNAL_GAP }) notes += "Lacunes conservées telles quelles : aucun raccord ajouté."
+        if (it.segments.count { s -> s.geometry.sumOf { g -> g.size } >= 2 } > 50) notes += "Plus de 50 segments : la relecture par l'application refusera ce fichier (limite GpxImport : 50 traces)."
+        if (it.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } } > 20_000) notes += "Plus de 20 000 points : la relecture par l'application refusera ce fichier (limite GpxImport)."
         if (it.transitions.any { t -> t.userDurationS != null }) notes += "Durées de transition non exportées : GPX n'a pas d'élément pour elles."
         if (it.segments.any { s -> s.elevationProfile.isNotEmpty() && s.geometry.flatten().any { p -> p.elevation == null } })
             notes += "Relief échantillonné à part (IGN) non exporté : après réimport, le dénivelé de ces segments redevient inconnu."
@@ -116,9 +118,13 @@ object MultisportGpx {
         }
         if (fromFile.any { !it }) notes += "Discipline absente du fichier pour ${fromFile.count { !it }} trace(s) : à choisir, rien n'est deviné."
         val tw = wpts.filter { w -> w.type.equals("transition", ignoreCase = true) }
-        val byIndex = tw.mapNotNull { w -> Regex("^T(\\d{1,2})$").find(w.name ?: "")?.groupValues?.get(1)?.toInt()?.let { n -> n to w } }.toMap()
+        val numbered = tw.mapNotNull { w -> Regex("^T(\\d{1,2})$").find(w.name ?: "")?.groupValues?.get(1)?.toInt()?.let { n -> n to w } }
+        // Défaut corrigé (cycle D) : une transition en double prenait silencieusement la dernière position.
+        val dup = numbered.groupBy { it.first }.filterValues { it.size > 1 }.keys
+        val byIndex = numbered.filter { it.first !in dup }.toMap()
         val transitions = List(segments.size - 1) { i -> Transition("t${i + 1}", byIndex[i + 1]?.p) }
-        if (tw.size != byIndex.size || byIndex.keys.any { k -> k !in 1 until segments.size }) notes += "Transitions du fichier non reconnues ou hors séquence : ignorées."
+        if (dup.isNotEmpty()) notes += "Transition(s) ${dup.sorted().joinToString { "T$it" }} en double dans le fichier : position non retenue, à placer."
+        if (tw.size != numbered.size || byIndex.keys.any { k -> k !in 1 until segments.size }) notes += "Transitions du fichier non reconnues ou hors séquence : ignorées."
         if (wpts.any { w -> w.type == "invalide" }) notes += "Point de passage aux coordonnées invalides ignoré."
         return Read(Itinerary(id, meta ?: routes.first().name, segments, transitions), fromFile, notes)
     }

@@ -214,3 +214,17 @@ Prochaine étape possible uniquement hors de cette machine : `connectedDebugAndr
 - Multisport : `MULTISPORT-GEO-CONTRACT.md` ; 8 tests JVM + banc Robolectric. Constat : route-export-v2 écrit déjà `<trk><type>`.
 - Lieux : `PLACE-SEARCH-CONTRACT.md` ; 6 réponses IGN réelles ; 7 + 2 tests JVM + banc Robolectric ; constats sur RouteGeography.
 - **Point de reprise** : JVM `gradle --dependency-verification=strict test` (JDK 17) ; Android `JAVA_HOME=~/tools/jdk21 … :outdoor-android-probe:testDebugUnitTest`.
+
+## Cycles A–D après jalon 9 (11/10/2026, après-midi)
+- A : `MultisportPlanner` + `ContractRouter` (URL `RouteMath.routeUrl` et analyse `RouteMath.parseRoute` du produit,
+  demande « par étapes » `RouteItinerary`), `ReplayTransport` (réponses réelles à l'URL exacte, sinon injoignable),
+  `ElevationAdapter` (paramètres de `RouteService.withElevation`). États par segment, recalcul partiel, jeton anti-résultat
+  tardif, variantes comparées. Fixtures : `osm-topology-lab/src/test/resources/routing/` (BRouter ODbL, IGN LO 2.0).
+- B : banc adverse de 13 requêtes IGN réelles ; `PlaceSearch` : QUARTER, intercommunalité, Match.TOKENS, proximité
+  seulement si demandée, sous-titres jamais identiques, notes de couverture et d'absence d'exact. `MapLibreData`.
+- C : `CrossEngineChainTest` : chaîne complète et reconstruction ; défaut RouteProfile aller-retour trouvé et corrigé.
+- D : `MultisportPropertyTest` : propriétés (400 cas), éditions aléatoires, concurrence, volume (5×210 km : 101 ms JVM,
+  32 775 points → refus produit > 20 000 points), swimrun 64 manches (refus > 50 traces), GPX hostile.
+- Suite complète : 1322 tests verts (JVM + Robolectric du module sonde).
+- Reprise : rejouer le planificateur sous Robolectric dans `outdoor-android-probe` (ressources à copier en assets) ;
+  autres parcours réels (Ironman documenté publiquement) seulement si une trace sous licence ouverte existe.
