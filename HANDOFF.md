@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 32 — `a8e493dc4a6d5593a248cf2e843997612af0d310` : StructuredAvailability — P2 famille 1 (ENCHAÎNÉ)
+
+- HEAD réel : `a8e493dc4a6d5593a248cf2e843997612af0d310` sur `mistral/sport-2027`.
+- P2 « disponibilités structurées » : `StructuredAvailability` — budgets par jour de semaine déclarés ; jour non déclaré = INCONNU (jamais « indisponible », jamais « libre » — le mot même est évité dans les formulations) ; budget déclaré strictement positif (0 = absence inventée, refusé) ; filtrage du jour courant : séances trop longues écartées ET dites (« aucune séance n'est reportée ni rattrapée ») ; aucune semaine civile construite, aucun calendrier imposé ; interfaçable avec `ScenarioSimulation`.
+- Contre-tests (5 verts) : jour inconnu → aucune séance écartée + inconnu dit ; budget dépassé → écartées et dites ; budget suffisant → rien d'écarté ; jours non déclarés listés en inconnus ; entrées invalides (jour 8, budget 0) refusées.
+- Non-régression : **1 190 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle (commencé immédiatement) : P2 famille 3 — déchargement sur plateau + substitution par douleur, puis calibrage Ironman (F5).
+
 ### Checkpoint 31 — `245f3cd5fd48a64c5d257f438feb92f4d567d111` : défaut Work prioritaire corrigé — PAIN_PROTECTION = transformation causée, pas refus (ENCHAÎNÉ)
 
 - HEAD réel : `245f3cd5fd48a64c5d257f438feb92f4d567d111` sur `mistral/sport-2027`.
