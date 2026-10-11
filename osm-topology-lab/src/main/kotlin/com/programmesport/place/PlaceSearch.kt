@@ -22,7 +22,7 @@ import kotlinx.serialization.json.jsonPrimitive
  */
 object PlaceSearch {
     enum class Category(val fr: String, val rank: Int) {
-        COMMUNE("commune", 0), ADMIN_AREA("territoire administratif", 1), LOCALITY("lieu-dit", 2), SPORT_SITE("site sportif", 3),
+        COMMUNE("commune", 0), ADMIN_AREA("territoire administratif", 1), QUARTER("quartier", 2), LOCALITY("lieu-dit", 2), SPORT_SITE("site sportif", 3),
         NATURAL("relief", 4), WATER("plan d'eau", 4), STREET("voie", 5), ADDRESS("adresse", 6), POI("lieu", 7),
     }
     /** Précision du point : une commune n'est qu'un repère (centre), jamais un point de départ final. */
@@ -40,7 +40,8 @@ object PlaceSearch {
         val id: String, val representative: Candidate, val members: List<Candidate>, val match: Match,
         val titleFr: String, val subtitleFr: String, val homonyms: Int,
     )
-    enum class Match { EXACT, PREFIX, CONTAINS, OTHER }
+    /** TOKENS : tous les mots de la requête se retrouvent dans nom + commune + nature (« piscine Guillestre »). */
+    enum class Match { EXACT, PREFIX, CONTAINS, TOKENS, OTHER }
 
     // ---------- Normalisation ----------
     /** Insensible à la casse, aux accents LATINS, tirets, apostrophes et espaces ; les autres écritures sont conservées. */
@@ -54,7 +55,7 @@ object PlaceSearch {
             sb.append(if (ch == '-' || ch == '\'' || ch == '’' || ch == '_' || ch.isWhitespace()) ' ' else ch)
         }
         return Normalizer.normalize(sb.toString(), Normalizer.Form.NFC).lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
-            .replace(Regex("^st "), "saint ").replace(Regex("^ste "), "sainte ")
+            .replace(Regex("(^| )st(?= |$)"), "$1saint").replace(Regex("(^| )ste(?= |$)"), "$1sainte")
     }
 
     // ---------- Parseurs IGN (Géoplateforme, Licence Ouverte 2.0) ----------
@@ -63,6 +64,7 @@ object PlaceSearch {
         return when {
             "commune" in c || type == "municipality" -> Category.COMMUNE to Precision.AREA
             "administratif" in c -> Category.ADMIN_AREA to Precision.AREA
+            "quartier" in c -> Category.QUARTER to Precision.LOCALITY
             "lieu-dit habité" in c || "lieu-dit non habité" in c || type == "locality" -> Category.LOCALITY to Precision.LOCALITY
             c.any { it in SPORT } -> Category.SPORT_SITE to Precision.FEATURE
             c.any { it in setOf("lac", "plan d'eau", "hydrographie", "cours d'eau", "étang", "réservoir") } -> Category.WATER to Precision.FEATURE
@@ -114,8 +116,17 @@ object PlaceSearch {
     }
 
     // ---------- Regroupement et classement ----------
-    private fun matchOf(q: String, name: String): Match { val n = normalize(name)
-        return when { n == q -> Match.EXACT; n.startsWith("$q ") || n.startsWith(q) -> Match.PREFIX; n.contains(q) -> Match.CONTAINS; else -> Match.OTHER } }
+    private fun matchOf(q: String, c: Candidate): Match { val n = normalize(c.name)
+        val hay = normalize(listOfNotNull(c.name, c.communeName).joinToString(" ") + " " + c.rawCategories.joinToString(" ")).split(' ').toSet()
+        return when { n == q -> Match.EXACT; n.startsWith(q) -> Match.PREFIX; n.contains(q) -> Match.CONTAINS
+            q.split(' ').filter { it.length > 1 }.let { t -> t.isNotEmpty() && t.all { w -> w in hay } } -> Match.TOKENS; else -> Match.OTHER } }
+
+    /** Le fournisseur IGN ne couvre que la France : à afficher avec les résultats, toujours. */
+    fun providerCoverageFr(source: String) = if (source.startsWith("IGN")) "Résultats limités à la France (IGN)." else null
+
+    /** Aucun résultat exact : dit, jamais « corrigé » vers un nom absent de la réponse du fournisseur. */
+    fun noExactNoteFr(query: String, groups: List<Group>) =
+        if (groups.none { it.match == Match.EXACT }) "Aucun lieu ne s'appelle exactement « ${query.trim()} » : vérifiez l'orthographe ou un ancien nom." else null
 
     /**
      * Clé d'identité : nom normalisé + commune (code INSEE si connu, sinon nom de commune + code postal) + famille.
@@ -147,10 +158,17 @@ object PlaceSearch {
         val built = groups.map { (k, ms) ->
             val rep = ms.minWith(compareBy<Candidate>({ it.category.rank }, { -(it.sourceScore ?: 0.0) }))
             val h = nameCount[normalize(rep.name) to rep.category] ?: 1
-            Group(k, rep, ms, matchOf(q, rep.name), rep.name, subtitle(rep, h > 1), h)
+            Group(k, rep, ms, ms.map { m -> matchOf(q, m) }.minBy { it.ordinal }, rep.name, subtitle(rep, h > 1), h)
+        }.let { gs ->
+            // Deux lignes identiques à l'écran (ex. Rue de Rivoli, Paris 1er et 4e) : code postal, puis code commune.
+            gs.map { g -> val same = gs.count { o -> o.titleFr == g.titleFr && o.subtitleFr == g.subtitleFr }
+                if (same > 1) g.copy(subtitleFr = g.subtitleFr + listOfNotNull(g.representative.postcode ?: g.representative.communeCode).joinToString { " · $it" }) else g }
         }
         val communeIntent = built.any { it.match == Match.EXACT && it.representative.category == Category.COMMUNE }
+        // Proximité SEULEMENT si demandée : les correspondances à moins de 50 km passent devant, sans écarter les autres.
+        fun near(g: Group) = if (around != null && g.match != Match.OTHER && RouteMath.distance(around, g.representative.point) <= 50_000) 0 else 1
         return built.sortedWith(compareBy<Group>(
+            { near(it) },
             { it.match.ordinal },
             // Requête explicite d'une commune : la commune d'abord, puis le reste dans l'ordre des natures.
             { if (communeIntent) it.representative.category.rank else 0 },
@@ -162,7 +180,8 @@ object PlaceSearch {
 
     private fun subtitle(c: Candidate, homonym: Boolean): String {
         val kind = when (c.category) {
-            Category.ADMIN_AREA -> c.rawCategories.lastOrNull { it != "administratif" } ?: c.category.fr
+            Category.ADMIN_AREA -> when (val t = c.rawCategories.lastOrNull { it != "administratif" }?.lowercase(Locale.ROOT)) {
+                "epci" -> "intercommunalité"; null -> c.category.fr; else -> t }
             Category.SPORT_SITE, Category.NATURAL, Category.WATER, Category.POI -> c.rawCategories.firstOrNull() ?: c.category.fr
             else -> c.category.fr
         }

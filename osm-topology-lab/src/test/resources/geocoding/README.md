@@ -13,3 +13,8 @@ réponses enregistrées sans modification. Données : BAN et BD TOPO (IGN), **Li
 | completion-paris.json | `completion/?text=Paris&…` |
 
 Empreintes SHA-256 : `docs/grok/corpus/corpus.tsv`. Aucune donnée personnelle (lieux publics, voies).
+
+## Banc adverse (cycle B, 13 requêtes choisies avant d'en voir le résultat)
+Montmartre, rue de Rivoli Paris, 10 rue de Rivoli Paris, Mont Blanc, Lac d'Annecy, piscine Guillestre, Celliac (faute),
+Geneve (étranger), Valence, Saint Etienne (sans tiret), Châlons-sur-Marne (ancien nom), Bourg St Maurice (abrégé) ;
+autocomplétion « ceilla ». Mêmes paramètres que `RouteService.search` (`limit=15&index=address,poi&autocomplete=0`).
