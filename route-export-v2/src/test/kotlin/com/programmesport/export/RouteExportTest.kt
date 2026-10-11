@@ -202,4 +202,18 @@ class RouteExportTest {
         val j = RouteExport.export(r, ExportOptions(format = ExportFormat.GEOJSON)).text
         assertTrue(j.contains("\"name\":\"Col  x  \uD83C\uDFD4\""))
     }
+
+    @Test
+    fun waypointsSurviveExportAndReimportInOrderWithoutFakeLinks() {
+        val back = GpxImport.parse(gpx().bytes, 1).single()
+        assertEquals(trek.waypoints.map { it.label }, back.waypoints.map { it.label })
+        trek.waypoints.zip(back.waypoints).forEach { (a, b) ->
+            assertEquals(a.point.lat, b.point.lat, 1e-7); assertEquals(a.point.lon, b.point.lon, 1e-7)
+        }
+        assertEquals(trek.points.size, back.points.size)
+        // Re-export du réimport : mêmes étapes, toujours aucune date de passage.
+        val again = RouteExport.export(back, ExportOptions()).text
+        assertEquals(trek.waypoints.size, Regex("<wpt ").findAll(again).count())
+        assertFalse(again.contains("<time>"))
+    }
 }
