@@ -228,3 +228,8 @@ Prochaine étape possible uniquement hors de cette machine : `connectedDebugAndr
 - Suite complète : 1322 tests verts (JVM + Robolectric du module sonde).
 - Reprise : rejouer le planificateur sous Robolectric dans `outdoor-android-probe` (ressources à copier en assets) ;
   autres parcours réels (Ironman documenté publiquement) seulement si une trace sous licence ouverte existe.
+
+## Étude géocodeur OSM (11/10/2026, 16 h 45)
+32 requêtes réelles (Nominatim ≤ 1 req/s + Photon), politique d'usage respectée. `OsmGeocoding` (adaptateur candidat),
+`PlaceMerge` (identité IGN↔OSM par ref:INSEE communal seulement), 7 tests. Étude : `STUDY-OSM-GEOCODER.md`. Défauts
+corrigés : étiquettes techniques et « homonyme » sans lieu dans les sous-titres. Aucun branchement de production.

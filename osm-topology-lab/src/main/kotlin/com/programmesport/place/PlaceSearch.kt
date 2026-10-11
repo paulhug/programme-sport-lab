@@ -32,6 +32,10 @@ object PlaceSearch {
         val name: String, val category: Category, val precision: Precision, val point: GeoPoint,
         val communeName: String?, val communeCode: String?, val postcode: String?, val countryCode: String?,
         val rawCategories: List<String>, val source: String, val sourceScore: Double?,
+        /** Hors France : région / pays pour distinguer les homonymes (Springfield, San José). */
+        val regionName: String? = null, val countryName: String? = null,
+        /** Identifiant d'objet chez le fournisseur (ex. « osm:R71525 ») et attribution obligatoire à afficher. */
+        val sourceId: String? = null, val attributionFr: String? = null,
     ) {
         val departmentCode: String? get() = communeCode?.let { c -> if (c.startsWith("97")) c.take(3) else c.take(2) }
     }
@@ -134,7 +138,9 @@ object PlaceSearch {
      * un département homonyme, une rue ou un lieu-dit d'une autre commune restent distincts.
      */
     private fun key(c: Candidate): String {
-        val where = c.communeCode ?: c.communeName?.let(::normalize) ?: ""
+        // Sans code commune explicite, le nom de commune ne vaut que DANS une même famille de fournisseurs : un résultat
+        // IGN et un résultat OSM ne fusionnent jamais sur le seul nom + proximité (identité non prouvée).
+        val where = c.communeCode ?: (c.source.substringBefore(' ') + "|" + (c.communeName?.let(::normalize) ?: "") + "|" + (c.countryCode ?: ""))
         val family = when {
             c.category == Category.COMMUNE -> "commune"
             c.category == Category.LOCALITY && c.communeName != null && normalize(c.communeName) == normalize(c.name) -> "commune"
@@ -178,17 +184,21 @@ object PlaceSearch {
         ))
     }
 
-    private fun subtitle(c: Candidate, homonym: Boolean): String {
+    private fun subtitle(c0: Candidate, homonym: Boolean): String {
+        // Étiquettes techniques (« osm:clé=valeur ») jamais montrées.
+        val c = c0.copy(rawCategories = c0.rawCategories.filter { !it.startsWith("osm:") })
         val kind = when (c.category) {
             Category.ADMIN_AREA -> when (val t = c.rawCategories.lastOrNull { it != "administratif" }?.lowercase(Locale.ROOT)) {
                 "epci" -> "intercommunalité"; null -> c.category.fr; else -> t }
             Category.SPORT_SITE, Category.NATURAL, Category.WATER, Category.POI -> c.rawCategories.firstOrNull() ?: c.category.fr
             else -> c.category.fr
         }
-        val where = when (c.category) {
+        val foreign = c.countryCode != null && !c.countryCode.equals("FR", true)
+        val where = if (foreign) listOfNotNull(c.communeName?.takeIf { normalize(it) != normalize(c.name) }, c.regionName?.takeIf { normalize(it) != normalize(c.name) }, c.countryName ?: c.countryCode)
+            .distinct().joinToString(", ").ifBlank { null } else when (c.category) {
             Category.COMMUNE, Category.ADMIN_AREA -> c.departmentCode?.let { "($it)" } ?: c.postcode?.let { "(${it.take(2)})" }
             else -> listOfNotNull(c.communeName, (c.departmentCode ?: c.postcode?.take(2))?.let { "($it)" }).joinToString(" ").ifBlank { null }
-        }
+        } ?: c.regionName   // résultat français sans code (OSM) : la région plutôt que « homonyme »
         return listOfNotNull(kind.replaceFirstChar { it.uppercase() }, where).joinToString(" · ") + if (homonym && where == null) " · homonyme" else ""
     }
 

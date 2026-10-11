@@ -47,7 +47,7 @@ L'état après chaque cycle est ajouté ci-dessous.
 | Multisport : IRONMAN réel | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | **toujours un gabarit** : aucune géométrie réelle d'un parcours Ironman |
 | Multisport : limites GPX produit | ✅ | ✅ | ✅ | — | ✅ | ❌ | ❌ | ❌ | ❌ | 50 traces / 20 000 points / 4 Mo : refus explicite, signalé à l'export |
 | Lieux : banc adverse (quartier, rue, adresse, sommet, lac, équipement, faute, étranger, ancien nom, abréviation) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | 13 requêtes réelles ; échecs fournisseur constatés (Celliac, Châlons-sur-Marne, « ceilla ») |
-| Lieux : international multi-fournisseur | ◐ | ◐ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | IGN = France seulement (dit) ; aucun fournisseur mondial sans nouveau fournisseur |
+| Lieux : international multi-fournisseur | ✅ | ✅ | ◐ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | adaptateur OSM (Nominatim/Photon) + fusion IGN/OSM par INSEE seulement ; 32 réponses réelles ; **aucune instance de production** (auto-hébergement ou décision propriétaire) |
 | Adaptateur données MapLibre | ✅ | ✅ | ◐ | ◐ | ✅ | ✅ | ❌ | ❌ | ❌ | GeoJSON seulement ; rendu réel MapLibre non testé |
 | Cohérence inter-moteurs bout en bout | ✅ | ✅ | ✅ | ✅ | — | ❌ | ❌ | ❌ | ❌ | recherche → … → export → relecture → reconstruction (JVM) |
 | Tests par propriétés | ✅ | — | ✅ | — | — | — | ❌ | ❌ | ❌ | 400 itinéraires aléatoires, 4 zones dont antiméridien et 78° N |
