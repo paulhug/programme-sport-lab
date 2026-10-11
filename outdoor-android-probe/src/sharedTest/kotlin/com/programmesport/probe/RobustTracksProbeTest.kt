@@ -19,7 +19,7 @@ class RobustTracksProbeTest {
     @Test fun recuperation_alignement_explication() {
         val trek = Env.run52(); val at = Instant.parse("2026-10-11T12:00:00Z")
         val gpx = RouteExport.export(trek, ExportOptions()).bytes; val cut = gpx.copyOf(gpx.size / 2)
-        assertEquals(7, OutdoorFacade.CONTRACT_VERSION)
+        assertEquals(8, OutdoorFacade.CONTRACT_VERSION)
         val s = Env.measure("salvageGpx run52 tronqué") { (OutdoorFacade.salvageGpx(cut, at) as Outcome.Ok).value as GpxSalvage.Outcome.Salvaged }
         assertTrue(s.loss.truncatedAtLine != null)
         // Aller-retour run52 + run52 inversé : le retour est rattaché au retour.

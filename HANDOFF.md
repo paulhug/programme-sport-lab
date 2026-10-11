@@ -215,3 +215,6 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Mutation : 27 mutants manuels, 24 tués, 3 équivalents justifiés.
 - Suites fraîches après v7 : JVM 1457 tests, 0 échec ; Robolectric 48 tests, 0 échec ; tests instrumentés compilés seulement.
 - Point de reprise : attendre la requalification Work de `ceab95a` et des commits suivants ; aucune autre famille commencée.
+
+## G16 — Décision vie privée du propriétaire (v8) et extension de la qualification Android (11/10/2026 22:21–)
+- v8 : `ActivityStore`, `LocationPolicy.Session` avec service de premier plan pendant une session volontaire, `RECORDED` accepté ; tests `OwnerDecisionV8Test`.

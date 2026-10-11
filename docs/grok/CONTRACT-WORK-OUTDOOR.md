@@ -154,3 +154,16 @@ obligatoire, magasin distinct des index de lieux) ; `OutdoorFacade.tileCoverage(
 - `LiveGuidance.Fix.toString()` ne contient plus de coordonnées (D-PRIV-01).
 - `PlaceIndexStore`, `TilePackStore` : verrou de dossier (`root/.lock`, entre instances d'un processus ET entre processus) ; plusieurs instances sur un même dossier ne perdent plus d'installation (D-STORE-04). Fichiers temporaires toujours créés neufs, sans suivre de lien (GEO-STORE-04, signalé par Work) ; un manifeste remplacé par un lien est ignoré (erreur de schéma typée). Mêmes garanties pour `ReceivedTimesStore` et `ResumeSnapshotStore`.
 - Aucune autre signature modifiée. Les défauts vie privée v6 restent des propositions non approuvées.
+
+## 15. v8 (11/10/2026, ~22:35 Paris) — DÉCISION PRODUIT DU PROPRIÉTAIRE sur la vie privée
+Validée comme orientation produit par le propriétaire, sous réserve de conformité technique et d'intégration par Work. Elle remplace les propositions de la v6 (§13).
+1. **Activités enregistrées volontairement et GPX importés.** Coordonnées, heures, distances, allures, pauses et données d'analyse sont conservées en local par défaut, jusqu'à ce que la personne les supprime.
+   - Nouveau : `OutdoorFacade.activityStore(root)` → `ActivityStore` (`save`/`load`/`list`/`delete`). Un fichier illisible n'est jamais supprimé automatiquement.
+   - `ReceivedTimesStore` accepte maintenant `RECORDED`.
+2. **Localisation.** Aucune localisation permanente ni passive.
+   - Pendant une activité ou un guidage lancé volontairement, la localisation continue en arrière-plan et écran éteint, avec un service de premier plan `foregroundServiceType="location"`. Elle s'arrête à la fin de la session.
+   - Nouveau : `LocationPolicy.Session` (`NONE`, `RECORDING`, `GUIDANCE`, `RECORDING_AND_GUIDANCE`) et `Decision.foregroundServiceLocation`.
+   - L'ancienne surcharge à booléen est conservée mais dépréciée.
+3. **Historique.** Aucun historique de positions en dehors des activités enregistrées volontairement. Les instantanés de reprise sont purgés à l'arrivée ou après 7 jours ; cette purge ne touche jamais une activité ni un GPX importé.
+- **Reste à Work :** déclarations du manifeste, permissions d'exécution, notification du service et suppression depuis l'interface. **Reste à Claude :** écrans d'explication.
+- Preuves : `OwnerDecisionV8Test` (4 tests).

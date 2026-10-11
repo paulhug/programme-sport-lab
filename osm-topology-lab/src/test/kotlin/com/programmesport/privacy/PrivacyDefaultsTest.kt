@@ -26,7 +26,7 @@ class PrivacyDefaultsTest {
 
     @Test fun `heures GPS option B - importe seulement, supprimees avec l'itineraire, retour arriere complet`() {
         val s = ReceivedTimesStore(tmp()); val t = listOf(Instant.parse("2026-10-11T08:00:00Z"), null)
-        assertTrue(s.put("rec", TrackOrigin.RECORDED, t) is ReceivedTimesStore.Put.Refused); assertNull(s.get("rec"))
+        assertTrue("décision propriétaire v8 : activité enregistrée conservée", s.put("rec", TrackOrigin.RECORDED, t) is ReceivedTimesStore.Put.Stored); assertEquals(t, s.get("rec"))
         assertEquals(ReceivedTimesStore.Put.Stored, s.put("imp", TrackOrigin.IMPORTED_GPX, t)); assertEquals(t, s.get("imp"))
         assertTrue(s.deleteWithRoute("imp")); assertNull(s.get("imp"))
         s.put("a", TrackOrigin.IMPORTED_GPX, t); s.put("../../b", TrackOrigin.IMPORTED_GPX, t); s.deleteAll(); assertNull(s.get("a")); assertNull(s.get("../../b"))

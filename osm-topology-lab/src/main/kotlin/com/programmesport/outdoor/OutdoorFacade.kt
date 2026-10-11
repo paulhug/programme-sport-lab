@@ -33,7 +33,7 @@ import java.time.Instant
  */
 object OutdoorFacade {
     /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 7
+    const val CONTRACT_VERSION = 8
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -103,8 +103,14 @@ object OutdoorFacade {
     /** v6 — Défauts vie privée minimaux et réversibles (§13), en attente de confirmation propriétaire/Work et de l'interface Claude. */
     fun receivedTimesStore(root: java.io.File) = com.programmesport.privacy.ReceivedTimesStore(root)
     fun resumeStore(root: java.io.File, clock: () -> Instant = Instant::now) = com.programmesport.privacy.ResumeSnapshotStore(root, clock)
+    /** v8 : activités enregistrées volontairement, locales, jusqu'à suppression par la personne. */
+    fun activityStore(root: java.io.File) = com.programmesport.privacy.ActivityStore(root)
+    /** v8 : session = activité et/ou guidage lancé volontairement. */
+    fun locationDecision(session: com.programmesport.privacy.LocationPolicy.Session, appInForeground: Boolean, permission: com.programmesport.privacy.LocationPolicy.Permission) =
+        com.programmesport.privacy.LocationPolicy.decide(session, appInForeground, permission)
+    @Deprecated("v8 : utiliser locationDecision(Session, …)")
     fun locationDecision(guidanceSessionActive: Boolean, appInForeground: Boolean, permission: com.programmesport.privacy.LocationPolicy.Permission) =
-        com.programmesport.privacy.LocationPolicy.decide(guidanceSessionActive, appInForeground, permission)
+        @Suppress("DEPRECATION") com.programmesport.privacy.LocationPolicy.decide(guidanceSessionActive, appInForeground, permission)
     /** v6 — Surcouche GeoJSON d'un itinéraire pour MapLibre (tronçons, départ, arrivée, manœuvres). */
     fun routeOverlay(route: RunningRoute, cancel: Cancellation = NEVER) = guarded(cancel) { com.programmesport.offline.RouteOverlay.geoJson(route).toString() }
 

@@ -17,16 +17,18 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
- * Réglages par défaut MINIMAUX et RÉVERSIBLES côté moteur (contrat §13). Ce sont des défauts techniques en attente de confirmation
- * du propriétaire et de Work, et de l'interface de consentement (Claude). Aucun consentement n'est supposé ici.
+ * Réglages vie privée côté moteur. v2 (contrat §15) = DÉCISION PRODUIT DU PROPRIÉTAIRE (11/10/2026 22:21), sous réserve de conformité
+ * technique et d'intégration Work : activités enregistrées volontairement et GPX importés conservés en local jusqu'à suppression par la
+ * personne ; aucune localisation permanente ni passive ; arrière-plan seulement pendant une activité ou un guidage lancé volontairement ;
+ * aucun historique hors activités enregistrées ; instantanés de reprise purgés après 7 jours sans jamais toucher une activité.
  */
 object PrivacyDefaults {
-    /** Version des défauts : toute évolution est explicite et réversible. */
-    const val VERSION = 1
+    /** Version des défauts : 1 = proposition Grok (v6) ; 2 = décision du propriétaire (v8). */
+    const val VERSION = 2
     val RESUME_TTL: Duration = Duration.ofDays(7)
 }
 
-/** (1) Heures GPS reçues — option B : seulement pour un GPX importé par la personne, en local, supprimées avec l'itinéraire. */
+/** (1) Heures GPS : conservées pour un GPX importé ET pour une activité enregistrée volontairement (décision propriétaire, v8). */
 enum class TrackOrigin { IMPORTED_GPX, RECORDED }
 
 class ReceivedTimesStore(private val root: File) {
@@ -38,7 +40,6 @@ class ReceivedTimesStore(private val root: File) {
     }
 
     @Synchronized fun put(routeId: String, origin: TrackOrigin, times: List<Instant?>): Put {
-        if (origin != TrackOrigin.IMPORTED_GPX) return Put.Refused("Heures non conservées pour une trace enregistrée (défaut en attente de validation Work).")
         val f = file(routeId); f.parentFile.mkdirs()
         if (Files.isSymbolicLink(f.parentFile.toPath())) return Put.Refused("Dossier non sûr.")
         val json = buildJsonObject { put("v", 1); put("times", buildJsonArray { times.forEach { add(JsonPrimitive(it?.toEpochMilli())) } }) }
@@ -52,20 +53,41 @@ class ReceivedTimesStore(private val root: File) {
     @Synchronized fun deleteAll() { File(root, "times").listFiles()?.filter { it.name.endsWith(".json") || it.name.endsWith(".tmp") }?.forEach { Files.deleteIfExists(it.toPath()) } }
 }
 
-/** (2) Localisation : précise seulement pendant une session de guidage lancée par la personne ; jamais en arrière-plan sans session. */
+/**
+ * (2) Localisation : jamais permanente ni passive. Seulement pendant une activité ou un guidage LANCÉ VOLONTAIREMENT ; dans ce cas elle
+ * continue en arrière-plan et écran éteint via un service de premier plan de type `location` (Android), et s'arrête à la fin de la session.
+ */
 object LocationPolicy {
     enum class Permission { DENIED, APPROXIMATE, PRECISE }
-    data class Decision(val requestUpdates: Boolean, val precise: Boolean, val background: Boolean, val reasonFr: String)
+    /** Session lancée volontairement par la personne. */
+    enum class Session { NONE, RECORDING, GUIDANCE, RECORDING_AND_GUIDANCE }
+    /**
+     * @property foregroundServiceLocation vrai quand l'app doit tenir un service de premier plan `foregroundServiceType="location"`
+     * (notification visible) pour continuer hors écran ; jamais sans session.
+     */
+    data class Decision(val requestUpdates: Boolean, val precise: Boolean, val background: Boolean, val reasonFr: String, val foregroundServiceLocation: Boolean = false)
 
-    fun decide(guidanceSessionActive: Boolean, appInForeground: Boolean, permission: Permission): Decision = when {
-        permission == Permission.DENIED -> Decision(false, false, false, "Localisation refusée : carte, itinéraires et import restent utilisables ; guidage sans position.")
-        !guidanceSessionActive -> Decision(false, false, false, "Aucune session de guidage lancée : aucune position demandée.")
-        permission == Permission.APPROXIMATE -> Decision(true, false, !appInForeground, "Position approximative accordée : progression indicative, alertes hors itinéraire moins fiables.")
-        else -> Decision(true, true, !appInForeground, "Session de guidage active : position précise, y compris écran éteint, jusqu'à l'arrêt de la session.")
+    fun decide(session: Session, appInForeground: Boolean, permission: Permission): Decision = when {
+        permission == Permission.DENIED -> Decision(false, false, false, "Localisation refusée : carte, itinéraires, import et activités enregistrées restent utilisables ; pas de position.")
+        session == Session.NONE -> Decision(false, false, false, "Aucune activité ni guidage lancé : aucune position demandée (jamais de localisation passive).")
+        else -> {
+            val bg = !appInForeground
+            Decision(true, permission == Permission.PRECISE, bg,
+                (if (permission == Permission.APPROXIMATE) "Position approximative : progression indicative. " else "") +
+                    "Session lancée volontairement : position suivie, y compris écran éteint, jusqu'à la fin de la session.", foregroundServiceLocation = true)
+        }
     }
+
+    /** Compatibilité v6/v7 : `guidanceSessionActive` = guidage lancé. */
+    @Deprecated("v8 : utiliser decide(Session, …)")
+    fun decide(guidanceSessionActive: Boolean, appInForeground: Boolean, permission: Permission): Decision =
+        decide(if (guidanceSessionActive) Session.GUIDANCE else Session.NONE, appInForeground, permission)
 }
 
-/** (3) Conservation : aucun historique de positions ; seul l'instantané de reprise (sans coordonnées) est gardé, purgé à l'arrivée ou après 7 jours. */
+/**
+ * (3) Instantané de reprise (sans coordonnées) : purgé à l'arrivée ou après 7 jours. Ne touche QUE `resume.json` / `resume.json.tmp` :
+ * jamais une activité enregistrée ([ActivityStore]) ni un GPX importé.
+ */
 class ResumeSnapshotStore(private val root: File, private val clock: () -> Instant = Instant::now, private val ttl: Duration = PrivacyDefaults.RESUME_TTL) {
     private val f get() = File(root, "resume.json")
 
@@ -93,4 +115,63 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
     }
     /** Fin de sortie (arrivée, abandon) : rien ne reste. */
     @Synchronized fun clear() { Files.deleteIfExists(f.toPath()); Files.deleteIfExists(File(root, "resume.json.tmp").toPath()) }
+}
+
+/**
+ * Activités enregistrées volontairement (décision propriétaire v8) : coordonnées, heures, distances, allures, pauses et analyse,
+ * en LOCAL, conservées jusqu'à suppression par la personne (aucune expiration). Fichiers nommés par empreinte de l'identifiant,
+ * écritures atomiques sans suivi de lien, verrou de dossier partagé avec les autres magasins.
+ */
+class ActivityStore(private val root: File) {
+    data class Sample(val lat: Double, val lon: Double, val time: Instant?, val elevationM: Double? = null) {
+        override fun toString() = "Sample(time=$time, position=<masquée>)"
+    }
+    data class Pause(val from: Instant, val to: Instant)
+    data class Activity(
+        val id: String, val origin: TrackOrigin, val startedAt: Instant, val samples: List<Sample>, val pauses: List<Pause> = emptyList(),
+        /** Résumé/analyse calculés (distance, allure, D+…), clés libres numériques. */
+        val analysis: Map<String, Double> = emptyMap(), val label: String? = null,
+    ) { override fun toString() = "Activity(id=$id, origin=$origin, samples=${samples.size})" }
+
+    private val dir get() = File(root, "activities")
+    private val lock = com.programmesport.place.StoreLock.of(root)
+    private fun file(id: String): File {
+        val h = MessageDigest.getInstance("SHA-256").digest(id.toByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+        return File(dir, "$h.json")
+    }
+
+    fun save(a: Activity) = lock.with {
+        dir.mkdirs(); require(!Files.isSymbolicLink(dir.toPath())) { "Dossier des activités non sûr" }
+        val json = buildJsonObject {
+            put("v", 1); put("id", a.id); put("origin", a.origin.name); put("startedAt", a.startedAt.toEpochMilli()); a.label?.let { put("label", it) }
+            put("samples", buildJsonArray { a.samples.forEach { p -> add(buildJsonArray { add(JsonPrimitive(p.lat)); add(JsonPrimitive(p.lon)); add(JsonPrimitive(p.time?.toEpochMilli())); add(JsonPrimitive(p.elevationM)) }) } })
+            put("pauses", buildJsonArray { a.pauses.forEach { add(buildJsonArray { add(JsonPrimitive(it.from.toEpochMilli())); add(JsonPrimitive(it.to.toEpochMilli())) }) } })
+            put("analysis", buildJsonObject { a.analysis.toSortedMap().forEach { (k, v) -> put(k, v) } })
+        }
+        val f = file(a.id); com.programmesport.place.SafeFiles.writeAtomically(f, File(dir, f.name + ".tmp")) { it.write(json.toString().toByteArray()) }
+    }
+
+    fun load(id: String): Activity? = lock.with { read(file(id)) }
+
+    /** Activités lisibles ; un fichier illisible n'est JAMAIS supprimé automatiquement (il est compté dans `unreadable`). */
+    data class Listing(val activities: List<Activity>, val unreadable: Int)
+    fun list(): Listing = lock.with {
+        val fs = dir.listFiles()?.filter { it.name.endsWith(".json") && !Files.isSymbolicLink(it.toPath()) }.orEmpty()
+        val ok = fs.mapNotNull { read(it) }; Listing(ok.sortedBy { it.startedAt }, fs.size - ok.size)
+    }
+
+    /** Suppression par la personne (activité + heures associées si `times` fourni). */
+    fun delete(id: String, times: ReceivedTimesStore? = null): Boolean = lock.with { times?.deleteWithRoute(id); Files.deleteIfExists(file(id).toPath()) }
+
+    private fun read(f: File): Activity? {
+        if (!f.isFile || Files.isSymbolicLink(f.toPath())) return null
+        return runCatching {
+            val o = Json.parseToJsonElement(f.readText()).jsonObject
+            fun l(e: kotlinx.serialization.json.JsonElement) = (e as? JsonPrimitive)?.content?.takeIf { it != "null" }
+            Activity(o["id"]!!.jsonPrimitive.content, TrackOrigin.valueOf(o["origin"]!!.jsonPrimitive.content), Instant.ofEpochMilli(o["startedAt"]!!.jsonPrimitive.content.toLong()),
+                o["samples"]!!.jsonArray.map { val a = it.jsonArray; Sample(a[0].jsonPrimitive.content.toDouble(), a[1].jsonPrimitive.content.toDouble(), l(a[2])?.toLong()?.let(Instant::ofEpochMilli), l(a[3])?.toDouble()) },
+                o["pauses"]!!.jsonArray.map { Pause(Instant.ofEpochMilli(it.jsonArray[0].jsonPrimitive.content.toLong()), Instant.ofEpochMilli(it.jsonArray[1].jsonPrimitive.content.toLong())) },
+                o["analysis"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content.toDouble() }, o["label"]?.jsonPrimitive?.content)
+        }.getOrNull()
+    }
 }
