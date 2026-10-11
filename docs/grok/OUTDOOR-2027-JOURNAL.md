@@ -93,11 +93,37 @@ Suite complète (7 modules), strict, `cleanTest` : **1212 tests, 0 échec**.
 ### 7.6 Commit externe sur la branche
 `b176c31` (`SunlightWindows`, auteur « Vibe Nuage Agent <vibe@mistral.ai> », co-auteur paulhug, 11:06 UTC) a été poussé sur `grok/outdoor-2027` par un autre agent. Intégré par rebase sans réécriture (pas de force-push) ; ses 9 tests passent. **Non relu en détail par Grok** ; risque de doublon avec `OutdoorPreparation` de Claude (coucher du soleil déjà présent selon OUTDOOR-2027).
 
-## 8. Reste pour Claude / Work
+## 8. Reste pour Claude / Work (état jalon 3 ; voir aussi §9)
 - **Claude** : seuils/affichage de `GradeSections` ; règle `osm_road` vs `sidewalk=no` ; libellé `EvidenceSource.OSM` ; ordre des sources de `RouteProfile` (7.2) ; textes `noticeFr` (fraîcheur, hors ligne) ; doublon éventuel `SunlightWindows`/`OutdoorPreparation`.
 - **Work** : porter `GpxImport` (wpt), `RouteFreshness.publishable` dans `RouteController.results`, `OfflineCoverage` avant départ, `OsmTopologyEvidence` + `OsmEvidencePlacement` via `OutdoorConfidence.scene(extra)` ; validation Galaxy (temps, mémoire, GPS, MapLibre) ; `OfflineMapGeometry.area` près de 180°.
 - **Terrain** : pente de géométrie vs pente réelle du sentier Ceillac → Lac Miroir ; aucune conclusion de sécurité.
 - **Non fait** (hors des données disponibles ou des droits) : comparaison de variantes d'itinéraire avec explication du choix (requiert de nouveaux appels de calcul d'itinéraire IGN/BRouter, non autorisés comme connecteurs), corpus Queyras routier fréquenté (pas de données de trafic licites), vérification au sol.
 
-## 9. Point de reprise
+## 9. Jalon 4 (11/10/2026, ~13 h 30–14 h Paris) — revue Mistral et conception mondiale
+Suite complète (7 modules), strict, `cleanTest` : **1223 tests, 0 échec**.
+
+### 9.1 Incident Mistral et revue `SunlightWindows`
+- Directive du coordinateur (commentaire 6108524525) appliquée : `b176c31` **conservé, non modifié** ; revue seule. `a588f00` (build lab) est aussi de Mistral. Après `b176c31`, seuls des commits Grok sur la branche ; Mistral publie sur `mistral/sport-2027`.
+- `docs/grok/REVIEW-SUNLIGHTWINDOWS.md` + `engine-core/src/test/.../review/` : référence **NOAA indépendante** (domaine public, pas d'une minute) ; 16 lieux mondiaux × 73 jours : écart max **1,02 min** ; jours/nuits polaires et 21 nuits < 1 h concordants ; **défaut** `plan` après le coucher (test `DEFAUT` documentant) ; provenance des valeurs attendues non reproductible ; fragment suncalc.js (BSD-2) ; source `OutdoorPreparation` absente du labo. 5 tests. Résumé posté sur la PR #3.
+
+### 9.2 Fixtures mondiales (hors France)
+- 6 extraits **OSM réels** (ODbL, API 0.6, 11/10/2026) : Takao (Japon, noms japonais), Table Mountain (Afrique du Sud, hémisphère sud), Taveuni (Fidji, < 0,01° de l'antiméridien), Tromsø (69,6° N), Greenwich (voies à cheval sur 0°), Lycabette (Grèce, noms grecs). Empreintes dans `osm/world/README.md` et `corpus.tsv` (19 entrées vérifiées).
+- Altitudes **SRTM** (NASA, domaine public) via OpenTopoData pour 3 voies ; **Tromsø renvoie `null` (au-delà de 60° N)** : conservé inconnu.
+- `WorldFixturesTest` (6) :
+  - topologie prouvée par nœuds partagés et placée dans les 6 zones ; accès inconnu sans tag ; aucune interdiction sans tag lu ;
+  - Table Mountain : `foot=yes` mais `sac_scale=difficult_alpine_hiking` → `INCOMPATIBLE` à pied par les règles existantes (tags réels, pas de règle nationale) ;
+  - noms japonais et grecs conservés par GPX et GeoJSON ; **constat** : le nom de fichier ASCII les perd (« trace-test-essai.gpx », « 1-trace-… »), décision Claude ;
+  - Greenwich : longueurs exactes, aucune notation scientifique ;
+  - antiméridien : aucune voie OSM ne franchit 180° dans l'extrait ; un tracé synthétique qui le franchit mesure ~1 km ; **limite prouvée** : `OfflineMapGeometry.area` refuse la zone ;
+  - relief SRTM : Table Mountain (Blinkwater Ravine) section raide sur ~1,1 km, fenêtre max ~98 % (falaises : artefact SRTM probable, à ne pas présenter comme pente de sentier) ; Takao max ~19 % ; Tromsø 0 m analysé ;
+  - une emprise IGN/France ne devient jamais mondiale : toute étape hors emprise est `OUT_OF_COVERAGE`.
+
+### 9.3 Limites géographiques prouvées du code actuel
+- `MapBounds`/`OfflineMapGeometry.area` : pas de zone franchissant ±180° ; zone refusée près de 180°.
+- `IgnOsmMatcher` : projection équirectangulaire locale, valable à l'échelle d'une étape (centaines de m) ; non validée au pôle ni pour des étapes de plusieurs km.
+- `GeoPoint.valid` borne la latitude à ±85° : McMurdo (77,8° S) accepté, pôles exclus.
+- `EvidenceSources.ign`, RGE ALTI, BD TOPO : France uniquement. OSM : mondial mais incomplet. SRTM : 60° S – 60° N.
+- `GpxExporter.fileName` : ASCII seul.
+
+## 10. Point de reprise
 Corpus élargi (Saint-Véran, Col Agnel) avec RGE ALTI à plus haute densité le long du tracé ; exploitation du `sidewalk` après décision Claude ; références IGN dans OSM si elles existent (`ref:FR:*`).

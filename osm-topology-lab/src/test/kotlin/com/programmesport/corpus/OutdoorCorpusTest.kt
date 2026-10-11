@@ -50,13 +50,14 @@ class OutdoorCorpusTest {
     @Test
     fun `manifeste - empreintes, tailles, licences`() {
         val rows = file("docs/grok/corpus/corpus.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
-        assertTrue(rows.size >= 12)
+        assertTrue(rows.size >= 19)
         rows.forEach { r ->
             assertEquals(6, r.size)
             val f = file(r[2])
             assertEquals(r[2], r[1].toLong(), f.length())
             assertEquals(r[2], r[0], sha(f))
-            assertTrue(r[4].contains("ODbL") || r[4].contains("Licence Ouverte"))
+            assertTrue(r[4], r[4].contains("ODbL") || r[4].contains("Licence Ouverte") || r[4].startsWith("Domaine public"))
+            assertTrue(r[2], f.isFile)
         }
     }
 
