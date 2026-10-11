@@ -273,4 +273,78 @@ class LongitudinalRobustnessTest {
         val b = build(t0 + 545L * day)
         assertEquals(a, b)
     }
+
+    /** Cycle 18 : triathlon + objectifs concurrents sur 30 mois — progression par discipline,
+     *  correction de phase, import tardif multisport, aucune dette, déterminisme. */
+    @Test
+    fun `preparation multisport trente mois avec objectifs concurrents - adaptation honnete par discipline`() {
+        val day = this.day
+        val tri = Goal("g-tri", "Triathlon", "hybrid", "general_hybrid", null, "qualit\u00e9", 1.0, null, GoalStatus.ACTIVE, t0, t0)
+        val run = runGoal(deadline = t0 + 800L * day)
+        val grip = Goal("g-grip", "Pr\u00e9hension", "grip", "hang_max", 75.0, "secondes", 0.8, null, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = false)
+        val hang = TestResult(
+            "hang", "hang_max", 60.0, t0 - 5L * day, true, true, attempt = "hang", context = "standardized",
+            version = pack.tests.first { it.id == "hang_max" }.version, seconds = 60.0, lowerIsBetter = false,
+            conditions = BenchmarkConditions("Barre", warmupDose = 2),
+        )
+        // 30 mois : semaines triathlon (3 phases) + sortie course ; interruption 3 mois à mi-parcours ;
+        // grip suspendu les 6 derniers mois ; correction d'une phase vélo ; import tardif d'un brick.
+        val swimPhase = Step("brick-0-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Crawl.", purpose = "Natation.")
+        val bikePhase = Step("brick-1-bike", "bike_easy", Block.MAIN, sets = 1, seconds = 2400, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "V\u00e9lo.", purpose = "V\u00e9lo.")
+        val runPhase = Step("brick-2-run", "run", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), paceLow = 390, paceHigh = 410, instruction = "Course.", purpose = "Course.")
+        fun brick(at: Long, id: String, bikeSeconds: Int = 2400) = Activity(
+            id, "hyrox", at, "UTC", sources = emptyList(), targets = listOf(swimPhase, bikePhase, runPhase),
+            sets = listOf(
+                SetResult("$id-s", "brick-0-swim", "swim_freestyle", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                SetResult("$id-b", "brick-1-bike", "bike_easy", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = bikeSeconds, techniqueOk = true),
+                SetResult("$id-r", "brick-2-run", "run", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+            ),
+        )
+        val activities = mutableListOf<Activity>()
+        val tests = mutableListOf(test10k(t0), hang)
+        var at = t0
+        var week = 0
+        while (at < t0 + 890L * day) {
+            val interrupted = week in 30..42
+            if (!interrupted) {
+                activities += brick(at, "w$week")
+                activities += easyRun(at + 2L * day, id = "r$week")
+                if (week % 8 == 0) tests += test10k(at, id = "t$week")
+            }
+            at += 5L * day
+            week++
+        }
+        // Correction : la phase V\u00c9LO d'un brick r\u00e9cent durait en r\u00e9alit\u00e9 3000 s.
+        val correctedIndex = activities.indexOfLast { it.id.startsWith("w") && it.at > t0 + 700L * day }
+        activities[correctedIndex] = MultisportJournal.correct(activities[correctedIndex], "brick-1-bike") { rows -> rows.map { it.copy(seconds = 3000) } }
+        // Import tardif : un brick r\u00e9alis\u00e9 il y a 100 jours, ajout\u00e9 aujourd'hui.
+        activities += brick(t0 + 790L * day, "late-brick")
+
+        fun goalsNow(atTime: Long) = listOf(tri, run, if (atTime < t0 + 830L * day) grip else grip.copy(status = GoalStatus.PAUSED))
+        fun build(atTime: Long) = Coach.build(pack, input(activities, goalsNow(atTime), tests, atTime), tests, atTime)
+
+        // 1. Progression par discipline : chaque discipline a des faits, jamais convertis.
+        val progress = MultisportProgress.byDiscipline(pack, tri, activities, t0 + 890L * day)
+        assertEquals(setOf("bike", "run", "swim"), progress.map { it.discipline }.toSet() )
+        val bikeFacts = progress.first { it.discipline == "bike" }.facts
+        assertTrue("la correction 3000 s est lisible dans les faits v\u00e9lo", bikeFacts.any { it.seconds == 3000L })
+
+        // 2. Pendant l'interruption : reprise dite, aucune dette.
+        val during = build(t0 + 35 * 5L * day)
+        val text = during.notices.joinToString(" ") + " " + during.sessions.flatMap { it.reasons }.joinToString(" ")
+        assertTrue(text.contains("Reprise") || text.contains("plafonn\u00e9") || text.contains("Rep\u00e8res \u00e0 renouveler") || text.contains("suspendu"))
+
+        // 3. Grip suspendu : plus de s\u00e9ance grip, l'objectif reste visible.
+        val after = build(t0 + 880L * day)
+        assertTrue("objectif grip suspendu : aucune s\u00eance grip", after.sessions.none { it.plan.id.startsWith("custom-grip-") })
+
+        // 4. D\u00e9terminisme final sur le journal corrig\u00e9.
+        val a = build(t0 + 890L * day)
+        val b = build(t0 + 890L * day)
+        assertEquals(a, b)
+        assertTrue(a.sessions.isNotEmpty())
+    }
 }
