@@ -16,6 +16,19 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 28 — `e8cc230` : correction des violations du banc de raccord Work J (clôture de mission, ENCHAÈNÉ)
+
+- HEAD réel : `e8cc230` sur `mistral/sport-2027`.
+- Manque démontré par la revue Work J (23 violations sur 27 contrôles, lues depuis le commentaire Work du 18/10 sur la PR #4, le J-LAB-REVIEW.md et SportCounterexamples.kt du dépôt Work) : cinq familles de défauts racines dans mon moteur, toutes vérifiées contre le banc de Work avant correction :
+  1. **Digest incomplet** : cible/priorité d'objectif, statut/expiration/red flag des douleurs, valeurs de matériel, allure facile, disponibilités, technique/RIR/latéralité des séries, prescription d'origine (targets), contexte d'activité, validité/respect/protocole des tests — aucune ne changeait l'empreinte, une décision périmée pouvait être publiée. **Corrigé** : toutes ces entrées sont hachées dans un ordre canonique déterministe (tri par identifiant, champs fixes, séries triées).
+  2. **Référence** : `perSide` de la baseline dérivé du RIR (`it.rir != null`) — latéralité inventée ; preuves datées `0` ; `baselineAt` = dernière exposition plutôt que l'activité citée. **Corrigé** : latéralité = celle de la PRESCRIPTION (step.perSide) ; dates réelles des activités citées ; baselineAt = date de la première activité citée par l'ajustement.
+  3. **Protection inventée** : PAIN_PROTECTION attribué à une étape inchangée que le moteur Work REFUSE, douleurs expirées citées comme preuves. **Corrigé** : la cause PAIN_PROTECTION n'est émise QUE si le mécanisme s'applique réellement à CETTE étape (`Engine.stepSafetyErrors` consulté) ; seules les douleurs ACTIVES (non résolues, non expirées) et causales (zone/red flag) sont citées, avec leur date réelle.
+  4. **Phase** : troisième dose d'un run/bike/run rattachée à « Phase 1 » (rapprochement par exercice). **Corrigé** : `stepId` ajouté à `DoseDecision` (identité stable du Step prescrit) ; `ofMultisport` rattache par `Step.id`, jamais par exercice — run/bike/run donne Phase 1, 2, 3.
+  5. **Stagnation mal fondée** : un 10 km de plus en plus rapide déclaré stagnant (direction ignorée), distances différentes dites comparables, durées absentes traitées comme valeurs, dates décalées après filtrage. **Corrigé** : mesures comparables uniquement (même distance ±5 % pour un objectif course, durée présente, contexte normal) ; **direction de progrès respectée** (lowerIsBetter = durée plus courte = progrès) ; identité et date conservées dans les séquences filtrées.
+- Le banc `SportCounterexamples.kt` de Work est publié tel quel dans `tools/lab-compatibility/` pour requalification par Work ; mes tests existants ont été corrigés là où ils encode l'ancienne sémantique fausse (stagnation d'un objectif chronométré : les durées croissantes sont un ralentissement, pas un progrès) — jamais pour masquer un défaut.
+- Non-régression : **1 166 tests engine-core, 0 échec** ; Robolectric 17 verts ; instrumentés 4 compilés non exécutés (KVM absent, qualification exacte maintenue).
+- Note CW-ENGINES-001 : les écarts de types cités par Work (Step.id ← résolu par `stepId` ; nombres de charge/RIR ← déjà typés dans `Dose`/`DoseDecision` ; confiance/retour/déclencheurs typés ← `Confidence`/`FeedbackRequest`/`ChangeTrigger` sérialisés dans `SportDecisionJson`) sont couverts par l'API sérialisable publiée au checkpoint 22 ; Work requalifiera la différence sur ses types exacts.
+
 ### Checkpoint 27 — `1072d05b5e2ca6b11674e4ca74ca0adae8cdb9a7` : fixtures physiques JSON publiées pour Work (cycle identifié au 26, ENCHAÎNÉ)
 
 - HEAD réel : `1072d05b5e2ca6b11674e4ca74ca0adae8cdb9a7` sur `mistral/sport-2027`.
