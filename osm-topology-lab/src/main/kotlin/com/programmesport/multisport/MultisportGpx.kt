@@ -26,13 +26,13 @@ object MultisportGpx {
         else -> if (c.code < 0x20 && c != '\t' && c != '\n' && c != '\r') Unit else append(c) } } }
 
     /** Partie d'un export découpé : k/n, décalage de numérotation des transitions (T globales). */
-    data class Part(val k: Int, val n: Int, val offset: Int)
+    data class Part(val k: Int, val n: Int, val offset: Int, val lot: String? = null)
 
     fun write(it: Itinerary, part: Part? = null, trailing: Transition? = null): Written {
         val r = Multisport.analyse(it)
         val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"Programme Sport (labo)\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         sb.append("<metadata><name>").append(esc(it.name)).append("</name>")
-        part?.let { p -> sb.append("<keywords>programme-sport-partie=${p.k}/${p.n};decalage=${p.offset}</keywords>") }
+        part?.let { p -> sb.append("<keywords>programme-sport-partie=${p.k}/${p.n};decalage=${p.offset}${p.lot?.let { l -> ";lot=$l" } ?: ""}</keywords>") }
         sb.append("</metadata>\n")
         val off = part?.offset ?: 0
         val omittedT = mutableListOf<String>()
@@ -125,8 +125,8 @@ object MultisportGpx {
                 source = "Fichier GPX importé", customLabel = if (known == null) (t ?: names.getOrNull(i) ?: "discipline à choisir") else null)
         }
         if (fromFile.any { !it }) notes += "Discipline absente du fichier pour ${fromFile.count { !it }} trace(s) : à choisir, rien n'est deviné."
-        val part = keywords?.let { k -> Regex("programme-sport-partie=(\\d{1,2})/(\\d{1,2});decalage=(\\d{1,3})").find(k) }
-            ?.groupValues?.let { g -> Part(g[1].toInt(), g[2].toInt(), g[3].toInt()) }?.takeIf { p -> p.k in 1..p.n }
+        val part = keywords?.let { k -> Regex("programme-sport-partie=(\\d{1,2})/(\\d{1,2});decalage=(\\d{1,3})(?:;lot=([0-9a-f]{16}))?").find(k) }
+            ?.groupValues?.let { g -> Part(g[1].toInt(), g[2].toInt(), g[3].toInt(), g[4].ifEmpty { null }) }?.takeIf { p -> p.k in 1..p.n }
         val off = part?.offset ?: 0
         val tw = wpts.filter { w -> w.type.equals("transition", ignoreCase = true) }
         val numbered = tw.mapNotNull { w -> Regex("^T(\\d{1,2})$").find(w.name ?: "")?.groupValues?.get(1)?.toInt()?.let { n -> (n - off) to w } }

@@ -76,10 +76,12 @@ object GpxFormatAdapt {
             if (groups.isEmpty() || groups.last().size >= maxTracks || pts + n > maxPoints) { groups += mutableListOf<Int>(); pts = 0 }
             groups.last() += i; pts += n
         }
+        // Identité du lot = empreinte de l'itinéraire complet : des parties de deux itinéraires ne s'assemblent jamais.
+        val lot = Multisport.analyse(it).fingerprint.filter { c -> c in "0123456789abcdef" }.take(16).padEnd(16, '0')
         return groups.mapIndexed { k, idx ->
             val sub = Itinerary(it.id, it.name, idx.map { i -> it.segments[i] }, idx.dropLast(1).map { i -> it.transitions[i] })
             val trailing = if (k < groups.lastIndex) it.transitions[idx.last()] else null
-            MultisportGpx.write(sub, MultisportGpx.Part(k + 1, groups.size, idx.first()), trailing)
+            MultisportGpx.write(sub, MultisportGpx.Part(k + 1, groups.size, idx.first(), lot), trailing)
         }
     }
 
@@ -90,6 +92,8 @@ object GpxFormatAdapt {
         val reads = files.map { MultisportGpx.read(it, at, id) }
         val parts = reads.mapNotNull { r -> r.part?.let { p -> p to r } }.sortedBy { it.first.k }
         val n = parts.firstOrNull()?.first?.n
+        if (parts.map { it.first.lot }.distinct().let { l -> l.size != 1 || l[0] == null })
+            return Rejoined(null, listOf("Parties d'itinéraires différents (ou sans identifiant de lot) : rien n'est assemblé."))
         if (parts.size != reads.size || n == null || parts.map { it.first.k } != (1..n).toList() || parts.any { it.first.n != n })
             return Rejoined(null, listOf("Parties manquantes, en double ou étrangères : rien n'est assemblé."))
         var expected = 0

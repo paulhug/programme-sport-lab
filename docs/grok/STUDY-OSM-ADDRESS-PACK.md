@@ -18,3 +18,9 @@
 ## Impossible gratuitement / non fait
 - Adresses mondiales complètes : n'existent pas en données ouvertes homogènes.
 - Interpolation de numéros (`addr:interpolation`) : non faite (risque de faux point).
+
+## Deuxième mesure — Andorre (cycle G6, un seul fichier)
+- Geofabrik `europe/andorra-latest.osm.pbf`, 3 488 553 o, SHA-256 `777b4b8a…33f1`, données au 2026-10-08 20:21 UTC.
+- **379 adresses + 929 rues** ; TSV 87,6 Ko (28,1 Ko gzip) ; 136 adresses sans code postal.
+- **Complétude : 134 bâtiments numérotés sur 7 513 (1,8 %)**, contre 13 % à Monaco. La couverture des numéros OSM varie d'un ordre de grandeur entre deux micro-États voisins : aucune promesse « adresse précise » n'est possible par pays sans mesure. Le repli « rue + placement manuel » est la norme, pas l'exception.
+- Revue contradictoire : numéro APRÈS la rue (« Avinguda Meritxell 20 », usage ca/es/de) et abréviations (« av. », « bd ») n'étaient pas compris → défaut reproduit (`OsmAddressReviewTest`) puis corrigé.

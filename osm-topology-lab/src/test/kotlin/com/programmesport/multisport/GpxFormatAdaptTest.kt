@@ -83,3 +83,18 @@ class GpxFormatAdaptTest {
         assertEquals(1, GpxFormatAdapt.writeParts(GpxFormatAdapt.simplify(big).itinerary).size)
     }
 }
+
+/** Revue contradictoire : parties de DEUX itinéraires de même forme ne doivent jamais être assemblées. */
+class GpxPartsIdentityReviewTest {
+    private fun itin(lat: Double, name: String): Itinerary {
+        val segs = List(60) { i -> Segment("s${i + 1}", Discipline.RUN, listOf(List(5) { k -> GeoPoint(lat + i * 0.01 + k * 0.0001, 11.0) }), GeometryOrigin.IMPORTED) }
+        return Itinerary(name, name, segs, List(59) { i -> Transition("t${i + 1}", segs[i + 1].geometry[0][0]) })
+    }
+    @Test fun `parties melangees de deux itineraires - refus`() {
+        val a = GpxFormatAdapt.writeParts(itin(58.0, "A")); val b = GpxFormatAdapt.writeParts(itin(40.0, "B"))
+        assertEquals(2, a.size); assertEquals(2, b.size)
+        assertTrue(GpxFormatAdapt.readParts(listOf(a[0].bytes, a[1].bytes), 0).itinerary != null)
+        val mixed = GpxFormatAdapt.readParts(listOf(a[0].bytes, b[1].bytes), 0)
+        assertNull("assemblage de parties étrangères", mixed.itinerary)
+    }
+}

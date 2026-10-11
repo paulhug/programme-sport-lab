@@ -117,3 +117,20 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 - Robolectric : +`OsmAddressProbeTest` (749 lignes chargées, adresse exacte, aucun numéro inventé).
 - **Suite complète relancée à neuf :** JVM **1 349** (0 échec, 0 ignoré) ; Robolectric **42** (0 échec, 18:17).
 - **Reprise :** revue contradictoire globale d'ACCEPTANCE §5 ; contrats de messages pour Claude (allègement, adresses, paquets hors ligne à ajouter) ; ensuite, mesurer un pack d'adresses d'un deuxième pays petit et différent (Liechtenstein ou Andorre, un seul fichier) pour éprouver la variabilité de complétude.
+
+## Checkpoint Grok — cycle G6 « revue contradictoire ACCEPTANCE §5 » (11/10/2026, ~18:30 Paris)
+- **Suite complète relancée à neuf :** JVM **1 354** (0 échec, 0 ignoré) ; Robolectric **42** (0 échec, 18:25). Instrumenté/appareil/Galaxy/intégré : 0.
+- **HEAD de départ vérifié :** `304e6ff` = origin.
+- **Défauts reproduits (tests rouges d'abord) puis corrigés :**
+  1. `OsmAddressPack` : le numéro placé APRÈS la rue (usage ca/es/de/it), la virgule et les abréviations (« av. », « bd ») n'étaient pas compris → `OsmAddressReviewTest` (3).
+  2. `GpxFormatAdapt.readParts` : des parties de DEUX itinéraires de même forme étaient assemblées en silence → identifiant de lot (empreinte de l'itinéraire) dans `<keywords>`, refus sinon (`GpxPartsIdentityReviewTest`).
+- **Contrat de messages Claude :** `docs/grok/MESSAGES-CLAUDE.md` (18 codes stables proposés, déclencheur, « n'affirme jamais », données associées) + `MessagesContractTest` (le document ne peut pas dériver du code).
+- **Andorre :** 1,8 % de bâtiments numérotés, contre 13 % à Monaco (`STUDY-OSM-ADDRESS-PACK.md`).
+
+### Réponses ACCEPTANCE §5
+1. **Modèles ou squelettes seulement :** gabarits Ironman sans géométrie réelle (aucune trace publique licite) ; `RouteComputationHost` = contrat + implémentation de référence, pas le `RouteController` produit. **Chaînes démontrées dans le labo** : recherche → aperçu → aiguille → confirmation (FR/monde/adresses) ; multisport planifier → éditer → recalcul partiel → export/relecture (y compris en parties) ; GPX hostile → profil → risques → export → hors ligne et mise à jour sélective ; packs versionnés.
+2. **Lacunes réalisables sans nouveau droit :** aucune lacune fonctionnelle importante identifiée ; il reste des raffinements mineurs (codes de message portés dans le code et non plus seulement documentés ; interpolation `addr:interpolation`, refusée volontairement).
+3. **Cas adverses :** couverts par des oracles indépendants (NOAA, oracle d'arêtes sans marge, aller-retour GPX, 400 itinéraires aléatoires, fixtures réelles). Risques restants : la pertinence sur des requêtes non testées (banc 34 requêtes : 32/34) ; ODbL si les packs sont fusionnés (documenté).
+4. **Préparé pour Work/Claude :** `INTEGRATION-WORK.md`, `MESSAGES-CLAUDE.md`, `PLACE-SEARCH-CONTRACT.md`, `MULTISPORT-GEO-CONTRACT.md`, `GEO-CONTRACT-MISTRAL.md`, `HANDOFF-WORK-ANDROID-VALIDATION.md`, sonde Robolectric.
+5. **Pourquoi ce n'est pas utilisable immédiatement :** transport HTTP, téléchargement et hébergement des packs, stockage, MapLibre et `RouteController` appartiennent à Work ; la présentation à Claude ; le coût et la licence de l'hébergement des packs au propriétaire ; l'exécution instrumentée et sur Galaxy est impossible ici (KVM défaillant) → Work.
+6. **Prochaine opération autonome :** aucune de valeur significative dans le périmètre lab. **Fin du périmètre réalisable par Grok** : les points restants dépendent du propriétaire (hébergement et coût des packs), de Work (intégration, transport, instrumentation, Galaxy, décisions sur les limites GPX et ±180° d'`OfflineMapGeometry`) ou de Claude (messages). Reprise : ré-évaluer à chaque nouveau HEAD Work/Claude ou décision du propriétaire.

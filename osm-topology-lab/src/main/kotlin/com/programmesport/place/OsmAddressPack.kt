@@ -21,14 +21,22 @@ class OsmAddressPack private constructor(private val rows: List<Row>, val countr
             else Row(c[0], c[1] == "street", c[2].ifBlank { null }, c[3], c[4].ifBlank { null }, c[5].ifBlank { null }, p, PlaceSearch.normalize(c[3]))
         }.toList(), countryCode)
         private val NUM = Regex("^\\s*(\\d+\\s?(?:bis|ter|[a-z])?)\\b[\\s,]*(.+)$", RegexOption.IGNORE_CASE)
+        // Numéro APRÈS la rue (usage es/ca/de/it…) ; « Quai Antoine 1er » n'est pas concerné (suffixe de 2 lettres).
+        private val NUM_AFTER = Regex("^(.+?)[\\s,]+(\\d+\\s?(?:bis|ter|[a-z])?)\\s*$", RegexOption.IGNORE_CASE)
+        // Abréviations de voie courantes (fr/ca/es) développées dans la REQUÊTE seulement.
+        private val ABBR = mapOf("av" to "avenue", "bd" to "boulevard", "bld" to "boulevard", "boul" to "boulevard", "ch" to "chemin",
+            "rte" to "route", "pl" to "place", "imp" to "impasse", "all" to "allee", "sq" to "square", "avda" to "avinguda", "c" to "carrer", "ctra" to "carretera")
     }
     val size get() = rows.size
 
     fun find(query: String, limit: Int = 10): List<Candidate> {
-        val m = NUM.find(query.trim())
-        val number = m?.groupValues?.get(1)?.replace(" ", "")?.lowercase()
-        val streetQ = PlaceSearch.normalize(m?.groupValues?.get(2) ?: query)
-        if (streetQ.length < 3) return emptyList()
+        val q = query.trim()
+        val before = NUM.find(q); val after = if (before == null) NUM_AFTER.find(q) else null
+        val number = (before?.groupValues?.get(1) ?: after?.groupValues?.get(2))?.replace(" ", "")?.lowercase()
+        val rawStreet = before?.groupValues?.get(2) ?: after?.groupValues?.get(1) ?: q
+        val streetQ = PlaceSearch.normalize(rawStreet.replace(".", " ").replace(",", " ")).split(' ').filter { it.isNotBlank() }
+            .mapIndexed { i, w -> if (i == 0) ABBR[w] ?: w else w }.joinToString(" ")
+        if (streetQ.length < 3 || PlaceSearch.normalize(rawStreet).replace(".", "").length < 3) return emptyList()
         fun streetMatch(r: Row) = r.key == streetQ || r.key.startsWith("$streetQ ") || r.key.contains(streetQ)
         val out = mutableListOf<Candidate>()
         if (number != null) rows.filter { !it.street && it.number?.replace(" ", "")?.lowercase() == number && streetMatch(it) }.forEach { out += cand(it) }
