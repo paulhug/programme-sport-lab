@@ -100,7 +100,7 @@ class OutdoorPipelineTest {
         val route = RunningRoute("t", "Tongariro Alpine Crossing", pts[0], pts, 1.0, null, null, mode = RunMode.EASY, computedAt = 0, segments = listOf(pts), travel = TravelMode.BIKE, closed = false, imported = true)
         val gpx = RouteExport.export(route, ExportOptions()).bytes
         val osm = OsmTopologyEvidence.parse(text)
-        // Constat jalon 7 : sans mode explicite, la trace importée est « marche » et la restriction vélo disparaît.
+        // Constat jalon 7 : sans mode explicite, la trace importée prend le mode par défaut `RUN` et la restriction vélo disparaît.
         val r = OutdoorPipeline.run(OutdoorPipeline.Input(gpx, at, Source.DEM_SRTM, travel = TravelMode.BIKE, evidence = { rt ->
             listOf(OsmEvidencePlacement.place(osm.assess(listOf(OsmWayRef(464603364)), TravelMode.BIKE), 0.0, RouteIndex(rt).lengthM).placed) })).single()
         println("PIPELINE Tongariro vélo : ${r.practicability.map { it.verdict to it.reasonCodes }} ; ${r.noticesFr.size} messages")

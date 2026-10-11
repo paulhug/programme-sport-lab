@@ -6,7 +6,7 @@ Statut : **candidats testés en JVM hôte uniquement** (aucun essai Android/Gala
 | Moment (RouteController / services) | Composant | Module | Effet attendu |
 |---|---|---|---|
 | Import GPX | `GpxImport` (wpt), `TrackAnomalies`, `GpxReceivedTimes` | engine-core, lab | étapes reçues sans liaison ; points disparates signalés ; heures reçues gardées à part (voir PROPOSAL-GPX-RECEIVED-TIMES.md) |
-| Après import | **mode choisi par la personne** | — | `GpxImport` rend une trace « marche » : sans mode explicite, une restriction vélo lue dans OSM disparaît (constat jalon 7) |
+| Après import | **mode choisi par la personne** | — | `GpxImport` rend une trace en mode par défaut du modèle (`RUN`, course ; corrigé jalon 8 : pas « marche ») : sans mode explicite, une restriction vélo lue dans OSM disparaît (constat jalon 7) |
 | Résultat de calcul reçu | `RouteFreshness.publishable(result, currentRequest)` | engine-core | résultat tardif après édition d'étape → non publié (`null`) |
 | Profil / pentes | `RouteProfile` (ordre des sources corrigé), `GradeSections`, `ElevationQuality` | map-v2, lab | pentes situées, lacunes jamais recollées, bande D+ selon seuil, artefacts MNT |
 | Durée | `RouteDuration` (candidat) | engine-core | trail à relief inconnu → pas de durée ; `ElevationQuality.durationReliable` comme garde supplémentaire |

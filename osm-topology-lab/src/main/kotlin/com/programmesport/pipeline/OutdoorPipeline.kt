@@ -30,7 +30,7 @@ object OutdoorPipeline {
         val gpx: ByteArray,
         val importedAt: Instant,
         val reliefSource: ElevationQuality.Source,
-        /** Mode choisi par la personne : un GPX ne le porte pas (`GpxImport` rend une trace « marche »). */
+        /** Mode choisi par la personne : un GPX ne le porte pas (`GpxImport` rend une trace en mode par défaut du modèle (`RUN`, course ; corrigé jalon 8 : pas « marche »)). */
         val travel: com.programmesport.TravelMode? = null,
         val evidence: (RunningRoute) -> List<EvidenceSources.Placed> = { emptyList() },
         val offline: OfflineMapManifest? = null,
