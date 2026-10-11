@@ -66,7 +66,9 @@ object OsmGeocoding {
             // Limite administrative portant un ref:INSEE COMMUNAL explicite = commune, même si OSM la type « suburb »
             // (cas réel : la relation de Paris 75056). L'identifiant explicite prime sur le type d'adresse.
             val explicitInsee = extra?.s("ref:INSEE")?.takeIf { INSEE_COMMUNE.matches(it) && o.s("category") == "boundary" && adr?.s("country_code") == "fr" }
-            val cat = if (explicitInsee != null) Category.COMMUNE else cat0
+            // ref:INSEE explicite NON communal (« 75 » = département) : territoire administratif, jamais commune.
+            val nonCommunal = extra?.s("ref:INSEE")?.let { !INSEE_COMMUNE.matches(it) } == true && o.s("category") == "boundary"
+            val cat = if (explicitInsee != null) Category.COMMUNE else if (nonCommunal) Category.ADMIN_AREA else cat0
             val commune = adr?.let { a -> a.s("city") ?: a.s("town") ?: a.s("village") ?: a.s("municipality") ?: a.s("hamlet") }
             // Code INSEE seulement s'il est EXPLICITE (ref:INSEE) et de forme communale : « 75 » (département) est refusé.
             val insee = extra?.s("ref:INSEE")?.takeIf { cat == Category.COMMUNE && INSEE_COMMUNE.matches(it) }
@@ -74,7 +76,8 @@ object OsmGeocoding {
             Candidate(name, cat, prec, p, commune ?: name.takeIf { cat == Category.COMMUNE }, insee, adr?.s("postcode"), cc,
                 listOf("osm:${o.s("category")}=${o.s("type")}", labelFr(o.s("type"), cat)), "OpenStreetMap (Nominatim)", o["importance"]?.jsonPrimitive?.doubleOrNull,
                 regionName = adr?.let { a -> a.s("state") ?: a.s("province") ?: a.s("region") ?: a.s("county") }, countryName = adr?.s("country"),
-                sourceId = o.s("osm_type")?.let { t -> "osm:${t.first().uppercaseChar()}${o.s("osm_id")}" }, attributionFr = ATTRIBUTION)
+                sourceId = o.s("osm_type")?.let { t -> "osm:${t.first().uppercaseChar()}${o.s("osm_id")}" }, attributionFr = ATTRIBUTION,
+                explicitIds = listOfNotNull(extra?.s("wikidata")?.takeIf { Regex("^Q\\d+$").matches(it) }?.let { "wikidata" to it }, insee?.let { "insee" to it }).toMap())
         }
     }
 
@@ -103,11 +106,28 @@ object OsmGeocoding {
  * lignes, signalées « possible doublon, identité non prouvée » ; (4) attributions de toutes les sources affichées.
  */
 object PlaceMerge {
+    private fun ids(g: PlaceSearch.Group): Set<String> = g.members.flatMap { m ->
+        m.explicitIds.map { (k, v) -> "$k:$v" } + listOfNotNull(m.communeCode?.takeIf { m.category == Category.COMMUNE }?.let { "insee:$it" }) }.toSet()
+
+    /**
+     * Fusion de groupes de SOURCES DIFFÉRENTES partageant un identifiant explicite (Wikidata, INSEE communal) ET de même
+     * catégorie (garde-fou réel : sur OSM, la commune et le département de Paris portent tous deux Q90).
+     */
+    fun unionByExplicitIds(groups: List<PlaceSearch.Group>): List<PlaceSearch.Group> {
+        val out = mutableListOf<PlaceSearch.Group>()
+        groups.forEach { g ->
+            val idx = out.indexOfFirst { o -> o.representative.category == g.representative.category && ids(o).intersect(ids(g)).isNotEmpty() }
+            if (idx < 0) out += g else out[idx] = out[idx].copy(members = out[idx].members + g.members)
+        }
+        return out
+    }
+
     data class PossibleDuplicate(val a: String, val b: String, val distanceM: Double, val noteFr: String)
     data class Result(val groups: List<PlaceSearch.Group>, val possibleDuplicates: List<PossibleDuplicate>, val attributionsFr: List<String>, val notesFr: List<String>)
 
-    fun merge(query: String, ign: List<Candidate>, osm: List<Candidate>, around: GeoPoint? = null): Result {
-        val groups = PlaceSearch.group(query, ign + osm, around)
+    fun merge(query: String, ign: List<Candidate>, osm: List<Candidate>, around: GeoPoint? = null, geonames: List<Candidate> = emptyList()): Result {
+        val all = ign + geonames + osm
+        val groups = unionByExplicitIds(PlaceSearch.group(query, all, around))
         fun fam(g: PlaceSearch.Group) = g.members.map { it.source.substringBefore(' ') }.toSet()
         val dups = mutableListOf<PossibleDuplicate>()
         groups.forEachIndexed { i, a -> groups.drop(i + 1).forEach { b ->
@@ -115,10 +135,11 @@ object PlaceMerge {
                 val d = com.programmesport.RouteMath.distance(a.representative.point, b.representative.point)
                 if (d <= 5_000) dups += PossibleDuplicate(a.id, b.id, d, "Même nom à ${d.toInt()} m dans deux sources : identité non prouvée, affichés séparément.")
             } } }
-        val attributions = (ign + osm).map { c -> c.attributionFr ?: if (c.source.startsWith("IGN")) "IGN Géoplateforme (Licence Ouverte 2.0)" else c.source }.distinct()
+        val attributions = all.map { c -> c.attributionFr ?: if (c.source.startsWith("IGN")) "IGN Géoplateforme (Licence Ouverte 2.0)" else c.source }.distinct()
         val notes = buildList {
             if (osm.isNotEmpty()) add("Résultats OpenStreetMap : données collaboratives, précision et fraîcheur variables.")
-            if (ign.isEmpty() && osm.isEmpty()) add("Aucun résultat dans aucune source : placez le point sur la carte.")
+            if (geonames.isNotEmpty()) add("Résultats GeoNames hors ligne : centre de localité, jamais un point de départ précis.")
+            if (all.isEmpty()) add("Aucun résultat dans aucune source : placez le point sur la carte.")
         }
         return Result(groups, dups, attributions, notes)
     }

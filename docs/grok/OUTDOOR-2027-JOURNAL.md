@@ -239,3 +239,9 @@ Aucun test perdu. Le « 1322 » (89a271a) incluait 13 exécutions Robolectric du
 JDK 17 (SDK 34 seul) ; le « 1316 » (c210ec5) ne comptait que les répertoires `test/` JVM. Reproduit sur un worktree
 89a271a : JVM 1309 + sonde 13 = 1322. À c210ec5 : JVM 1316 (= 1309 + 7 OsmGeocodingTest). Comptage désormais séparé :
 JVM pur / Robolectric. Ajout `OsmGeocodingProbeTest` : Robolectric 30 exécutions vertes (SDK 34 et 36).
+
+## Recherche internationale hors ligne (11/10/2026, 17 h)
+GeoNames téléchargé une fois (cities500, FR, FJ, alternateNamesV2, admin, countryInfo ; SHA-256 versionnés), hors git.
+`GeoNamesIndex` (format GNX2), `PlaceMerge` étendu (Wikidata/INSEE, garde-fous de catégorie et de Wikidata contradictoire),
+`OsmGeocoding` : ref:INSEE non communal → territoire. Tests : 8 JVM (+1 mesure, ignorée sans les dumps), 2 Robolectric.
+Étude : `STUDY-OFFLINE-PLACE-SEARCH.md`. Reprise : mesures sur appareil (Work), variante MappedByteBuffer si le tas gêne.

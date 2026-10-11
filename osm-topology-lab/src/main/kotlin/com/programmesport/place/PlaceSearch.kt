@@ -36,6 +36,10 @@ object PlaceSearch {
         val regionName: String? = null, val countryName: String? = null,
         /** Identifiant d'objet chez le fournisseur (ex. « osm:R71525 ») et attribution obligatoire à afficher. */
         val sourceId: String? = null, val attributionFr: String? = null,
+        /** Identifiants EXPLICITES portés par la source (« wikidata », « insee ») : seuls autorisés pour fusionner des sources. */
+        val explicitIds: Map<String, String> = emptyMap(),
+        /** Nom alternatif par lequel la source a trouvé ce lieu (« Genf » → Genève) : compte pour la correspondance. */
+        val matchedName: String? = null,
     ) {
         val departmentCode: String? get() = communeCode?.let { c -> if (c.startsWith("97")) c.take(3) else c.take(2) }
     }
@@ -120,7 +124,9 @@ object PlaceSearch {
     }
 
     // ---------- Regroupement et classement ----------
-    private fun matchOf(q: String, c: Candidate): Match { val n = normalize(c.name)
+    private fun matchOf(q: String, c: Candidate): Match =
+        listOfNotNull(c.matchedName?.let { m -> matchOf1(q, c.copy(name = m)) }, matchOf1(q, c)).minBy { it.ordinal }
+    private fun matchOf1(q: String, c: Candidate): Match { val n = normalize(c.name)
         val hay = normalize(listOfNotNull(c.name, c.communeName).joinToString(" ") + " " + c.rawCategories.joinToString(" ")).split(' ').toSet()
         return when { n == q -> Match.EXACT; n.startsWith(q) -> Match.PREFIX; n.contains(q) -> Match.CONTAINS
             q.split(' ').filter { it.length > 1 }.let { t -> t.isNotEmpty() && t.all { w -> w in hay } } -> Match.TOKENS; else -> Match.OTHER } }
@@ -157,7 +163,11 @@ object PlaceSearch {
             val k = key(c); val existing = groups[k]
             // Sans code commune (autocomplétion), deux départements différents (code postal) ne fusionnent jamais.
             fun dept(x: Candidate) = x.departmentCode ?: x.postcode?.take(2)
-            if (existing != null && existing.all { m -> RouteMath.distance(m.point, c.point) <= 20_000 && (dept(m) == null || dept(c) == null || dept(m) == dept(c)) }) existing += c
+            // Identifiants explicites contradictoires (Wikidata différents), ou deux territoires de types techniques
+            // différents (département vs arrondissement de Paris sur OSM, ADM2 vs ADM3 GeoNames) : jamais la même entité.
+            fun conflict(m: Candidate) = (m.explicitIds["wikidata"] != null && c.explicitIds["wikidata"] != null && m.explicitIds["wikidata"] != c.explicitIds["wikidata"]) ||
+                (m.category == Category.ADMIN_AREA && m.sourceId != null && c.sourceId != null && m.rawCategories.firstOrNull() != c.rawCategories.firstOrNull())
+            if (existing != null && existing.all { m -> !conflict(m) && RouteMath.distance(m.point, c.point) <= 20_000 && (dept(m) == null || dept(c) == null || dept(m) == dept(c)) }) existing += c
             else groups[if (existing == null) k else "$k#${groups.size}"] = mutableListOf(c)
         }
         val nameCount = groups.values.groupingBy { normalize(it.first().name) to it.first().category }.eachCount()
@@ -169,6 +179,9 @@ object PlaceSearch {
             // Deux lignes identiques à l'écran (ex. Rue de Rivoli, Paris 1er et 4e) : code postal, puis code commune.
             gs.map { g -> val same = gs.count { o -> o.titleFr == g.titleFr && o.subtitleFr == g.subtitleFr }
                 if (same > 1) g.copy(subtitleFr = g.subtitleFr + listOfNotNull(g.representative.postcode ?: g.representative.communeCode).joinToString { " · $it" }) else g }
+                .let { g2 -> g2.map { g -> if (g2.count { o -> o.titleFr == g.titleFr && o.subtitleFr == g.subtitleFr } > 1)
+                    // Dernier recours : coordonnées arrondies (deux localités homonymes du même comté existent).
+                    g.copy(subtitleFr = g.subtitleFr + " · %.2f°, %.2f°".format(Locale.ROOT, g.representative.point.lat, g.representative.point.lon)) else g } }
         }
         val communeIntent = built.any { it.match == Match.EXACT && it.representative.category == Category.COMMUNE }
         // Proximité SEULEMENT si demandée : les correspondances à moins de 50 km passent devant, sans écarter les autres.

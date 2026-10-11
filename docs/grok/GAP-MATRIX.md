@@ -58,3 +58,11 @@ couverture 50 % → 100 %), « plus longue de 0 m » (RouteComparison), emprise 
 transition GPX en double prise au hasard, « St » abrégé en milieu de nom.
 
 Robolectric (SDK 34 et 36) : `MultisportPlannerProbeTest` rejoue les mêmes réponses réelles sur le runtime Android — 30 exécutions vertes au total dans le module sonde (dont adaptateur OSM). Instrumenté : toujours ❌ (KVM hôte défaillant, délégué à Work).
+
+## Recherche internationale hors ligne (11/10/2026, 17 h)
+| Capacité | Mod | Algo | Chaîne | Réel | AC | RB | Instr | Intég | Galaxy | Preuve / reste |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Index local GeoNames (préfixe, toutes écritures, homonymes) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | mesuré JVM sur dumps complets ; tests hors réseau |
+| Packs régionaux (GeoNames pays) | ✅ | ✅ | ◐ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | FR, FJ mesurés ; téléchargement/mise à jour = Work |
+| Fusion GeoNames/OSM/IGN par Wikidata/INSEE seulement | ✅ | ✅ | ✅ | ✅ | ✅ | ◐ | ❌ | ❌ | ❌ | garde-fous Q90 et départements/arrondissements |
+| Packs OSM (Geofabrik) | ◐ | ❌ | ❌ | ❌ | — | — | ❌ | ❌ | ❌ | étude seule (ODbL partage à l'identique) |
