@@ -22,6 +22,7 @@ object Env {
     val testContext: Context get() = InstrumentationRegistry.getInstrumentation().context
     val targetContext: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     fun asset(path: String): String = testContext.assets.open(path).use { it.readBytes().decodeToString() }
+    fun assetBytes(path: String): ByteArray = testContext.assets.open(path).use { it.readBytes() }
 
     /** Tas Java utilisé (après GC demandé) et pic natif ; sous Robolectric ce sont des chiffres de la JVM hôte. */
     fun heapUsedKb(): Long { Runtime.getRuntime().gc(); return (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1024 }

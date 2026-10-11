@@ -1,4 +1,4 @@
-# Contrat d'intégration Work ← Outdoor (lab Grok) — version 4 (v1 inchangée, ajouts §9, §10, §11)
+# Contrat d'intégration Work ← Outdoor (lab Grok) — version 5 (v1 inchangée, ajouts §9 à §12)
 
 Candidat, **non adopté**. Work reste propriétaire du raccord Android, de la persistance, de la publication et du réseau.
 Aligné sur la branche Work `chatgpt/samsung-health-android-043` relue en lecture seule à `9ae6565` (11/10/2026 16:51 heure de Paris) :
@@ -129,3 +129,9 @@ temps non croissant, invalides ou sauts impossibles : ignorées et signalées. E
 allure fournie explicitement (`PLANNED_SPEED`), sinon null avec raison. Manœuvres déduites de la géométrie (angle), jamais de nom de rue.
 `SamplingPolicy.recommend` : PROPOSITION de cadence/regroupement ; mécanisme et énergie réels à mesurer par Work.
 Budgets (JVM hôte) : 253 km, 36 275 positions, 3,8–9,5 µs/position ; Robolectric run52 : 310 positions en 12–20 ms.
+
+## 12. v5 (11/10/2026, ~22:00 Paris) — cartes vectorielles hors ligne
+`OutdoorFacade.tileStorage(root): TilePackStore` (install / open / rollback / readManifest ; mêmes garanties que §10, licence ODbL
+obligatoire, magasin distinct des index de lieux) ; `OutdoorFacade.tileCoverage(route, archives, zoom, marginM)` → `Outcome<TileCoverage.Result>`.
+`PmTiles` : `tile(z,x,y)` (octets MVT gzip tels que stockés), `has`, `zoomStats`, `metadataJson`, `warningsFr`. Erreurs : `PmTiles.Invalid`
+(jamais d'autre exception, fuzz 600). Archives ≤ 2 Go dans ce prototype (découpage par région au-delà). Voir STUDY-OFFLINE-TILES.md.

@@ -189,3 +189,10 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Tests à neuf : JVM 1 417 / 0 ; Robolectric 46 / 0 (GuidanceProbeTest) ; instrumentés compilés seulement.
 - PR #3 : Work a reçu 6a23db1, requalification en préparation ; aucun défaut nouveau.
 - Reprise : réponse Work à la requalification GEO-STORE ; réglage des seuils de guidage sur traces réelles (Work) ; tuiles hors ligne (décision licence).
+
+## G13 — cartes vectorielles hors ligne PMTiles (11/10/2026 ~22:00 Paris)
+- tilemaker 3.0.0 local (Monaco 0,30 Mo / 1,6 s ; Andorre 2,33 Mo / 2,6 s ; pic 1,3–1,6 Go) ; `docs/grok/tiles/build-tiles.sh`.
+- `offline/PmTiles` (lecteur v3 Kotlin pur, projeté), `TileCoverage` (±180°), `TilePackStore` (garanties GEO-STORE, ODbL obligatoire). Défaut tilemaker (longueur de données négative) borné et signalé.
+- Oracle indépendant : pmtiles Python 3.4.1. Façade/contrat **v5** (§12). STUDY-OFFLINE-TILES.md (licences, MapLibre, reste Work).
+- Tests à neuf : JVM 1 427 / 0 ; Robolectric 48 / 0 ; instrumentés compilés seulement.
+- Reprise : requalification Work (6a23db1, f8d689d, ce HEAD) ; aucun défaut ouvert.

@@ -33,7 +33,7 @@ import java.time.Instant
  */
 object OutdoorFacade {
     /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 4
+    const val CONTRACT_VERSION = 5
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -99,6 +99,13 @@ object OutdoorFacade {
     fun alignTrack(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>, cancel: Cancellation = NEVER,
                    receivedTimes: List<Instant?>? = null) =
         guarded(cancel) { com.programmesport.track.TrackAlignment.align(planned, observed, times = receivedTimes) }
+
+    /** v5 — Magasin de cartes vectorielles PMTiles (ODbL, distinct des index de lieux), mêmes garanties que le magasin d'index (§12). */
+    fun tileStorage(root: java.io.File) = com.programmesport.offline.TilePackStore(root)
+
+    /** v5 — Couverture d'un itinéraire par les cartes installées, à un zoom donné (couloir ±marginM, ±180° pris en charge). */
+    fun tileCoverage(route: RunningRoute, archives: Collection<com.programmesport.offline.PmTiles>, zoom: Int, marginM: Double = 300.0, cancel: Cancellation = NEVER) =
+        guarded(cancel) { require(zoom in 0..20) { "Zoom invalide" }; com.programmesport.offline.TileCoverage.check(route, archives.toList(), zoom, marginM) }
 
     /**
      * v4 — Session de guidage le long d'un itinéraire (§11). Construction seulement (index + manœuvres) ; `feed` est ensuite

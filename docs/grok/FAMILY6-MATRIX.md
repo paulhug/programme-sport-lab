@@ -24,11 +24,11 @@ Classes : **OK** = codé + testé moteur ; **PARTIEL** ; **ABSENT** ; **EXT** = 
 | Détection hors itinéraire (hystérésis) | OK (nouveau) | LiveGuidance | pic isolé, détour soutenu, oscillation, précision médiocre ; 1 | Réglage des seuils sur traces réelles (Work) |
 | Retour au départ | OK (nouveau) | LiveGuidance.ReturnToStart | LiveGuidanceTest ; 1 | Itinéraire de retour calculé = routeur (hors périmètre ; vol d'oiseau jamais présenté comme chemin) |
 | Parcours interrompu (pause/reprise) | OK (nouveau) | LiveGuidance pause + Snapshot/restore | LiveGuidanceTest, GuidanceProbeTest ; 1, 3 | Work : persistance de l'instantané |
-| Cartes hors ligne selon licences | PARTIEL / EXT | OfflineCoverage, OfflineCorridor, MapLibreData | OfflineCorridorTest ; 1 | Tuiles réelles : choix de fournisseur et licence (propriétaire/Work) |
+| Cartes hors ligne selon licences | **OK moteur (G13)** + AND | offline/PmTiles, TilePackStore, TileCoverage ; OfflineCorridor ; tilemaker → PMTiles (STUDY-OFFLINE-TILES.md) | PmTilesTest (10, oracle protomaps, fuzz 600, ±180°), TilePackProbeTest ; 1, 3 | Work : style/polices, rendu MapLibre `pmtiles://`, hébergement des packs, mesure sur appareil |
 | Perf / mémoire / énergie | OK moteur + AND | budgets façade, GeoNames mmap, SamplingPolicy (proposition) | OutdoorFacadeContractTest BUDGET, LiveGuidanceTest perf, ANDROID-PROBE.md ; 1, 3 | Énergie réelle : mesure Work sur appareil |
 | Soleil | OK | SunlightWindows (Mistral, CE4 corrigé) | SunlightNightDepartureTest ; 1, W | — |
 | Stockage fiable | OK | PlaceIndexStore (GEO-STORE corrigés) | PlaceIndexStoreSecurityTest ; 1, 3 | Multi-processus : EXT (verrou Work) ; requalification Work en cours |
 | Fichiers hostiles | OK | GpxImport/Salvage, PlaceIndexStore | GpxAdversarialTest, PlaceIndexStoreSecurityTest ; 1, 3 | — |
 | Vie privée / permissions / licences | EXT + doc | attributions GeoNames/ODbL renvoyées ; heures GPS non stockées | PlaceIndexStoreTest (attribution) | Permissions de localisation, conservation : décisions propriétaire/Work |
 
-Aucun élément ABSENT côté moteur après G12. Bancs : voir CLOSURE-MATRIX.md (+ `gradle :osm-topology-lab:test --tests '*LiveGuidanceTest*' -i`, ligne `NAV`).
+Aucun élément ABSENT ni PARTIEL côté moteur après G13. Bancs : voir CLOSURE-MATRIX.md (+ `gradle :osm-topology-lab:test --tests '*LiveGuidanceTest*' -i`, ligne `NAV`).
