@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 29 — `4105640b16bc36edc5e5bde27e0e9011871cd269` : matrice familles 1-5 + P0 course (ENCHAÎNÉ)
+
+- HEAD réel : `4105640b16bc36edc5e5bde27e0e9011871cd269` sur `mistral/sport-2027`.
+- Référentiel lu : `INVENTAIRE-FONCTIONNEL-EXPERIENCE-2027.md` (Work `433c5db`) — matrice différentielle exhaustive publiée dans `docs/evidence/mistral-sport/MATRICE-FAMILLES-1-5.md` (✅/◐/✗/≟ par exigence, code, tests, lacunes, priorités).
+- P0 traité (lacune la plus importante de la matrice) : **`RunTrainingZones`** — VMA dérivée UNIQUEMENT d'un test valide : Luc Léger (vitesse du palier complet = MESURE) ou Cooper (relation d'Astrand = ESTIMATION dite, jamais une mesure) ; sans test valide dans les 28 jours → null avec raison, aucune zone inventée ; Luc Léger complet prime sur Cooper ; fenêtres ENDURANCE/TEMPO/SEUIL/VMA en s/km ET km/h (tapis), incertitude transportée. **`RunSessions`** — les 6 types de séances manquants (seuil, tempo, fractionné court, fractionné long, VMA, sortie longue) avec TOUTE portion courue chiffrée (échauffement, intervalles, récupérations, retour au calme) depuis les zones sourcées ; **côtes refusées sans donnée de relief** (le moteur n'en connaît aucune — renvoi explicite vers Outdoor/GEO) ; restrictions/red flag/séance en cours → refus honnête ; déterminisme.
+- Découverte par contre-test : la sémantique d'allure du moteur (`paceLow` = borne la PLUS RAPIDE, `paceHigh` = la plus lente, cf. `paceLow=easy / paceHigh=easy+20`) — corrigée dans mes fenêtres avant publication (un écart à cette convention cassait `Validator` avec « Allure manquante »).
+- Contre-tests (13 verts) : VMA Luc Léger = vitesse de palier (mesure) ; Cooper = estimation Astrand dite ; sans/périmé test → aucune zone (raison exacte) ; ordre des fenêtres + conversions tapis cohérentes ; Luc Léger prime ; chaque type de séance chiffré de bout en bout ; 8×45 s / 4×4 min / 70 min vérifiés ; cotes refusées sans relief ; restriction course refusée ; Cooper prescrit avec incertitude dite ; déterminisme.
+- Non-régression : **1 179 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- P1 suivants (commencés immédiatement) : simulation de scénarios (famille 1), calibrage longue distance Ironman (famille 5), déchargement sur plateau (famille 3).
+
 ### Checkpoint 28 — `e8cc230` : correction des violations du banc de raccord Work J (clôture de mission, ENCHAÈNÉ)
 
 - HEAD réel : `e8cc230` sur `mistral/sport-2027`.
