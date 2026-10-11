@@ -10,8 +10,10 @@ import kotlin.math.hypot
  * une identité de la proximité (mandat §3.A ; OsmTopologyEvidence : « IGN CLEABS, nearby lines and relation
  * ordering are never silently converted into OSM IDs »).
  *
- * - [Kind.EXPLICIT_REFERENCE] : une voie OSM porte la valeur `cleabs` dans un tag explicite. Seul cas où
- *   [Match.identityProven] est vrai ; c'est la source OSM qui l'affirme, pas ce code.
+ * - [Kind.EXPLICIT_REFERENCE] : UNE SEULE voie OSM porte le `cleabs` bien formé sous une clé de
+ *   [REFERENCE_KEYS]. Seul cas où [Match.identityProven] est vrai ; c'est la source OSM qui l'affirme.
+ *   Une coïncidence dans `name`, `note`, `ref`… n'est jamais une référence.
+ * - [Kind.AMBIGUOUS_REFERENCE] : plusieurs voies portent la même référence : aucune identité.
  * - [Kind.GEOMETRIC_CANDIDATE] / [Kind.AMBIGUOUS] : voies proches (écart maximal mesuré ≤ tolérance).
  *   Ce sont des CANDIDATES : utiles pour signaler un désaccord d'attributs ou chercher une preuve, jamais
  *   pour transférer des attributs comme s'il s'agissait du même tronçon.
@@ -26,12 +28,12 @@ object IgnOsmMatcher {
         fun contains(p: GeoPoint) = p.lat in south..north && (if (west <= east) p.lon in west..east else p.lon >= west || p.lon <= east)
     }
 
-    enum class Kind { EXPLICIT_REFERENCE, GEOMETRIC_CANDIDATE, AMBIGUOUS, NO_CANDIDATE, OUT_OF_COVERAGE, INVALID_STEP }
+    enum class Kind { EXPLICIT_REFERENCE, AMBIGUOUS_REFERENCE, GEOMETRIC_CANDIDATE, AMBIGUOUS, NO_CANDIDATE, OUT_OF_COVERAGE, INVALID_STEP }
     enum class Category { ROAD, TRACK, PATH, OTHER, UNKNOWN }
 
     data class Candidate(val wayId: Long, val maxOffsetM: Double, val meanOffsetM: Double, val osmCategory: Category, val categoryConflict: Boolean)
 
-    data class Match(val step: IgnStep, val kind: Kind, val candidates: List<Candidate>, val referencedWay: Long?) {
+    data class Match(val step: IgnStep, val kind: Kind, val candidates: List<Candidate>, val referencedWay: Long?, val referencingWays: List<Long> = emptyList()) {
         val identityProven: Boolean get() = kind == Kind.EXPLICIT_REFERENCE
         val ignCategory: Category get() = ignCategory(step.nature)
     }
@@ -54,13 +56,26 @@ object IgnOsmMatcher {
         else -> Category.OTHER
     }
 
+    /**
+     * Seule clé OSM retenue : `ref:FR:BDTOPO` (taginfo 11/10/2026 : 172 objets, valeurs au format cleabs,
+     * ex. « BATIMENT0000000243928517 »). `ref:FR:IGN` : 0 usage ; `ref:IGN` : 135 objets surtout des nœuds
+     * (repères géodésiques), sens différent — exclus.
+     */
+    val REFERENCE_KEYS = listOf("ref:FR:BDTOPO")
+    private val CLEABS = Regex("^[A-Z]{8}[0-9]{16}$")
+    /** Format cleabs BD TOPO observé : 8 lettres majuscules (classe) + 16 chiffres. */
+    fun wellFormedCleabs(v: String) = CLEABS.matches(v)
+
     fun match(steps: List<IgnStep>, ways: List<OsmWay>, coverage: Coverage, toleranceM: Double = 8.0): List<Match> {
         require(toleranceM > 0 && toleranceM <= 50) { "tolérance bornée : la proximité n'est qu'un indice" }
-        val byRef = HashMap<String, Long>()
-        ways.forEach { w -> w.tags.values.forEach { v -> v.split(';').forEach { byRef.putIfAbsent(it.trim(), w.id) } } }
+        val byRef = HashMap<String, MutableSet<Long>>()
+        ways.forEach { w -> REFERENCE_KEYS.forEach { k -> w.tags[k]?.split(';')?.map { it.trim() }?.filter(::wellFormedCleabs)?.forEach { byRef.getOrPut(it) { linkedSetOf() } += w.id } } }
         return steps.map { step ->
             if (step.geometry.size < 2 || step.geometry.any { !it.valid() }) return@map Match(step, Kind.INVALID_STEP, emptyList(), null)
-            byRef[step.cleabs]?.takeIf { step.cleabs.isNotBlank() }?.let { return@map Match(step, Kind.EXPLICIT_REFERENCE, emptyList(), it) }
+            if (wellFormedCleabs(step.cleabs)) byRef[step.cleabs]?.let { ids ->
+                return@map if (ids.size == 1) Match(step, Kind.EXPLICIT_REFERENCE, emptyList(), ids.single(), ids.toList())
+                else Match(step, Kind.AMBIGUOUS_REFERENCE, emptyList(), null, ids.sorted())
+            }
             if (!step.geometry.all { coverage.contains(it) }) return@map Match(step, Kind.OUT_OF_COVERAGE, emptyList(), null)
             val probes = densify(step.geometry, 5.0)
             val ign = ignCategory(step.nature)

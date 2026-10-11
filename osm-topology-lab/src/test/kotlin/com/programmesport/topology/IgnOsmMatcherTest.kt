@@ -60,7 +60,7 @@ class IgnOsmMatcherTest {
     @Test
     fun `reference explicite - seule identite admise`() {
         val step = steps[12]
-        val tagged = ways + IgnOsmMatcher.OsmWay(1, listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 0.001)), mapOf("highway" to "residential", "ref:FR:IGN" to step.cleabs))
+        val tagged = ways + IgnOsmMatcher.OsmWay(1, listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 0.001)), mapOf("highway" to "residential", "ref:FR:BDTOPO" to step.cleabs))
         val m = IgnOsmMatcher.match(listOf(step), tagged, coverage).single()
         assertEquals(Kind.EXPLICIT_REFERENCE, m.kind); assertEquals(1L, m.referencedWay); assertTrue(m.identityProven)
     }
@@ -96,5 +96,41 @@ class IgnOsmMatcherTest {
         assertEquals(Kind.GEOMETRIC_CANDIDATE, m.kind)
         assertTrue(m.candidates.single().maxOffsetM < 4.0)
         assertFalse(m.identityProven)
+    }
+
+    // ---- Contre-épreuves de fausse identité (directive coordinateur, commentaire PR #3 6108800434) ----
+    private fun far(id: Long, tags: Map<String, String>) = IgnOsmMatcher.OsmWay(id, listOf(GeoPoint(0.0, 0.0), GeoPoint(0.0, 0.001)), tags)
+
+    @Test
+    fun `contre-epreuve - cleabs dans name, note, ref ou cle inconnue n est jamais une identite`() {
+        val step = steps[12]
+        listOf("name", "note", "ref", "description", "ref:FR:IGN", "source", "fixme").forEach { k ->
+            val m = IgnOsmMatcher.match(listOf(step), ways + far(1, mapOf("highway" to "path", k to step.cleabs)), coverage).single()
+            assertFalse("$k → ${m.kind}", m.identityProven)
+            assertTrue(k, m.referencedWay == null)
+        }
+        // Valeur multiple « a;b » acceptée seulement sous la clé documentée.
+        val multi = IgnOsmMatcher.match(listOf(step), ways + far(1, mapOf("ref:FR:BDTOPO" to "TRONROUT0000000000000001;${step.cleabs}")), coverage).single()
+        assertTrue(multi.identityProven)
+    }
+
+    @Test
+    fun `contre-epreuve - identifiant IGN mal forme jamais rapproche`() {
+        listOf("", " ", "1", "TRONROUT", "tronrout0000000075750853", "TRONROUT000000007575085", "TRONROUT_TEST").forEach { bad ->
+            val step = steps[12].copy(cleabs = bad)
+            val m = IgnOsmMatcher.match(listOf(step), ways + far(1, mapOf("ref:FR:BDTOPO" to bad)), coverage).single()
+            assertFalse("« $bad » → ${m.kind}", m.identityProven)
+        }
+        assertTrue(IgnOsmMatcher.wellFormedCleabs("TRONROUT0000000075750853"))
+    }
+
+    @Test
+    fun `contre-epreuve - meme reference sur deux voies - ambigu, pas identite`() {
+        val step = steps[12]
+        val m = IgnOsmMatcher.match(listOf(step), ways + far(1, mapOf("ref:FR:BDTOPO" to step.cleabs)) + far(2, mapOf("ref:FR:BDTOPO" to step.cleabs)), coverage).single()
+        assertEquals(Kind.AMBIGUOUS_REFERENCE, m.kind)
+        assertFalse(m.identityProven)
+        assertEquals(null, m.referencedWay)
+        assertEquals(listOf(1L, 2L), m.referencingWays)
     }
 }
