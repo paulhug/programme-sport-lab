@@ -5,7 +5,7 @@ plugins { kotlin("jvm"); kotlin("plugin.serialization") }
 kotlin { jvmToolchain(17) }
 sourceSets.named("main") {
     kotlin.srcDir(rootProject.file("docs/source/platform"))
-    kotlin.include("OsmTopologyEvidence.kt", "com/programmesport/topology/**", "com/programmesport/compare/**")
+    kotlin.include("OsmTopologyEvidence.kt", "com/programmesport/topology/**", "com/programmesport/compare/**", "com/programmesport/track/**")
 }
 dependencies {
     api(project(":domain-model")); implementation(project(":engine-core")); api(project(":route-safety-v2")); implementation(project(":map-v2"))
