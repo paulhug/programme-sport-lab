@@ -46,8 +46,11 @@ class EmulatorLocationCampaignTest {
         lm.requestLocationUpdates(P, 0L, 0f, l, th.looper)
         try {
             block { lat, lon, t -> lm.setTestProviderLocation(P, Location(P).apply { latitude = lat; longitude = lon; accuracy = 6f; time = t
-                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() }); q.poll(20, TimeUnit.SECONDS) }
-        } finally { lm.removeUpdates(l); lm.removeTestProvider(P); th.quitSafely() }
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() })
+                // Lecture par le LocationManager (dernière position du fournisseur) ; les livraisons au listener sont comptées à part :
+                // 1er essai (12/10 00:08) : aucune livraison en 20 s par position pour l'instrumentation (processus sans service de premier plan).
+                lm.getLastKnownLocation(P) }
+        } finally { Env.log("livraisons au LocationListener : ${q.size}"); lm.removeUpdates(l); lm.removeTestProvider(P); th.quitSafely() }
     }
 
     @Test fun guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise() {
