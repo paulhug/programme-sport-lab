@@ -19,5 +19,6 @@ Données : © contributeurs OpenStreetMap, **ODbL 1.0** (https://www.openstreetm
 | kathmandu | 85.2880,27.7140,85.2920,27.7160 | Népal, noms en devanagari, escaliers | 4c17719e…093e (320 073) | 3717064d…6c83 (21 192) |
 | amman | 35.9320,31.9530,35.9370,31.9560 | Jordanie, noms arabes (écriture de droite à gauche) | 092dcaf6…ac13 (500 851) | ceb93e2f…b33a (31 579) |
 | adak | -176.6600,51.8700,-176.6500,51.8780 | États-Unis (Aléoutiennes), 3,4° à l'est de l'antiméridien | e8a9b88e…a3c (81 910) | 5c2c9042…6d (8 463) |
+| longyearbyen | 15.6200,78.2150,15.6400,78.2220 | Svalbard (Norvège), 78,2° N, hors SRTM ; requête vers 15 h 05 (Europe/Paris) | 9498ee7d…f7c5 (460 313) | 70e38609…81ef (35 545) |
 
 Les empreintes complètes des JSON sont vérifiées par `docs/grok/corpus/corpus.tsv`. Portée : extraits de quelques centaines de mètres ; ni exhaustivité du réseau, ni état actuel, ni autorisation d'accès.

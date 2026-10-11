@@ -70,10 +70,10 @@ class WorldFixturesTest {
         pts.zipWithNext().sumOf { RouteMath.distance(it.first, it.second) }, null, null, mode = RunMode.EASY, computedAt = 0, segments = listOf(pts), travel = travel, closed = false, imported = true)
 
     private val all = listOf("takao", "tablemountain", "taveuni", "tromso", "greenwich", "lycabettus",
-        "hongkong", "tongariro", "rio", "yosemite", "kathmandu", "amman", "adak")
+        "hongkong", "tongariro", "rio", "yosemite", "kathmandu", "amman", "adak", "longyearbyen")
 
     @Test
-    fun `treize zones, six continents - topologie prouvee par noeuds, placee, ni bannie ni verte par defaut`() {
+    fun `quatorze zones, six continents - topologie prouvee par noeuds, placee, ni bannie ni verte par defaut`() {
         all.forEach { n ->
             val osm = OsmTopologyEvidence.parse(text(n))
             val (refs, geometry) = chain(n)
@@ -210,5 +210,19 @@ class WorldFixturesTest {
         val r = route(g).let { it.copy(distanceM = maxOf(it.distanceM, 100.0)) }
         val area = OfflineMapGeometry.area(r, 500)
         assertTrue(area.west < -176.6 && area.east > area.west)
+    }
+
+    @Test
+    fun `longyearbyen 78 N - carte hors ligne et corridor justes, relief absent reste inconnu`() {
+        val (_, g) = chain("longyearbyen")
+        val r = route(g).let { it.copy(distanceM = maxOf(it.distanceM, 100.0)) }
+        val box = OfflineMapGeometry.area(r, 500)
+        // À 78° N, 500 m de marge = ~0,0045° de latitude mais ~0,021° de longitude (1/cos 78°).
+        assertEquals(500 / 111_000.0, g.minOf { it.lat } - box.south, 1e-3)
+        assertTrue(g.minOf { it.lon } - box.west > 4 * (g.minOf { it.lat } - box.south))
+        val plan = com.programmesport.offline.OfflineCorridor.plan(r, 500)
+        assertEquals(1.0, com.programmesport.offline.OfflineCorridor.coveredFraction(r, plan.parts.map { it.bounds }), 0.0)
+        val q = com.programmesport.relief.ElevationQuality.assess(RouteProfile(RouteIndex(r)), com.programmesport.relief.ElevationQuality.Source.DEM_SRTM)
+        assertTrue(q.bands == null && !q.durationReliable)
     }
 }
