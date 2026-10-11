@@ -4,6 +4,7 @@ import com.programmesport.GeoPoint
 import com.programmesport.place.PlaceSearch.Candidate
 import com.programmesport.place.PlaceSearch.Category
 import com.programmesport.place.PlaceSearch.Precision
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -19,17 +20,32 @@ import java.io.OutputStream
  * Homonymes conservés (un lieu GeoNames = une ligne) ; pays, admin1, admin2, code INSEE (admin4 FR) et Wikidata portés.
  */
 class GeoNamesIndex private constructor(
-    private val ids: IntArray, private val lat: IntArray, private val lon: IntArray, private val pop: IntArray,
-    private val fcode: IntArray, private val country: ShortArray, private val admin1: IntArray, private val admin2: IntArray,
-    private val admin4: IntArray, private val wikidata: IntArray, private val name: IntArray, private val nameFr: IntArray,
-    private val strOff: IntArray, private val strBlob: ByteArray,
-    private val keyOff: IntArray, private val keyBlob: ByteArray, private val keyPlace: IntArray,
+    private val ids: Ints, private val lat: Ints, private val lon: Ints, private val pop: Ints,
+    private val fcode: Ints, private val country: Ints, private val admin1: Ints, private val admin2: Ints,
+    private val admin4: Ints, private val wikidata: Ints, private val name: Ints, private val nameFr: Ints,
+    private val strOff: Ints, private val strBlob: Bytes,
+    private val keyOff: Ints, private val keyBlob: Bytes, private val keyPlace: Ints,
     val packs: List<String>,
+    /** "heap" (colonnes copiées dans le tas, [load]) ou "mapped" (fichier projeté, [map] : tas quasi nul). */
+    val storage: String,
 ) {
+    /** Colonnes abstraites : tableau du tas ou vue sur un fichier projeté en mémoire (même format GNX2 big-endian). */
+    internal abstract class Ints { abstract val size: Int; abstract operator fun get(i: Int): Int }
+    internal abstract class Bytes { abstract operator fun get(i: Int): Byte; abstract fun utf8(off: Int, len: Int): String }
+    private class HeapInts(val a: IntArray) : Ints() { override val size get() = a.size; override fun get(i: Int) = a[i] }
+    private class HeapShorts(val a: ShortArray) : Ints() { override val size get() = a.size; override fun get(i: Int) = a[i].toInt() }
+    private class HeapBytes(val a: ByteArray) : Bytes() { override fun get(i: Int) = a[i]; override fun utf8(off: Int, len: Int) = String(a, off, len, Charsets.UTF_8) }
+    private class MapInts(val b: java.nio.ByteBuffer, val base: Int, override val size: Int) : Ints() { override fun get(i: Int) = b.getInt(base + 4 * i) }
+    private class MapShorts(val b: java.nio.ByteBuffer, val base: Int, override val size: Int) : Ints() { override fun get(i: Int) = b.getShort(base + 2 * i).toInt() }
+    private class MapBytes(val b: java.nio.ByteBuffer, val base: Int) : Bytes() {
+        override fun get(i: Int) = b.get(base + i)
+        override fun utf8(off: Int, len: Int): String { val t = ByteArray(len); for (j in 0 until len) t[j] = b.get(base + off + j); return String(t, Charsets.UTF_8) }
+    }
+
     val size get() = ids.size
     val keyCount get() = keyPlace.size
 
-    private fun str(i: Int): String? = if (i < 0) null else String(strBlob, strOff[i], strOff[i + 1] - strOff[i], Charsets.UTF_8)
+    private fun str(i: Int): String? = if (i < 0) null else strBlob.utf8(strOff[i], strOff[i + 1] - strOff[i])
 
     data class Hit(val place: Int, val matchedName: String, val exact: Boolean)
 
@@ -43,14 +59,14 @@ class GeoNamesIndex private constructor(
         while (lo < hi) { val mid = (lo + hi) ushr 1; if (cmp(mid, q) < 0) lo = mid + 1 else hi = mid }
         val best = HashMap<Int, Hit>()
         var i = lo; var scanned = 0
-        val cc = countryCode?.let { c -> countryCodes.indexOf(c.uppercase()).toShort() }
+        val cc = countryCode?.let { c -> countryCodes.indexOf(c.uppercase()) }
         while (i < keyPlace.size && scanned < scanCap && startsWith(i, q)) {
             val p = keyPlace[i]
             if (cc == null || country[p] == cc) {
                 val exact = keyOff[i + 1] - keyOff[i] == q.size
                 val prev = best[p]
                 // Nom trouvé = la clé normalisée elle-même (les noms alternatifs ne sont pas stockés en clair : −30 % de taille).
-                if (prev == null || (exact && !prev.exact)) best[p] = Hit(p, String(keyBlob, keyOff[i], keyOff[i + 1] - keyOff[i], Charsets.UTF_8), exact)
+                if (prev == null || (exact && !prev.exact)) best[p] = Hit(p, keyBlob.utf8(keyOff[i], keyOff[i + 1] - keyOff[i]), exact)
             }
             i++; scanned++
         }
@@ -96,7 +112,7 @@ class GeoNamesIndex private constructor(
         val p = h.place
         val code = str(fcode[p])!!          // « P.PPL », « A.ADM4 », « T.ISL »…
         val (cat, prec) = categorize(code)
-        val cc = countryTable[country[p].toInt()]
+        val cc = countryTable[country[p]]
         val a4 = str(admin4[p])
         // INSEE seulement pour l'objet COMMUNE lui-même (A.ADM4 en France) ; un hameau (P.PPL) porte l'admin4 de sa
         // commune : ce n'est pas son identité, il n'est donc jamais exposé comme tel.
@@ -198,7 +214,38 @@ class GeoNamesIndex private constructor(
             val sn = d.readInt(); val so = ints(sn + 1); val sb = ByteArray(d.readInt()).also { d.readFully(it) }
             val kn = d.readInt(); val ko = ints(kn + 1); val kb = ByteArray(d.readInt()).also { d.readFully(it) }
             val kp = ints(kn)
-            return GeoNamesIndex(ids, la, lo, po, fc, co, a1, a2, a4, wd, nm, nf, so, sb, ko, kb, kp, packs).also { it.countryTable = ct }
+            fun h(a: IntArray) = HeapInts(a)
+            return GeoNamesIndex(h(ids), h(la), h(lo), h(po), h(fc), HeapShorts(co), h(a1), h(a2), h(a4), h(wd), h(nm), h(nf), h(so), HeapBytes(sb), h(ko), HeapBytes(kb), h(kp), packs, "heap").also { it.countryTable = ct }
+        }
+
+        /**
+         * Variante fichier projeté (`FileChannel.map`, JVM et Android) : mêmes octets GNX2, aucune colonne copiée dans le tas ;
+         * les pages sont chargées par le noyau à la demande et récupérables sous pression mémoire. Le fichier ne doit pas être
+         * remplacé sur place pendant l'usage ([PlaceIndexStore] installe une NOUVELLE version puis bascule : compatible).
+         * Limite : fichier < 2 Go (index Int).
+         */
+        fun map(file: java.io.File): GeoNamesIndex = try { mapUnchecked(file) } catch (e: IndexOutOfBoundsException) {
+            throw IllegalArgumentException("Index GeoNames tronqué", e) } catch (e: java.nio.BufferUnderflowException) { throw IllegalArgumentException("Index GeoNames tronqué", e) }
+
+        private fun mapUnchecked(file: java.io.File): GeoNamesIndex {
+            val b = java.io.RandomAccessFile(file, "r").use { it.channel.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, it.length()) }
+            require(b.capacity() >= 8 && b.getInt(0) == MAGIC) { "Index GeoNames illisible" }
+            var pos = 4
+            fun utf(): String { val n = b.getShort(pos).toInt() and 0xffff; val t = ByteArray(n); for (j in 0 until n) t[j] = b.get(pos + 2 + j); pos += 2 + n
+                return java.io.DataInputStream(ByteArrayInputStream(byteArrayOf((n shr 8).toByte(), n.toByte()) + t)).readUTF() }
+            val packs = List(b.getShort(pos).toInt().also { pos += 2 }) { utf() }
+            val ct = List(b.getShort(pos).toInt().also { pos += 2 }) { utf() to utf() }
+            fun int(): Int = b.getInt(pos).also { pos += 4 }
+            val n = int()
+            fun ints(k: Int): Ints = MapInts(b, pos, k).also { pos += 4 * k; require(pos <= b.capacity()) { "Index GeoNames tronqué" } }
+            val ids = ints(n); val la = ints(n); val lo = ints(n); val po = ints(n); val fc = ints(n)
+            val co = MapShorts(b, pos, n).also { pos += 2 * n }
+            val a1 = ints(n); val a2 = ints(n); val a4 = ints(n); val wd = ints(n); val nm = ints(n); val nf = ints(n)
+            val sn = int(); val so = ints(sn + 1); val sbl = int(); val sb = MapBytes(b, pos); pos += sbl
+            val kn = int(); val ko = ints(kn + 1); val kbl = int(); val kb = MapBytes(b, pos); pos += kbl
+            val kp = ints(kn)
+            require(pos == b.capacity()) { "Index GeoNames : taille inattendue" }
+            return GeoNamesIndex(ids, la, lo, po, fc, co, a1, a2, a4, wd, nm, nf, so, sb, ko, kb, kp, packs, "mapped").also { it.countryTable = ct }
         }
 
         /** Lecture des fichiers d'aide GeoNames : admin1CodesASCII / admin2Codes (clé \t nom …), countryInfo (ISO … nom en col. 5). */

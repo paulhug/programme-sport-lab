@@ -46,6 +46,13 @@ class WorkCounterexamplesTest {
         assertTrue(underLocales { OfflineCoverage.geometryKey(route) }.first().matches(Regex("[0-9a-f]{64}")))
     }
 
+    @Test fun `cle geometrique - texte canonique inchange apres optimisation (cles stockees valides)`() {
+        val r = GpxImport.parse(xml(45, 6), at.toEpochMilli()).single()
+        val old = com.programmesport.RouteMath.segments(r).joinToString("/") { s -> s.joinToString(";") { "%d,%d".format(Locale.ROOT, Math.round(it.lat * 1e6), Math.round(it.lon * 1e6)) } }
+        val hex = java.security.MessageDigest.getInstance("SHA-256").digest(old.encodeToByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }
+        assertEquals(hex, OfflineCoverage.geometryKey(r))
+    }
+
     @Test fun `messages et cles du labo stables sous locale arabe`() {
         val old = Locale.getDefault()
         try {

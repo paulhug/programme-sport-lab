@@ -46,6 +46,22 @@ class PlaceIndexStoreTest {
         assertEquals(Health.OK, s.open().health["FR"])
     }
 
+    @Test fun `ouverture projetee - memes reponses, et un index ouvert survit a la mise a jour puis la purge`() {
+        val s = store()
+        listOf("base" to base, "FR" to fr).forEach { (p, b) -> inst(s, b, meta(p, 1, b)) }
+        val heap = WorldPlaceSearch(s.open().indexes.values.toList())
+        val opened = s.open(mapped = true)
+        assertTrue(opened.indexes.values.all { it.storage == "mapped" })
+        val mapped = WorldPlaceSearch(opened.indexes.values.toList())
+        listOf("Ceillac", "Genève", "Paris", "東京", "s").forEach { q -> assertEquals(q, heap.search(q).groups, mapped.search(q).groups) }
+        // Deux mises à jour : la v1 projetée est supprimée du disque (purge) ; la projection ouverte reste lisible.
+        inst(s, fr, meta("FR", 2, fr)); inst(s, fr, meta("FR", 3, fr))
+        assertEquals("05026", mapped.search("Ceillac").groups.first().representative.communeCode)
+        // Pack illisible mais d'empreinte correcte : refusé à l'installation sans charger l'index dans le tas.
+        val junk = ByteArray(4096) { 7 }
+        assertTrue(inst(s, junk, meta("FJ", 1, junk)) is Install.Rejected)
+    }
+
     @Test fun `mise a jour puis retour arriere, purge des versions anciennes`() {
         val s = store(); val root = File(s.javaClass.getDeclaredField("root").apply { isAccessible = true }.get(s) as File, "packs/FR")
         inst(s, fr, meta("FR", 1, fr)); inst(s, fr, meta("FR", 2, fr)); inst(s, fr, meta("FR", 3, fr))

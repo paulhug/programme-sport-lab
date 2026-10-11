@@ -101,7 +101,7 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 ### Point de reprise précis
 1. `git fetch && git status` sur `grok/outdoor-2027` (HEAD attendu = commit « cycle G4 »).
 2. Prochain lot autonome : étude du pack d'adresses OSM régional (Geofabrik, ODbL, part-alike pour une base dérivée ; mesurer la taille d'un département, sans téléchargement massif), puis appliquer `GpxFormatAdapt` dans `OutdoorPipeline` (option d'export) et relier `OfflineCorridor.update` à `RouteHostContractTest` (séquence édition → paquets à ajouter).
-3. Avant chaque rapport : `gradle --dependency-verification=strict cleanTest test` (JDK 17) puis `:outdoor-android-probe:cleanTestDebugUnitTest :outdoor-android-probe:testDebugUnitTest` (JDK 21, SDK `/home/box/android-sdk`), et comptage XML.
+3. Avant chaque rapport : `gradle --dependency-verification=strict cleanTest test` (JDK 17) puis `-Porg.gradle.java.installations.paths=$HOME/tools/jdk17,$HOME/tools/jdk21 :outdoor-android-probe:cleanTestDebugUnitTest :outdoor-android-probe:testDebugUnitTest` (JDK 21, SDK `/home/box/android-sdk`), et comptage XML.
 
 ## Checkpoint Grok — cycle G5 « adresses OSM, export allégé dans la chaîne, hors ligne dans le cycle de vie » (11/10/2026, ~18:15 Paris)
 - **HEAD de départ vérifié :** `ae7c2c3` = origin.
@@ -139,3 +139,20 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 - `com.programmesport.messages.OutdoorMessage` contient les 18 codes stables du contrat Claude. Ils sont exposés en propriété calculée `codes` sur les sorties ; les textes et le comportement sont inchangés. `MessagesContractTest` (3 tests) vérifie que le document et l'enum sont identiques (codes, ordre, textes), que chaque texte est émis hors de l'enum et que les codes apparaissent sur des sorties réelles.
 - **Suite complète relancée à neuf :** JVM **1 356** (0 échec, 0 ignoré) ; Robolectric **42** (0 échec, 18:32). Instrumenté, appareil, Galaxy, intégré : 0.
 - **Autre lacune côté labo :** aucune de valeur trouvée. **Fin du périmètre réalisable par Grok** ; le reste dépend du propriétaire, de Work, de Claude ou du Galaxy (voir G6, réponse 6). Reprise : à chaque nouveau HEAD Work/Claude ou décision du propriétaire.
+
+## Checkpoint Grok — G8 « contrat Work, contre-exemples Work, mémoire » (11/10/2026, ~19:00 Paris)
+**Audit (vérifié, pas refait)** — Work `9ae6565` relu en lecture seule. Constat honnête : les 4 contre-exemples Work
+(PR #3 commentaire 6109796362, 15:59 Paris) étaient **ouverts** alors que G6/G7 déclaraient le périmètre épuisé.
+- Fait + preuve : CE1 heures GPX liées aux coordonnées du même XML ; CE2/CE3 empreinte/clé indépendantes de la locale
+  (`Locale.ROOT` dans tout le code lab) → `review/WorkCounterexamplesTest` (6 cas). CE4 `SunlightWindows` = code Mistral
+  conservé : **témoin** du défaut, décision propriétaire/Mistral.
+- Fait : façade `outdoor/OutdoorFacade` + `docs/grok/CONTRACT-WORK-OUTDOOR.md` + exemples exécutables (6 cas, données réelles).
+- Fait : index GeoNames **projeté** (`GeoNamesIndex.map`, `PlaceIndexStore.open(mapped=true)`, validation d'installation sans
+  copie en tas) : 58 Mo → ≈ 0 Mo de tas (JVM), réponses identiques (JVM + Robolectric `filesDir`).
+- Fait : allocations import GPX 20 000 pts 135 → 67 Mo, analyse 330 → 209 Mo (JVM) ; clés stockées inchangées (test).
+- Annoncé seulement (pas de preuve lab possible) : Galaxy, cache froid, pic de tas réel, adoption Work.
+- Doc passation émulateur : mode obsolète signalé, runner Work fait foi.
+**Tests** : JVM 1 370 / 0 échec (niveau 1, `cleanTest test` frais) ; Robolectric 42 exécutions / 0 échec (niveau 3,
+SDK 34 + 36). Instrumentés : compilés seulement, **non exécutés**.
+**Reprise** : attendre retour Work sur la façade v1 ; CE4 à arbitrer ; sinon pistes restantes = coût d'allocation de
+`OutdoorPipeline` (relecture de contrôle de l'export, propriété `route-export-v2`) et mesures Galaxy (Work).

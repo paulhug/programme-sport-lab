@@ -49,28 +49,30 @@ object GpxReceivedTimes {
         require(!Regex("<!\\s*(DOCTYPE|ENTITY)", RegexOption.IGNORE_CASE).containsMatchIn(xml)) { "GPX refusé : DTD ou entité" }
         val tracks = mutableListOf<MutableList<MutableList<Instant?>>>()
         val flags = mutableSetOf<Flag>()
-        val path = mutableListOf<String>(); var text = StringBuilder(); var current: Instant? = null
+        val path = mutableListOf<String>(); val text = StringBuilder(64); val pathKey = StringBuilder(64); val pathLens = IntArray(4096); var depth = 0; var current: Instant? = null
         // Coordonnées lues dans le MÊME XML : les heures ne sont rattachées qu'à une géométrie identique (contre-exemple Work, 11/10).
         val coords = mutableListOf<MutableList<MutableList<Pair<Double?, Double?>>>>(); var here: Pair<Double?, Double?> = null to null
         val h = object : DefaultHandler() {
             override fun resolveEntity(publicId: String?, systemId: String?): InputSource = throw SAXException("Entité externe interdite")
             override fun startElement(uri: String, localName: String, qName: String, a: Attributes) {
                 path += localName
-                when (path.joinToString("/")) {
+                if (depth >= pathLens.size) throw SAXException("GPX trop profond")
+                pathLens[depth++] = pathKey.length; if (pathKey.isNotEmpty()) pathKey.append('/'); pathKey.append(localName)
+                when (pathKey.toString()) {
                     "gpx/trk", "gpx/rte" -> { val t = mutableListOf<MutableList<Instant?>>(); if (localName == "rte") t.add(mutableListOf()); tracks.add(t)
                         coords.add(mutableListOf<MutableList<Pair<Double?, Double?>>>().also { c -> if (localName == "rte") c.add(mutableListOf()) }) }
                     "gpx/trk/trkseg" -> { tracks.last().add(mutableListOf()); coords.last().add(mutableListOf()) }
                     "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> { current = null; here = a.getValue("lat")?.trim()?.toDoubleOrNull() to a.getValue("lon")?.trim()?.toDoubleOrNull() }
                 }
-                text = StringBuilder()
+                text.setLength(0)
             }
             override fun characters(ch: CharArray, start: Int, length: Int) { if (text.length < 64) text.append(ch, start, minOf(length, 64 - text.length)) }
             override fun endElement(uri: String, localName: String, qName: String) {
-                when (path.joinToString("/")) {
+                when (pathKey.toString()) {
                     "gpx/trk/trkseg/trkpt/time", "gpx/rte/rtept/time" -> current = parse(text.toString().trim(), flags)
                     "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> { tracks.last().last().add(current); coords.last().last().add(here) }
                 }
-                path.removeAt(path.lastIndex)
+                path.removeAt(path.lastIndex); pathKey.setLength(pathLens[--depth])
             }
         }
         SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser().parse(ByteArrayInputStream(xml.toByteArray()), h)

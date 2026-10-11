@@ -84,7 +84,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
             tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val r = data.read(b); if (r < 0) break; n += r; if (n > maxBytes) return Install.Rejected("Pack trop volumineux (> $maxBytes octets)"); o.write(b, 0, r) }; o.fd.sync() }
             if (n != expected.bytes) return Install.Rejected("Taille $n ≠ ${expected.bytes} annoncée")
             val h = sha(tmp); if (h != expected.sha256) return Install.Rejected("Empreinte SHA-256 différente : pack refusé")
-            try { tmp.inputStream().buffered().use { GeoNamesIndex.load(it) } } catch (e: Exception) { return Install.Rejected("Index illisible : ${e.message}") }
+            try { GeoNamesIndex.map(tmp) } catch (e: Exception) { return Install.Rejected("Index illisible : ${e.message}") }
             val target = packFile(expected)
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             val m = manifest().toMutableMap(); m[expected.pack] = Entry(expected, cur?.active); writeManifest(m)
@@ -102,7 +102,12 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     }
 
     /** Ouvre les packs actifs vérifiés ; un pack défaillant est écarté et signalé, jamais chargé « à moitié ». */
-    @Synchronized fun open(verify: Boolean = true): Opened {
+    /**
+     * `mapped = true` : index projetés en mémoire ([GeoNamesIndex.map]) — tas ≈ 0 au lieu de ≈ taille du fichier.
+     * Sûr avec ce magasin : une installation écrit un fichier temporaire puis RENOMME (nouvel inode) ; une purge supprime
+     * le chemin, la projection déjà ouverte reste lisible (POSIX/Android) jusqu'à libération.
+     */
+    @Synchronized fun open(verify: Boolean = true, mapped: Boolean = false): Opened {
         File(root, "manifest.json.tmp").delete()
         val idx = linkedMapOf<String, GeoNamesIndex>(); val health = linkedMapOf<String, Health>(); val notes = mutableListOf<String>()
         manifest().forEach { (k, e) ->
@@ -110,7 +115,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
             health[k] = when {
                 !f.isFile -> Health.MISSING
                 verify && (f.length() != e.active.bytes || sha(f) != e.active.sha256) -> Health.CORRUPT
-                else -> try { idx[k] = f.inputStream().buffered().use { GeoNamesIndex.load(it) }; Health.OK } catch (e2: Exception) { Health.UNREADABLE }
+                else -> try { idx[k] = if (mapped) GeoNamesIndex.map(f) else f.inputStream().buffered().use { GeoNamesIndex.load(it) }; Health.OK } catch (e2: Exception) { Health.UNREADABLE }
             }
             if (health[k] != Health.OK) notes += "Index hors ligne « $k » ${health[k]!!.name.lowercase()} : écarté, à réinstaller."
         }

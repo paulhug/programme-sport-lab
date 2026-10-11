@@ -74,3 +74,8 @@ Candidat **inactif** : `docs/grok/ci/android-emulator-probe.yml.candidate`. Avan
 ## 7. À exécuter en plus côté produit
 Sélecteur SAF réel et fournisseurs distants ; mort de processus/restauration ; `onTrimMemory` ; changement de configuration avec le
 vrai ViewModel ; contrat hôte avec l'adaptateur RouteController ; MapLibre hors ligne ; GPS réel ; R8/Baseline Profile.
+
+## Mise à jour 11/10/2026 (revue Work F)
+Work signale que le mode d'émulation recommandé ci-dessus est obsolète : son runner utilise l'accélération logicielle
+officielle avec un démarrage préalable (`.github/workflows/work-native-2027.yml` côté produit). **Le runner Work fait foi** ;
+ce document n'est plus une recommandation de configuration d'émulateur, seulement la liste des cas à exécuter.

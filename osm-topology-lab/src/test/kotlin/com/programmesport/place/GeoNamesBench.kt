@@ -28,8 +28,19 @@ class GeoNamesBench {
             val f = File(d, "index-${packs.joinToString("+")}.gnx"); f.writeBytes(out.toByteArray()); val size = f.length()
             out.reset()
             System.gc(); Thread.sleep(200); System.gc(); val rt = Runtime.getRuntime(); val m0 = rt.totalMemory() - rt.freeMemory()
+            // Variante projetée en mémoire : tas mesuré AVANT le chargement tas (références retenues pendant la mesure).
+            val tm = System.nanoTime(); val mapped = GeoNamesIndex.map(f); val mapMs = (System.nanoTime() - tm) / 1e6
+            System.gc(); val mapHeap = (rt.totalMemory() - rt.freeMemory() - m0) / 1e6
+            val probe = listOf("Springfield", "San José", "Genf", "東京", "Москва", "Αθήνα", "Suva", "Ceillac", "Paris", "s", "xyzzyqwv")
+            val mappedAnswers = probe.map { mapped.find(it) }
+            repeat(300) { mapped.find(probe[it % probe.size]) }
+            val mlat = (0 until 2000).map { val q = probe[it % probe.size]; val t = System.nanoTime(); mapped.find(q); (System.nanoTime() - t) / 1e3 }.sorted()
+            println("GNBENCH-MAP ${packs.joinToString("+")} : projection ${"%.1f".format(mapMs)} ms, tas ≈ ${"%.1f".format(mapHeap)} Mo, requêtes p50 ${"%.0f".format(mlat[1000])} µs p95 ${"%.0f".format(mlat[1900])} µs (JVM, cache page chaud)")
+            System.gc(); Thread.sleep(200); System.gc()
+            val m0h = rt.totalMemory() - rt.freeMemory()
             val t1 = System.nanoTime(); val idx = f.inputStream().use { GeoNamesIndex.load(it) }; val load = (System.nanoTime() - t1) / 1e6
-            System.gc(); val heap = (rt.totalMemory() - rt.freeMemory() - m0) / 1e6
+            System.gc(); val heap = (rt.totalMemory() - rt.freeMemory() - m0h) / 1e6
+            org.junit.Assert.assertEquals("projection ≡ tas", mappedAnswers, probe.map { idx.find(it) })
             val rnd = Random(1)
             val qs = (0 until 2000).map { i -> val n = idx.candidate(GeoNamesIndex.Hit(rnd.nextInt(idx.size), "", true)).name; if (i % 2 == 0) n else n.take(3) } +
                 listOf("Springfield", "San José", "Genf", "東京", "Москва", "Moskva", "Αθήνα", "Suva", "Taveuni", "Longyearbyen", "Ushuaia", "Ceillac", "xyzzyqwv", "a", "s")

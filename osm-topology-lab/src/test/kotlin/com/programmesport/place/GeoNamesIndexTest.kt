@@ -107,3 +107,22 @@ class GeoNamesIndexTest {
         assertNull(idx.find("").firstOrNull())
     }
 }
+
+/** Variante fichier projeté : réponses identiques à la variante tas, fichiers abîmés refusés. */
+class GeoNamesMappedIndexTest {
+    private val f = java.io.File.createTempFile("gnx", ".gnx").apply { deleteOnExit(); writeBytes(GeoNamesIndexTest.bytes("base", "FR", "FJ")) }
+    @Test fun `projection - memes reponses que le tas sur les cas adverses`() {
+        val m = GeoNamesIndex.map(f); val h = GeoNamesIndexTest.all
+        org.junit.Assert.assertEquals("mapped", m.storage); org.junit.Assert.assertEquals(h.size, m.size); org.junit.Assert.assertEquals(h.keyCount, m.keyCount)
+        listOf("Springfield", "San José", "Genève", "Geneve", "Genf", "東京", "Москва", "Moskva", "Αθήνα", "Suva", "Taveuni", "Longyearbyen", "Ushuaia",
+            "Ceillac", "Paris", "Bombay", "s", "", "xyzzyqwv").forEach { q ->
+            org.junit.Assert.assertEquals(q, h.find(q), m.find(q)); org.junit.Assert.assertEquals(q, h.find(q, countryCode = "FR"), m.find(q, countryCode = "FR")) }
+    }
+    @Test fun `projection - fichier tronque ou etranger refuse`() {
+        val b = f.readBytes()
+        listOf(b.copyOf(b.size - 3), b.copyOf(100), ByteArray(64), b + byteArrayOf(0)).forEach { bad ->
+            val t = java.io.File.createTempFile("gnxbad", ".gnx").apply { deleteOnExit(); writeBytes(bad) }
+            try { GeoNamesIndex.map(t); org.junit.Assert.fail("accepté : ${bad.size}") } catch (_: IllegalArgumentException) {}
+        }
+    }
+}
