@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 30 — `5d4b09b7faa026c2fdbbcb288049986047517ff4` : ScenarioSimulation — P1 famille 1 (ENCHAÎNÉ)
+
+- HEAD réel : `5d4b09b7faa026c2fdbbcb288049986047517ff4` sur `mistral/sport-2027`.
+- P1 « simulation » de la matrice : `ScenarioSimulation` — le Coach répond à « que se passerait-il si… » SANS ÉCRIRE : recalcul sur entrées hypothétiques, **diff honnête en nombres** (séances, minutes estimées, objectifs servis, notices nouvelles), scénarios **disponibilité réduite** (les séances trop longues sont écartées et dit), **changement de priorité** (l'ordre change, jamais l'intensité — les deux restent distinctes), **faisabilité d'échéance** (projection prudente reprenant GoalProgress : sans points comparables, « aucune projection » ; inconnus dits, « avis indicatif, ni promesse ni conseil médical »). Immutabilité : la trajectoire réelle n'est jamais modifiée.
+- Contre-tests (5 verts) : diff cohérent avec le recalcul réel + inconnus dits ; priorité ≠ intensité ; faisabilité avec/sans échéance ; projection sans données = aucune invention ; entrées invalides refusées proprement.
+- Non-régression : **1 184 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle (commencé immédiatement) : P2 de la matrice — déchargement sur plateau (famille 3) et calibrage longue distance Ironman (famille 5).
+
 ### Checkpoint 29 — `4105640b16bc36edc5e5bde27e0e9011871cd269` : matrice familles 1-5 + P0 course (ENCHAÎNÉ)
 
 - HEAD réel : `4105640b16bc36edc5e5bde27e0e9011871cd269` sur `mistral/sport-2027`.
