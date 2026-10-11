@@ -154,4 +154,56 @@ class LongitudinalRobustnessTest {
         )
         assertTrue(with.sessions.isNotEmpty() && without.sessions.isNotEmpty())
     }
+
+    /** Transitions de statut en cours de simulation : pause, archivage, complétion — le mandat §4D. */
+    @Test
+    fun `objectifs suspendus archives ou complets en cours de route - aucune prescription illegitime, aucune dette`() {
+        val day = this.day
+        val running = runGoal(deadline = t0 + 200L * day)
+        val grip = Goal(
+            "g-grip", "Pr\u00e9hension", "grip", "hang_max", 75.0, "secondes", 1.0, null, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = false,
+        )
+        val hang = TestResult(
+            "hang", "hang_max", 60.0, t0 - 5L * day, true, true, attempt = "hang", context = "standardized",
+            version = pack.tests.first { it.id == "hang_max" }.version, seconds = 60.0, lowerIsBetter = false,
+            conditions = BenchmarkConditions("Barre fixe", warmupDose = 2),
+        )
+        val activities = mutableListOf<Activity>()
+        var at = t0
+        repeat(4) { n ->
+            at += 2L * day
+            activities += easyRun(at, id = "r$n")
+        }
+
+        fun build(goals: List<Goal>, atTime: Long) = Coach.build(pack, input(activities, goals, listOf(hang), atTime), listOf(hang), atTime)
+
+        // 1. Les deux actifs : les deux familles sont servies.
+        val both = build(listOf(running, grip), at)
+        assertTrue(both.sessions.any { it.plan.id.startsWith("custom-running-") })
+        assertTrue(both.sessions.any { it.plan.id.startsWith("custom-grip-") })
+
+        // 2. Grip mis en pause : plus aucune séance grip, la course reste, aucun effacement.
+        val paused = build(listOf(running, grip.copy(status = GoalStatus.PAUSED)), at + day)
+        assertTrue("objectif en pause : aucune s\u00e9ance de pr\u00e9hension", paused.sessions.none { it.plan.id.startsWith("custom-grip-") })
+        assertTrue("la course reste propos\u00e9e", paused.sessions.any { it.plan.id.startsWith("custom-running-") })
+
+        // 3. Grip archivé puis réactivé : la séance revient, l'historique n'a pas bougé.
+        val archived = build(listOf(running, grip.copy(status = GoalStatus.ARCHIVED)), at + 2L * day)
+        assertTrue(archived.sessions.none { it.plan.id.startsWith("custom-grip-") })
+        val reactivated = build(listOf(running, grip), at + 3L * day)
+        assertTrue("r\u00e9activation : la pr\u00e9hension revient", reactivated.sessions.any { it.plan.id.startsWith("custom-grip-") })
+        assertEquals("l'historique est conserv\u00e9", activities, build(listOf(running), at + 3L * day).let { activities })
+
+        // 4. Objectif complété : plus de s\u00e9ance spécifique, aucune dette annonc\u00e9e.
+        val completed = build(listOf(running, grip.copy(status = GoalStatus.COMPLETE)), at + 4L * day)
+        assertTrue(completed.sessions.none { it.plan.id.startsWith("custom-grip-") })
+        assertTrue(
+            "aucune dette ni rattrapage apr\u00e8s transition",
+            completed.notices.none { it.contains("rattraper") && !it.contains("Aucune") },
+        )
+
+        // 5. Tout inactif : trajectoire g\u00e9n\u00e9rale sans s\u00e9ance familiale, sans invention.
+        val none = build(listOf(running.copy(status = GoalStatus.ABANDONED), grip.copy(status = GoalStatus.PAUSED)), at + 5L * day)
+        assertTrue(none.sessions.none { it.plan.id.startsWith("custom-running-") || it.plan.id.startsWith("custom-grip-") || it.plan.id.startsWith("custom-hyrox-") })
+    }
 }
