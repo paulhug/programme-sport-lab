@@ -16,6 +16,17 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Revue ACCEPTANCE §5 — six questions de maturité (répondues honnêtement, `8870f8bc64fbadd4dc0749467c129c25bdbf6685`)
+
+1. **Capacités encore modèles/squelettes ?** Aucun squelette vide. Restent des contrats candidats en attente de décision externe :  (Work décidera du schéma persistant),  (Claude branchera son DecisionExplainer),  (Grok fournit la géométrie mesurée). Chaînes complètes démontrées : prescription→réalisation→correction par phase→journal→progression par discipline→nouvelle prescription (checkpoints 13, 17, 18) ; brick/triathlon/swrun/composition (12) ; références vélo fondées (14, 19) ; robustesse annulation/concurrence/péremption (9) ; scénario D complet (20).
+2. **Lacunes réalisables non traitées ?** Oui, identifiées : (a) références natation min/100 m — réalisable dès qu'un protocole de test natation sera défini dans le pack (aujourd'hui la prescription en durée sans allure est le comportement CORRECT, pas une lacune) ; (b)  du contrat Claude (phases de bloc, semaine N/M, stagnation) — non exposée, réalisable ; (c) bench perf sur journal multisport volumineux — réalisable. Ce sont les prochains cycles.
+3. **Cas adverses pouvant invalider ?** Corrections rétroactives multiples (couvert checkpoint 18), import tardif avec date conservée (couvert), transition non adjacente (couvert 15), métriques invalides (couvert 15), digest insensible à une correction (TROUVÉ et corrigé checkpoint 16), activité multisport sans  (couvert, ignorée honnêtement). Non couvert : échec concurrent de DEUX corrections simultanées sur la même phase (sérialisation = responsabilité Work ; documenté dans les contrats).
+4. **À préparer pour Work/Claude/Grok ?** Déjà livré : CONTRATS-INTEGRATION-WORK (Activity.targets critique + contre-épreuve), CONTRAT-MULTISPORT (phases/métriques/T1..Tn), DeclaredRide (saisie vélo), SportDecisions/ofMultisport (faits pour DecisionExplainer), alignments GEO-CONTRACT (mesuré vs annoncé corrigé). Manque : fixtures JSON réutilisables par Claude (ses 3 fixtures sont synthétiques ; produire des fixtures issues du VRAI moteur est réalisable — prochain cycle possible).
+5. **Pourquoi pas utilisable immédiatement dans le produit ?** Le moteur est pur et testé JVM/Robolectric ; le blocage réel est l'absence de portage Android par Work (instrumentation non exécutée : KVM absent) et de décision de schéma persistant — aucune des deux n'appartient à mon domaine. Tout ce qui dépend de moi est livré avec contre-preuves.
+6. **Prochaine opération autonome prioritaire ?** Exposer  du contrat Claude (phases de bloc par objectif, semaine N/M, stagnation datée avec faits) — c'est le seul point du contrat ENGINES-FOR-EXPERIENCE resté absent de mon côté, et il est réalisable ici. Commencé immédiatement.
+
+Conclusion honnête : le périmètre LAB moteur approche la maturité pour revue Work sur les chaînes livrées ; il N'EST PAS achevé (ProgressionState, fixtures pour Claude, bench multisport restent), et aucune validation Android/Galaxy n'existe.
+
 ### Checkpoint 20 — `84c9362b90126f6d34d489dc7ac1973baa077dcf` : contre-épreuves du scénario D de la MISSION (cycle annoncé au checkpoint 19, ENCHAÎNÉ dans la même session)
 
 - HEAD réel : `84c9362b90126f6d34d489dc7ac1973baa077dcf` sur `mistral/sport-2027`.
