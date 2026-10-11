@@ -183,4 +183,62 @@ class SportDecisionsTest {
         // La course porte son allure (fait de prescription).
         assertTrue(decision.doses.any { it.exerciseId == "run" })
     }
+
+    /** Reproduction Work O (8 nouvelles violations) — à corriger : digest incomplet et collision. */
+    @Test
+    fun `reproduction O - activite annulee, cible repos, cible rir, direction, creation, budget, collision Aa-BB`() {
+        val goal = Goal("g", "10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, now + 60L * day,
+            GoalStatus.ACTIVE, now - 90L * day, now - 90L * day, lowerIsBetter = true)
+        val step = Step("bench-work", "bench", Block.MAIN, 3, reps = 8, load = Load(LoadKind.BODYWEIGHT),
+            rest = 60, rir = 3, instruction = "Fixture", purpose = "Fixture")
+        val row = SetResult("row", step.id, step.exercise, Block.MAIN, 1, now - day, step.load, reps = 8, rir = 3, techniqueOk = true)
+        val activity = Activity("a", "strength", now - day, "UTC", duration = 900, sources = emptyList(),
+            sets = listOf(row), targets = listOf(step))
+        val input = Input(listOf(activity), listOf(goal), emptyList(), emptyList(), Settings(easyPace = 390))
+        fun digest(i: Input) = SportDecisions.inputsDigest(pack, i, emptyList(), now)
+        val initial = digest(input)
+        assertNotEquals(initial, digest(input.copy(activities = listOf(activity.copy(state = ActivityState.CANCELLED)))))
+        assertNotEquals(initial, digest(input.copy(activities = listOf(activity.copy(targets = listOf(step.copy(rest = 90)))))))
+        assertNotEquals(initial, digest(input.copy(activities = listOf(activity.copy(targets = listOf(step.copy(rir = 1)))))))
+        assertNotEquals(initial, digest(input.copy(goals = listOf(goal.copy(lowerIsBetter = false)))))
+        assertNotEquals(initial, digest(input.copy(goals = listOf(goal.copy(created = now - 30L * day)))))
+        assertNotEquals(initial, digest(input.copy(settings = input.settings.copy(coachMaxMinutes = 20))))
+        assertNotEquals(
+            digest(input.copy(goals = listOf(goal.copy(id = "Aa")))),
+            digest(input.copy(goals = listOf(goal.copy(id = "BB")))),
+        )
+    }
+
+    /** Reproduction Work O : un outlier initial de distance ne masque pas le plateau comparable. */
+    @Test
+    fun `reproduction O - distance initiale atypique ne masque pas le plateau comparable`() {
+        val goal = Goal("g", "10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, now + 60L * day,
+            GoalStatus.ACTIVE, now - 90L * day, now - 90L * day, lowerIsBetter = true)
+        fun run(id: String, days: Long, distance: Double) =
+            Activity(id, "run", now - days * day, "UTC", duration = 4000, distanceM = distance, rpe = 4.0, sources = emptyList())
+        val comparable = listOf(run("r1", 45, 10000.0), run("r2", 25, 10000.0), run("r3", 2, 10000.0))
+        val input = Input(emptyList(), listOf(goal), emptyList(), emptyList(), Settings(easyPace = 390))
+        fun st(acts: List<Activity>) = ProgressionStates.of(pack, goal, input.copy(activities = acts), now).stagnation
+        val baseline = st(comparable)
+        val withOutlier = st(listOf(run("outlier", 60, 20000.0)) + comparable)
+        assertNotNull(baseline)
+        assertNotNull(withOutlier)
+        assertEquals(baseline!!.evidence, withOutlier!!.evidence)
+    }
+
+    /** Reproduction Work O : date de stagnation = premier fait sans progrès (le plateau), pas le dernier progrès. */
+    @Test
+    fun `reproduction O - la date identifie le debut du plateau, pas le fait precedent`() {
+        val goal = Goal("g", "10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, null,
+            GoalStatus.ACTIVE, now - 90L * day, now - 90L * day, lowerIsBetter = true)
+        fun run(id: String, days: Long, duration: Long?) =
+            Activity(id, "run", now - days * day, "UTC", duration = duration, distanceM = 10000.0, rpe = 4.0, sources = emptyList())
+        val acts = listOf(run("missing", 55, null), run("d1", 45, 2000), run("d2", 35, 3000), run("d3", 20, 2900), run("d4", 2, 2800))
+        val input = Input(emptyList(), listOf(goal), emptyList(), emptyList(), Settings(easyPace = 390))
+        val st = ProgressionStates.of(pack, goal, input.copy(activities = acts), now).stagnation
+        assertNotNull(st)
+        if (st != null) {
+            assertEquals(acts[2].at, st.lastProgressAt)
+        }
+    }
 }

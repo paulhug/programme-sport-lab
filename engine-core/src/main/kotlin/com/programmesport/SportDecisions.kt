@@ -116,22 +116,28 @@ object SportDecisions {
         // (revue Work J). Ordre canonique déterministe : tri par identifiant, champs dans un
         // ordre fixe ; les champs de journal influençant la décision (technique, RIR,
         // latéralité, prescription d'origine, contexte) sont inclus.
-        var h: Int = 7
-        fun add(value: String) { h = (h * 31 + value.hashCode()) and 0x7fffffff }
+        // Empreinte cryptographique (SHA-256) : String.hashCode possède des collisions
+        // triviales (ex. "Aa"/"BB" = 2112) qui rendaient deux objectifs distincts
+        // interchangeables dans une même décision (revue Work O).
+        val canonical = StringBuilder()
+        fun add(value: String) { canonical.append(value).append('\n') }
         add("v:" + pack.version)
         add("n:$now")
         add("pace:" + input.settings.easyPace)
+        add("maxmin:" + input.settings.coachMaxMinutes)
         add("avail:" + input.settings.availability.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" })
         input.activities.sortedBy { it.id }.forEach { a ->
-            add("a:${a.id}@${a.at}:${a.sport}:${a.context}:${a.duration}:${a.distanceM}:" +
-                "targets=" + a.targets.joinToString(",") { "${it.id}:${it.exercise}:${it.sets}:${it.reps}:${it.seconds}:${it.load}" } + ":" +
+            add("a:${a.id}@${a.at}:${a.sport}:${a.context}:${a.duration}:${a.distanceM}:${a.rpe}:${a.state}:" +
+                "targets=" + a.targets.joinToString("|") { "${it.id}\u00a7${it.exercise}\u00a7${it.sets}\u00a7${it.reps}\u00a7${it.seconds}\u00a7${it.distanceM}\u00a7${it.load}\u00a7${it.rest}\u00a7${it.tempo}\u00a7${it.rir}\u00a7${it.perSide}\u00a7${it.paceLow}\u00a7${it.paceHigh}\u00a7${it.hard}" } + ":" +
                 "sets=" + a.sets.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.exercise}:${it.reps}:${it.seconds}:${it.load}:${it.rir}:${it.rpe}:${it.techniqueOk}:${it.perSide}" })
         }
-        input.goals.sortedBy { it.id }.forEach { g -> add("g:${g.id}:${g.status}:${g.target}:${g.priority}:${g.deadline}") }
+        input.goals.sortedBy { it.id }.forEach { g -> add("g:${g.id}\u00a7${g.name}\u00a7${g.quality}\u00a7${g.metric}\u00a7${g.target}\u00a7${g.unit}\u00a7${g.priority}\u00a7${g.deadline}\u00a7${g.status}\u00a7${g.created}\u00a7${g.baseline}\u00a7${g.baselineAt}\u00a7${g.lowerIsBetter}") }
         input.pain.sortedBy { it.id }.forEach { p -> add("p:${p.id}:${p.zone}:${p.rules}:${p.status}:${p.redFlag}:${p.until}") }
         input.equipment.sortedBy { it.id }.forEach { e -> add("e:${e.id}:${e.confirmed}:" + e.values.joinToString(",")) }
         tests.sortedBy { it.id }.forEach { t -> add("t:${t.id}:${t.protocol}:${t.version}:${t.value}:${t.at}:${t.respected}:${t.context}") }
-        return h.toString(16)
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toString().toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }.take(16)
     }
 
 /**
@@ -194,7 +200,12 @@ object SportDecisions {
                         p.status != "resolved" && (p.until == null || p.until!! > now) &&
                             (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
                     }
-                    if (causalPainHere.isNotEmpty()) {
+                    // Une AUGMENTATION avec douleur active n'est PAS une protection causale :
+                    // le moteur refuse de qualifier d'augmentation antérieure refusée (ou de
+                    // progression) en PAIN_PROTECTION — seules les transformations PROTECTRICES
+                    // (diminution, retour, restauration) portent la cause protection (Work O).
+                    val protectiveKind = adjustment.kind in setOf("decrease", "return", "restore")
+                    if (causalPainHere.isNotEmpty() && protectiveKind) {
                         cause = DoseCause.PAIN_PROTECTION
                         percent = adjustment.percent
                     } else when (adjustment.kind) {

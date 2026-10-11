@@ -103,7 +103,7 @@ class ProgressionStatesTest {
         val state = ProgressionStates.of(pack, goal, input(acts, listOf(goal)), now)
         assertNotNull(state.stagnation)
         val st = state.stagnation!!
-        assertEquals("le dernier progr\u00e8s est r4 (2800 s, le plus rapide)", java.time.Instant.ofEpochMilli(acts[3].at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), java.time.Instant.ofEpochMilli(st.lastProgressAt).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString())
+        assertEquals("la date identifie le premier fait du plateau (r5)", java.time.Instant.ofEpochMilli(acts[4].at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), java.time.Instant.ofEpochMilli(st.lastProgressAt).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString())
         assertEquals(4, st.exposuresSince)
         // Les t\u00e9moins sont les activit\u00e9s depuis le dernier progr\u00e8s : r5..r8.
         assertEquals(listOf("r5", "r6", "r7", "r8"), st.evidence)

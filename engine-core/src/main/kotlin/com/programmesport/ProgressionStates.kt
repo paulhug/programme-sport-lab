@@ -121,7 +121,10 @@ object ProgressionStates {
         // Mesure comparable : même distance à 5 % (règle PROGRESS-2027), durée présente, contexte normal.
         val runGoal = RunningGoals.protocol(pack, goal)
         val comparable = if (runGoal != null) {
-            val distances = activities.mapNotNull { it.distanceM }.distinct()
+            // La distance dominante se calcule sur les occurrences RÉELLES (fréquences),
+            // pas sur une liste distincte : un outlier unique (20 km) ne doit pas masquer
+            // un plateau comparable récurrent (3 × 10 km) — revue Work O.
+            val distances = activities.mapNotNull { it.distanceM }
             val dominant = distances.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: return null
             activities.filter { a ->
                 a.distanceM != null && kotlin.math.abs(a.distanceM!! - dominant) / dominant <= 0.05 &&
@@ -146,10 +149,12 @@ object ProgressionStates {
         }
         val exposuresSince = comparable.size - 1 - lastProgressIndex
         if (exposuresSince < 2) return null
-        // La date du dernier progrès identifie le FAIT cité (même activité, même date).
-        if (comparable.last().at - comparable[lastProgressIndex].at < 14L * DAY) return null
+        // La date identifie le PREMIER FAIT DU PLATEAU (première exposition sans progrès),
+        // pas le dernier progrès lui-même (revue Work O — filtered_date_identity).
+        val plateauStartAt = comparable.getOrNull(lastProgressIndex + 1)?.at ?: comparable[lastProgressIndex].at
+        if (comparable.last().at - plateauStartAt < 14L * DAY) return null
         return Stagnation(
-            lastProgressAt = comparable[lastProgressIndex].at,
+            lastProgressAt = plateauStartAt,
             exposuresSince = exposuresSince,
             evidence = comparable.drop(lastProgressIndex + 1).map { it.id },
         )
