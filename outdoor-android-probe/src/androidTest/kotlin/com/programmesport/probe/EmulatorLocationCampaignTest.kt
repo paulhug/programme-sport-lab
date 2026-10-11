@@ -1,0 +1,92 @@
+package com.programmesport.probe
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.location.provider.ProviderProperties
+import android.os.HandlerThread
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.programmesport.map.RouteIndex
+import com.programmesport.nav.LiveGuidance
+import com.programmesport.nav.LiveGuidance.Alert
+import com.programmesport.privacy.LocationPolicy
+import com.programmesport.privacy.ResumeSnapshotStore
+import java.io.File
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import kotlin.math.cos
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Campagne émulateur (instrumentée, PAS Robolectric) : positions injectées par un fournisseur de test `gps` du VRAI LocationManager
+ * Android, reçues par un LocationListener, puis données au moteur de guidage. Préconditions (adb, sur l'émulateur de la sonde seulement) :
+ *   appops set com.programmesport.outdoorprobe.test android:mock_location allow ; pm grant … ACCESS_FINE_LOCATION.
+ * Aucun capteur physique, aucun GNSS réel : c'est le chemin logiciel Android de la position qui est éprouvé.
+ */
+@RunWith(AndroidJUnit4::class)
+class EmulatorLocationCampaignTest {
+    private val ctx: Context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val lm = ctx.getSystemService(LocationManager::class.java)
+    private val P = "grokprobe"
+
+    private fun withProvider(block: (push: (Double, Double, Long) -> Location?) -> Unit) {
+        lm.addTestProvider(P, ProviderProperties.Builder().setAccuracy(ProviderProperties.ACCURACY_FINE).build())
+        lm.setTestProviderEnabled(P, true)
+        val q = LinkedBlockingQueue<Location>(); val th = HandlerThread("loc").apply { start() }
+        val l = LocationListener { q.add(it) }
+        lm.requestLocationUpdates(P, 0L, 0f, l, th.looper)
+        try {
+            block { lat, lon, t -> lm.setTestProviderLocation(P, Location(P).apply { latitude = lat; longitude = lon; accuracy = 6f; time = t
+                elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos() }); q.poll(20, TimeUnit.SECONDS) }
+        } finally { lm.removeUpdates(l); lm.removeTestProvider(P); th.quitSafely() }
+    }
+
+    @Test fun guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise() {
+        assertEquals(PackageManager.PERMISSION_GRANTED, ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION))
+        val trek = Env.run52(); val idx = RouteIndex(trek); val len = idx.lengthM
+        val d = LocationPolicy.decide(LocationPolicy.Session.GUIDANCE, true, LocationPolicy.Permission.PRECISE); assertTrue(d.requestUpdates)
+        val store = ResumeSnapshotStore(File(ctx.filesDir, "grok-resume"))
+        var g = LiveGuidance(trek); var t = 1_700_000_000_000L; val alerts = mutableListOf<Alert>(); var received = 0; var last: LiveGuidance.Update? = null
+        val kLat = 1.0 / 111_195.0
+        withProvider { push ->
+            fun go(dist: Double, offM: Double = 0.0, dt: Long = 4000) { val p = idx.pointAt(dist)!!.point; t += dt
+                val loc = push(p.lat, p.lon + offM * kLat / cos(Math.toRadians(p.lat)), t) ?: return; received++
+                last = g.feed(LiveGuidance.Fix(loc.latitude, loc.longitude, loc.time, loc.accuracy.toDouble())); alerts += last!!.alerts }
+            var x = 0.0
+            while (x < len * 0.3) { go(x); x += 40 }                                  // marche normale
+            repeat(12) { go(x + it * 30.0, 160.0) }                                    // détour à 160 m (raccourci)
+            x += 600; repeat(6) { go(x); x += 40 }                                     // reprise plus loin
+            repeat(10) { go(x, dt = 30_000) }                                          // pause sur place
+            lm.setTestProviderEnabled(P, false); t += 600_000; lm.setTestProviderEnabled(P, true) // perte de signal 10 min
+            while (x < len * 0.6) { go(x); x += 40 }
+            store.save(g.snapshot())                                                   // interruption (arrêt forcé simulé)
+            g = LiveGuidance.restore(trek, store.load()!!)!!
+            while (x < len) { go(x); x += 40 }; go(len)
+        }
+        Env.log("campagne LocationManager : reçues=$received alertes=${alerts.groupingBy { it }.eachCount()} état=${last?.state}")
+        assertTrue(Alert.OFF_ROUTE in alerts); assertTrue(Alert.REJOINED in alerts || Alert.BACK_ON_ROUTE in alerts)
+        assertTrue(Alert.PAUSED in alerts); assertEquals(LiveGuidance.State.FINISHED, last!!.state)
+        store.save(g.snapshot()); assertFalse("instantané purgé à l'arrivée", File(ctx.filesDir, "grok-resume/resume.json").exists())
+        // Aucune coordonnée écrite dans le stockage de l'app par le moteur.
+        val lat4 = "%.4f".format(java.util.Locale.ROOT, trek.points[10].lat)
+        ctx.filesDir.walkTopDown().filter { it.isFile }.forEach { assertFalse(it.path, it.readText(Charsets.ISO_8859_1).contains(lat4)) }
+    }
+
+    @Test fun permission_refusee_moteur_utilisable_sans_position() {
+        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { Env.log("permission accordée : cas refus sauté (lancé à part après pm revoke)"); return }
+        val d = LocationPolicy.decide(LocationPolicy.Session.GUIDANCE, true, LocationPolicy.Permission.DENIED); assertFalse(d.requestUpdates)
+        val trek = Env.run52(); val g = LiveGuidance(trek); assertTrue(g.maneuvers.isNotEmpty())
+        val bytes = com.programmesport.export.RouteExport.export(trek).bytes
+        assertTrue(com.programmesport.outdoor.OutdoorFacade.importGpx(bytes, java.time.Instant.EPOCH) is com.programmesport.outdoor.OutdoorFacade.Outcome.Ok)
+        Env.log("permission refusée : guidage sans position, import GPX OK")
+    }
+}
