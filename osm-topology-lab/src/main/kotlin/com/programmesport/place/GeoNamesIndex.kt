@@ -105,8 +105,13 @@ class GeoNamesIndex private constructor(
         val nm = str(nameFr[p]) ?: str(name[p])!!
         return Candidate(nm, cat, prec, point(p), nm.takeIf { cat == Category.COMMUNE }, insee, null, cc.first,
             listOf("geonames:$code", labelFr(code, cat)) + (if (h.matchedName.isNotEmpty() && h.matchedName != PlaceSearch.normalize(nm)) listOf("nom trouvé : ${h.matchedName}") else emptyList()),
-            "GeoNames (hors ligne)", pop[p].toDouble(), regionName = listOfNotNull(str(admin2[p]), str(admin1[p])).joinToString(", ").ifBlank { null }, countryName = cc.second,
-            sourceId = "geonames:${ids[p]}", attributionFr = ATTRIBUTION, matchedName = h.matchedName.takeIf { it.isNotEmpty() && it != PlaceSearch.normalize(nm) },
+            "GeoNames (hors ligne)", pop[p].toDouble(), regionName = listOfNotNull(str(admin2[p]), str(admin1[p])).distinct().filter { PlaceSearch.normalize(it) != PlaceSearch.normalize(nm) && PlaceSearch.normalize(it) != PlaceSearch.normalize(str(name[p])!!) }
+                .joinToString(", ").ifBlank { null },
+            // Nom de pays en français via les données de locale de la plateforme (JVM/Android, sans réseau) ; sinon GeoNames (anglais).
+            countryName = java.util.Locale("", cc.first).getDisplayCountry(java.util.Locale.FRENCH).takeIf { it.isNotBlank() && it != cc.first } ?: cc.second,
+            sourceId = "geonames:${ids[p]}", attributionFr = ATTRIBUTION, population = pop[p].toLong().takeIf { it > 0 },
+            containingCommuneCode = a4?.takeIf { cc.first == "FR" && Regex("^(\\d{5}|2[AB]\\d{3})$").matches(it) },
+            matchedName = h.matchedName.takeIf { it.isNotEmpty() && it != PlaceSearch.normalize(nm) },
             explicitIds = listOfNotNull(str(wikidata[p])?.let { "wikidata" to it }).toMap() +
                 listOfNotNull(insee?.let { "insee" to it }).toMap())
     }

@@ -56,7 +56,7 @@ class OutdoorCorpusTest {
             val f = file(r[2])
             assertEquals(r[2], r[1].toLong(), f.length())
             assertEquals(r[2], r[0], sha(f))
-            assertTrue(r[4], r[4].contains("ODbL") || r[4].contains("Licence Ouverte") || r[4].startsWith("Domaine public"))
+            assertTrue(r[4], r[4].contains("ODbL") || r[4].contains("Licence Ouverte") || r[4].startsWith("Domaine public") || r[4].startsWith("CC BY 4.0"))
             assertTrue(r[2], f.isFile)
         }
     }

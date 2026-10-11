@@ -13,6 +13,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /**
  * Normalisation, regroupement et classement de résultats géographiques (candidat pour `RouteService.search` de Work).
@@ -40,6 +41,10 @@ object PlaceSearch {
         val explicitIds: Map<String, String> = emptyMap(),
         /** Nom alternatif par lequel la source a trouvé ce lieu (« Genf » → Genève) : compte pour la correspondance. */
         val matchedName: String? = null,
+        /** Population si la source la donne (IGN « municipality », GeoNames) : sert à départager des communes exactes. */
+        val population: Long? = null,
+        /** Code de la commune qui CONTIENT ce lieu (GeoNames admin4 FR) — jamais une identité, seulement un lien de contenance. */
+        val containingCommuneCode: String? = null,
     ) {
         val departmentCode: String? get() = communeCode?.let { c -> if (c.startsWith("97")) c.take(3) else c.take(2) }
     }
@@ -104,7 +109,8 @@ object PlaceSearch {
             // Pour une commune « poi », le nom de commune est elle-même ; city est absent dans la réponse IGN.
             val code = p.s("citycode")
             Candidate(name, cat, prec, pt, p.s("city") ?: if (cat == Category.COMMUNE) name else null, code,
-                p.s("postcode"), "FR", cats, "IGN Géoplateforme (géocodage)", p["score"]?.jsonPrimitive?.doubleOrNull)
+                p.s("postcode"), "FR", cats, "IGN Géoplateforme (géocodage)", p["score"]?.jsonPrimitive?.doubleOrNull,
+                population = p["population"]?.jsonPrimitive?.longOrNull, attributionFr = "IGN Géoplateforme (Licence Ouverte 2.0)")
         }.getOrNull() }
     }
 

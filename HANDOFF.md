@@ -42,3 +42,29 @@ Prochain grand lot choisi AUTONOMEMENT (pas demande de permission) :
 Si interruption, fichiers locaux préservés et commandes de reprise :
 ```
 **Fin d'un cycle ≠ fin du programme ≠ fin de session.** Toute déclaration « terminé » cite la matrice `ACCEPTANCE.md` et ce que Work doit encore vérifier.
+
+---
+## Checkpoint Grok — cycle G1 « recherche mondiale bout à bout » (11/10/2026, ~18:00 Paris)
+- **HEAD / branche / statut :** base `4f7ccd5` (6 commits de gouvernance du propriétaire `paulhug`, docs seules : AGENTS/MISSION/ACCEPTANCE/HANDOFF + bandeaux README/mandat ; aucun code étranger), fast-forward sans réécriture ; SHA du checkpoint : voir `git log` (commit « cycle G1 »).
+- **Divergence Work vérifiée (lecture seule) :** Work `chatgpt/samsung-health-android-043` @ `9ae6565` (14:51 UTC) — `Routes.kt`, `RouteMath.kt`, `RouteGeography.kt`, `RouteService.kt` **identiques** aux snapshots du lab ; `GpxImport.kt` diffère uniquement par l'ajout `<wpt>` du lab (portage à faire par Work).
+- **Lacune prouvée avant :** `PlaceSearch`/`OsmGeocoding`/`GeoNamesIndex`/`PlaceMerge` existaient isolément ; aucune chaîne n'enchaînait IGN en ligne + index hors ligne + repli réseau + jeton anti-réponse tardive. Constat : « Genève »/« Tokyo » donnaient des lieux-dits/quartiers français EXACTS (risque de premier résultat trompeur) ; noms de pays GeoNames en anglais, région répétée (« Geneva, Geneva »).
+- **Code livré :** `place/WorldPlaceSearch.kt` (orchestrateur candidat Work, transport IGN injecté ; IGN autorité en France ; GeoNames FR masqué si IGN répond mais prête sa population via **même nom + code INSEE de contenance** — jamais proximité ; communes exactes départagées par population ; modes ONLINE_FR_AND_OFFLINE / OFFLINE_ONLY / NO_SOURCE ; placement manuel toujours offert). `Candidate.population`, `Candidate.containingCommuneCode` ; IGN `population` lue ; GeoNames : pays en français via `Locale` (sans réseau), région dédoublonnée.
+- **Tests :** nouveaux JVM `WorldPlaceSearchTest` (6 : Paris, Ceillac en ligne/hors ligne, Genève/Geneve/Tokyo, Saas-Almagell hors couverture, réponse tardive/transport en panne/JSON illisible, chaîne recherche→aperçu→aiguille→confirmation→GeoJSON) ; Robolectric `WorldPlaceSearchProbeTest` (SDK 34+36). Défaut hérité corrigé : `OutdoorCorpusTest` refusait la licence CC BY 4.0 des fixtures GeoNames (rouge introduit au commit `0fa381b`, corrigé par ajout explicite de la licence à la liste blanche). 2 nouvelles réponses IGN réelles (Tokyo, Saas-Almagell) au corpus.
+- **Niveaux :** JVM **1 331** tests, 0 échec, 0 ignoré (`gradle --dependency-verification=strict cleanTest test`, JDK 17) ; Robolectric **34** exécutions, 0 échec (JDK 21, SDK 34 et 36) ; compile androidTest OK ; **instrumenté/appareil/Galaxy/intégré : 0** (KVM défaillant, cf. `docs/grok/HANDOFF-WORK-ANDROID-VALIDATION.md`).
+
+### Matrice ACCEPTANCE (vivante)
+| Parcours | modèle | algo | bout-à-bout | vraies données | contre-épreuves | Android | portage | statut / prochain acte |
+|---|---|---|---|---|---|---|---|---|
+| A Recherche/placement | ✅ | ✅ | ✅ `WorldPlaceSearch`+`PlacementFlow` | IGN 21 réponses, OSM 32, GeoNames fixture | homonymes, hors couverture, tardif, panne | Robolectric | contrat `PLACE-SEARCH-CONTRACT.md`, transport = Work | **Partiel** : pas d'adresse hors FR (impossible gratuitement sans pack OSM), mise à jour/diff d'index non faite → prochain acte |
+| B Vélo 210 km / édition | ✅ | ✅ | ✅ `PlanningScenariosTest` | BRouter/IGN rejoués | édition, fraîcheur, corridor | Robolectric | `INTEGRATION-WORK.md` | Démontré lab ; routage réel = transport Work |
+| C Triathlon | ✅ | ✅ | ✅ `MultisportPlannerTest`, `CrossEngineChainTest` | IGN/BRouter rejoués | eau jamais routée, T déplacée, tardif | Robolectric | `MULTISPORT-GEO-CONTRACT.md`, `GEO-CONTRACT-MISTRAL.md` | Démontré lab ; aucune trace Ironman publique réelle |
+| D Sources hostiles | ✅ | ✅ | ✅ | OSM réels, GPX hostiles | DTD, ±180°, ambiguïté réf., 6 000 voies | Robolectric | — | Démontré lab |
+| Hors ligne/GPX | ✅ | ✅ | ✅ | — | 20 000 pts, ±180° documenté | Robolectric | proposition heures reçues | Partiel : `OfflineMapGeometry` (Work) refuse ±180° → décision Work |
+
+### Prochain grand lot (autonome)
+1. Versionnement/diff des index GNX (en-tête version + empreinte des dumps, mise à jour incrémentale par pack pays, test de compatibilité ascendante).
+2. Banc de pertinence élargi hors France (≥ 30 requêtes choisies avant résultats, sur l'index complet `~/data/geonames`, mesure top-1/top-3).
+3. Ensuite : reprendre la matrice ci-dessus.
+
+### Reprise
+`cd /workspace/programme-sport-lab && git fetch && git status` ; dumps bruts hors git : `~/data/geonames` ; JDK : `~/tools/jdk17`, `~/tools/jdk21` ; SDK : `/home/box/android-sdk`.
