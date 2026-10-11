@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 17 — `df4837951e2fe5acd2c712e747f60a5548b0ec1a` : objectifs triathlon dédiés — progression par discipline + raccord Coach (cycle annoncé au checkpoint 16, ENCHAÎNÉ dans la même session)
+
+- HEAD réel : `df4837951e2fe5acd2c712e747f60a5548b0ec1a` sur `mistral/sport-2027`. Règle d'enchaînement adoptée : le cycle annoncé est commencé et livré dans CETTE session.
+- Manque métier démontré : un objectif « triathlon » (qualité hybride) ne recevait NI progression (GoalProgress ignore les qualités non-course sans exerciseTarget) NI enchaînement dans Coach.build (seul le brick course y était branché).
+- Code : **`MultisportProgress.kt`** — progression **par discipline** (swim/bike/run) depuis les phases réalisées (par phaseId via MultisportJournal) ET les activités mono-discipline ; **aucune conversion inter-disciplines** ; discipline absente = absente (jamais zéro) ; activité sans `targets` ignorée honnêtement ; correction d'UNE phase ne touche QUE sa discipline ; tendances uniquement sur faits comparables (≥ 2 expositions, ≥ 7 jours) ; pluriannuel 30 mois avec interruption éprouvé. **Raccord `Coach.build`** : les objectifs hybride reçoivent leur TRIATHLON (kind adapté : BIKE_RUN pour course, TRIATHLON pour hybride) ; sans piscine confirmée, notice nommée, aucun triathlon fantôme.
+- Contre-tests (10 verts) : une série par discipline jamais convertie ; discipline absente ≠ zéro ; aucun réalisé → séries vides ; mono-discipline participe pour sa discipline ; sans `targets` ignorée ; correction phase vélo → seule le vélo change ; 30 mois avec interruption, tendances par discipline, déterminisme ; tendance non décorative (1 fait / < 7 jours dit) ; triathlon dans la trajectoire Coach pour objectif hybride ; sans piscine notice, pas de plan fantôme.
+- Preuve : JVM **1 133 tests engine-core, 0 échec** (10 nouveaux) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Claude : `DisciplineSeries` = des faits par discipline directement affichables (Progrès). Pour Work : progression lisible sans schéma spécial — `MultisportProgress.byDiscipline` se calcule depuis les activités existantes.
+- Prochain cycle choisi (commencé immédiatement) : banc pluriannuel multisport exigeant dans `LongitudinalRobustnessTest` (triathlon + objectifs concurrents sur 30 mois, corrections/import tardif sur phases), puis SportDecisions branché sur les séances multisport.
+
 ### Checkpoint 16 — `84422c0a9e784c3a8af878caef048d689d8269c2` : SportDecisions — faits métier structurés pour l'Experience (dépendance Claude CW-ENGINES-001)
 
 - HEAD réel : `84422c0a9e784c3a8af878caef048d689d8269c2` sur `mistral/sport-2027`.
