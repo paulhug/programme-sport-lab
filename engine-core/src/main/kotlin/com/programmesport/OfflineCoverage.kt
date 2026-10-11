@@ -15,9 +15,14 @@ object OfflineCoverage {
 
     data class Result(val status: Status, val coveredFraction: Double, val uncovered: List<Portion>, val noticeFr: String)
 
-    fun geometryKey(route: RunningRoute): String =
-        RouteFreshness.fingerprint(RouteFreshness.Request.of(route)) + ":" +
-            RouteMath.segments(route).joinToString("/") { s -> s.joinToString(";") { "%d,%d".format(Math.round(it.lat * 1e6), Math.round(it.lon * 1e6)) } }.hashCode()
+    /**
+     * Empreinte de la GÉOMÉTRIE seule (tronçons et points au micro-degré, SHA-256). Les métadonnées de demande
+     * (forme, étapes, mode) relèvent de `RouteFreshness` : un même tracé réimporté depuis un GPX garde la même clé.
+     */
+    fun geometryKey(route: RunningRoute): String {
+        val text = RouteMath.segments(route).joinToString("/") { s -> s.joinToString(";") { "%d,%d".format(Math.round(it.lat * 1e6), Math.round(it.lon * 1e6)) } }
+        return java.security.MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+    }
 
     fun check(manifest: OfflineMapManifest, current: RunningRoute, stepM: Double = 25.0): Result {
         require(stepM in 1.0..500.0)
