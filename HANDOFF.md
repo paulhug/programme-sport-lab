@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 37 — 50a9dd1 : AthleteProfile + matrice resynchronisée (ENCHAÎNÉ)
+
+- HEAD réel : 50a9dd1 sur mistral/sport-2027.
+- Constat : la matrice familles 1-5 datait du HEAD 4fdfc50 et déclarait absents des modules déjà livrés (RunSessions, RunTrainingZones, ScenarioSimulation, conversions km/h). Vérification ligne à ligne contre le code avant tout nouveau développement — aucune refonte inutile.
+- Code : AthleteProfile (famille 1, P2 « profil sportif ») — déclarations par discipline (niveau, séances/semaine visées), âge transporté jamais interprété (aucune formule physiologique), inconnu reste inconnu (jamais « débutant » deviné), niveau = formulation jamais intensité, voulu ≠ dette (declaredVsObserved = constat seul, « aucune séance de rattrapage »), valeurs invalides refusées avec raison (âge négatif, 0 séance, discipline inconnue, doublon), annulées/futures exclues.
+- Matrice : lignes P0/P1/P2 marquées résolues avec références réelles (RunSessions/RunTrainingZones cp antérieurs, ScenarioSimulation cp30, StructuredAvailability cp32, PlateauResponse cp34/36, LongDistanceCalibration cp34/35, AthleteProfile cp37).
+- Contre-tests : 5 verts. Non-régression : 1 214 tests engine-core, 0 échec | Robolectric 17 verts.
+- P3 restants (résumé) : lesté dédié, niveaux HYROX nommés, sandbag pack, barèmes institutionnels (source externe requise), côtes (donnée GEO Grok).
+- Prochain cycle (commencé immédiatement) : P3 réalisables — générateur tractions lestées (BODYWEIGHT_PLUS).
+
 ### Checkpoint 36 — 3db102a : substitution par douleur exposée dans Coach (ENCHAÎNÉ)
 
 - HEAD réel : 3db102a sur mistral/sport-2027.
