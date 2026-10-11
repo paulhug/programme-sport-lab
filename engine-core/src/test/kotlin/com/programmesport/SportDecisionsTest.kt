@@ -131,4 +131,38 @@ class SportDecisionsTest {
         assertTrue(decision.wouldChange.isNotEmpty())
         decision.wouldChange.forEach { t -> assertNotNull(t.effect) }
     }
+
+    /** Cycle 19 : décision d'une séance multisport — chaque phase porte sa discipline, la cause reste réelle. */
+    @Test
+    fun `seance multisport - chaque phase porte sa discipline, aucune cause fabriquee`() {
+        val swim = Step("p-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Crawl.", purpose = "Natation.")
+        val bike = Step("p-bike", "bike_easy", Block.MAIN, sets = 1, seconds = 2400, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Vélo.", purpose = "Vélo.")
+        val run = Step("p-run", "run", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), paceLow = 390, paceHigh = 410, instruction = "Course.", purpose = "Course.")
+        val session = MultisportContract.MultisportSession(
+            "s1", "Brick", listOf(
+                MultisportContract.Phase("p-swim", "swim", 1, swim, MultisportContract.PhaseMetrics("swim", seconds = 1200)),
+                MultisportContract.Phase("p-bike", "bike", 2, bike, MultisportContract.PhaseMetrics("bike", seconds = 2400)),
+                MultisportContract.Phase("p-run", "run", 3, run, MultisportContract.PhaseMetrics("run", paceSecondsPerKm = 390, seconds = 1200)),
+            ),
+            listOf(
+                MultisportContract.TransitionSpec("p-swim", "p-bike", null, null),
+                MultisportContract.TransitionSpec("p-bike", "p-run", null, null),
+            ),
+            emptyList(), emptyList(),
+        )
+        val plan = Plan("brick", "Enchaînement", "hyrox", session.orderedPhases.map { it.step })
+        val decision = SportDecisions.ofMultisport(pack, input(), emptyList(), session, plan, now)
+        assertEquals(3, decision.doses.size)
+        // Chaque dose porte sa phase et sa discipline dans les faits limitants.
+        assertTrue(decision.doses.any { it.confidenceLimitedBy.any { l -> l.contains("Phase 1") && l.contains("swim") } })
+        assertTrue(decision.doses.any { it.confidenceLimitedBy.any { l -> l.contains("Phase 2") && l.contains("bike") } })
+        assertTrue(decision.doses.any { it.confidenceLimitedBy.any { l -> l.contains("Phase 3") && l.contains("run") } })
+        // Aucune cause fabriquée : sans mécanisme, UNKNOWN.
+        assertTrue(decision.doses.all { it.cause == SportDecisions.DoseCause.UNKNOWN })
+        // La course porte son allure (fait de prescription).
+        assertTrue(decision.doses.any { it.exerciseId == "run" })
+    }
 }

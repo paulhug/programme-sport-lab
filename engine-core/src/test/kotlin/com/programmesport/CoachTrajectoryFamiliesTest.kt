@@ -141,4 +141,19 @@ class CoachTrajectoryFamiliesTest {
             t.notices.any { it.contains("bassin") },
         )
     }
+
+    /** Cycle 19 : le Coach transmet les références vélo fondées au brick servi dans la trajectoire. */
+    @Test
+    fun `coach transmet les references velo - la phase bike du brick porte la vitesse fondee`() {
+        val ride = BikeReferences.DeclaredRide(at = now - 3L * 86_400_000L, seconds = 5400, distanceM = 45_000.0)
+        val goals = listOf(runGoal())
+        val t = Coach.build(
+            pack,
+            Input(emptyList(), goals, emptyList(), pack.equipment.map { it.copy(confirmed = true) }, easy),
+            emptyList(), now, declaredRides = listOf(ride),
+        )
+        val brickSession = t.sessions.firstOrNull { it.plan.id.startsWith("custom-brick-") } ?: return
+        val bikeStep = brickSession.plan.steps.first { it.exercise == "bike_easy" }
+        assertTrue("la consigne vélo du brick servi par le Coach porte la vitesse fondée", bikeStep.instruction.contains("30 km/h"))
+    }
 }

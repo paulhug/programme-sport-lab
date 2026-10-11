@@ -120,6 +120,32 @@ object SportDecisions {
         return h.toString(16)
     }
 
+/**
+     * Décision d'une SÉANCE MULTISPORT : chaque phase (via `MultisportJournal`/`phaseId`)
+     * devient une `DoseDecision` avec SA discipline — la cause reste déduite des mécanismes
+     * réels, jamais fabriquée, et la discipline est relue depuis la prescription.
+     */
+    fun ofMultisport(
+        pack: Pack,
+        input: Input,
+        tests: List<TestResult>,
+        session: MultisportContract.MultisportSession,
+        plan: Plan,
+        now: Long,
+    ): SessionDecision {
+        val base = of(pack, input, tests, plan, now)
+        val byPhase = session.orderedPhases.associateBy { it.step.id }
+        val doses = base.doses.map { dose ->
+            val phase = byPhase.values.firstOrNull { it.step.exercise == dose.exerciseId }
+            if (phase == null) dose
+            else dose.copy(
+                // La discipline est un fait de la prescription, dit tel quel.
+                confidenceLimitedBy = dose.confidenceLimitedBy + "Phase ${phase.order} de la discipline ${phase.discipline}.",
+            )
+        }
+        return base.copy(doses = doses)
+    }
+
     /**
      * Décision structurée d'un plan : chaque étape MAIN devient une `DoseDecision` dont la
      * cause est déduite des MÉCANISMES RÉELS du moteur :

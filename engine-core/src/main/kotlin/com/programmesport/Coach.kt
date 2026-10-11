@@ -57,7 +57,7 @@ object Coach {
         effort * s.sets * (if (s.perSide) 2 else 1) + s.rest.toDouble() * (s.sets - 1).coerceAtLeast(0)
     } / 60).toInt().coerceAtLeast(1)
 
-    fun build(pack: Pack, input: Input, tests: List<TestResult>, now: Long, withoutEquipment: Boolean = false): CoachTrajectory {
+    fun build(pack: Pack, input: Input, tests: List<TestResult>, now: Long, withoutEquipment: Boolean = false, declaredRides: List<BikeReferences.DeclaredRide> = emptyList()): CoachTrajectory {
         val clock = Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC)
         val engine = Engine(pack, clock)
         val rec = engine.recommend(input)
@@ -96,7 +96,7 @@ object Coach {
                 (g.exerciseTarget == null && g.quality in setOf("hybrid", "aerobic") && g.quality != "run")
         }.map { g ->
             val kind = if (RunningGoals.protocol(pack, g) != null) BrickPrograms.Kind.BIKE_RUN else BrickPrograms.Kind.TRIATHLON
-            BrickPrograms.build(pack, input, now, g.id, kind)
+            BrickPrograms.build(pack, input, now, g.id, kind, declaredRides = declaredRides)
         }
         brick.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Enchaînement"} : $it" } }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
