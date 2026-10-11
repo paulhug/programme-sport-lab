@@ -1,0 +1,13 @@
+// Topologie OSM candidate de Work, COMPILÉE TELLE QUELLE depuis docs/source/platform/OsmTopologyEvidence.kt
+// (copie textuelle Work 103205be), plus un adaptateur vers EvidenceSources.Placed (route-safety-v2).
+// Aucun réseau, aucun verdict nouveau.
+plugins { kotlin("jvm"); kotlin("plugin.serialization") }
+kotlin { jvmToolchain(17) }
+sourceSets.named("main") {
+    kotlin.srcDir(rootProject.file("docs/source/platform"))
+    kotlin.include("OsmTopologyEvidence.kt", "com/programmesport/topology/**")
+}
+dependencies {
+    api(project(":domain-model")); implementation(project(":engine-core")); api(project(":route-safety-v2")); implementation(project(":map-v2"))
+    testImplementation("junit:junit:4.13.2")
+}
