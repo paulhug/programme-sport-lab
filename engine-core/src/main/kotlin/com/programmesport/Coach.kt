@@ -72,6 +72,19 @@ object Coach {
             return CoachTrajectory(emptyList(), emptyList(), rec.qualities, rec.excluded, listOf(rec.message), emptyList(),periodization,recovery=recovery,anatomy=anatomy)
         val running = goals.filter { RunningGoals.protocol(pack,it) != null }.map { RunningPrograms.build(pack,input,tests,now,it.id) }
         running.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Course"} : $it" } }
+        // Les familles hybride et préhension entrent dans la même trajectoire glissante : un
+        // objectif actif reçoit sa proposition par son générateur dédié, ses blocages
+        // deviennent des notices lisibles — jamais une séance inventée pour couvrir l'objectif.
+        val hyroxGoals = goals.filter { g ->
+            g.exerciseTarget == null && pack.sports.firstOrNull { it.id == "hyrox" }?.qualities?.get(g.quality)?.let { it > 0 } == true
+        }
+        val hyrox = hyroxGoals.map { HyroxPrograms.build(pack, input, now, it.id) }
+        hyrox.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Hybride"} : $it" } }
+        val gripGoals = goals.filter { g ->
+            g.exerciseTarget?.exercise == "dead_hang" || (g.exerciseTarget == null && g.quality == "grip")
+        }
+        val grip = gripGoals.map { GripPrograms.build(pack, input, tests, now, it.id) }
+        grip.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Préhension"} : $it" } }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
         // Their original warmup and work remain together; no independent doses are stacked.
         val relevant = input.sessions.filter { s -> s.finished?.let { it <= now } == true && goals.any { g ->
@@ -81,7 +94,7 @@ object Coach {
         }
         val extra = if (relevant.isEmpty()) emptyList() else Engine(pack.copy(templates=relevant),clock).recommend(input).plans
         val runningActive = running.isNotEmpty()
-        val all = (rec.plans.filterNot { runningActive && it.id == "easy_run" } + extra + running.flatMap { it.plans })
+        val all = (rec.plans.filterNot { runningActive && it.id == "easy_run" } + extra + running.flatMap { it.plans } + hyrox.mapNotNull { it.plan } + grip.mapNotNull { it.plan })
             .mapNotNull { plan ->
                 val extraBlocks = listOf(Block.CORE,Block.MOBILITY).filter { block -> plan.steps.none { it.block==block } }
                     .flatMap { block -> pack.templates.first { it.id=="foundation" }.steps.filter { it.block==block } }
