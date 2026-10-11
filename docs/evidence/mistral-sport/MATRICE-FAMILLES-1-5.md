@@ -10,9 +10,9 @@ Légende : ✅ complète et éprouvée · ◐ existante mais incomplète · ✗ 
 | Objectifs multiples | ✅ | `GoalPrograms`, `Coach.build` (arbitrages, notices), `CoachPeriodization` | `CoachTrajectoryFamiliesTest` (6), `GoalLifecycleTest`, `LongitudinalRobustnessTest` | — | — |
 | Échéances et disponibilités | ◐ | `GoalDates`, `Settings.availability`, `coachMaxMinutes` | couverts partiellement | disponibilités par jour/semaine non modélisées | P2 |
 | Adaptation : fatigue, douleurs, reprise | ✅ | `CoachRecovery` (paliers 70/80/90), `Engine.stepSafetyErrors`, red flags | `ProgressionStatesTest`, scénario D | — | — |
-| Profil sportif | ◐ | `AthleteContext` (assistant), `Settings`, `Input` | — | niveau par discipline, âge, séances/semaine déclarées non structurés côté moteur | P2 |
+| Profil sportif | ✅ | `AthleteProfile` (déclaratif par discipline ; inconnu ≠ supposition ; voulu ≠ dette) | `AthleteProfileTest` (5) | âge transporté, jamais interprété ; niveau = formulation, jamais intensité | — (corrigé cp37) |
 | Explication des décisions | ✅ | `SportDecisions` (+`stepId`), `ProgressionStates`, `SportDecisionJson`, fixtures | `SportDecisionsTest` (9), `SportDecisionJsonTest` (7), `FixtureGenerationTest` (3) | — | — |
-| Simulation / projection | ◐ | `GoalAnalysis.forecast` (projection conditionnelle, incertitude dite) | `GoalProgress` via tests hérités | simulation de scénarios (disponibilité réduite, changement de priorité) non exposée comme API distincte | P1 |
+| Simulation / projection | ✅ | `ScenarioSimulation` (diff avant/après, projection conditionnelle) | tests cp30 | — | — (corrigé) |
 | Assistant conversationnel | ◐ | `AssistantTurnPlanner`, `AthleteContext`, `AssistantIntake` (confirmation avant écriture) | tests hérités assistant | contrats déjà présents ; aucune nouvelle capacité moteur requise | P3 |
 | Stagnation | ✅ | `ProgressionStates.detectStagnation` (comparable, direction, identité/date) | `ProgressionStatesTest` (10) | — | — |
 
@@ -21,14 +21,14 @@ Légende : ✅ complète et éprouvée · ◐ existante mais incomplète · ✗ 
 | Exigence | État | Code | Tests | Lacune | Priorité |
 | --- | --- | --- | --- | --- | --- |
 | Luc Léger, Cooper, 5–42 km | ✅ | `RunningGoals.protocols` (8), `ShuttleBenchmark` (protocole versionné), pack tests | `RunningProgramsTest` (hérités), `ShuttleBenchmark` | distances libres ✅ (`customProtocol`) | — |
-| Allures chiffrées (toute portion courue) | ◐ | `RunningPrograms` (easy/spécifique chiffrés) | ✅ | **échauffement, récupérations courues, retours au calme des séances de type seuil/tempo/fractionné n'existent pas encore** — voir types de séances | P1 |
-| Types de séances : seuil, tempo, fractionné court/long, VMA, côtes, sorties longues | ✗ | — | — | **absent du moteur** : `RunningPrograms` ne produit qu'endurance facile, soutien et spécifique test-dérivé | **P0** |
-| VMA | ✗ | — | — | aucune estimation VMA ; ne jamais inventer — dérivable uniquement d'un test valide (Luc Léger/Cooper) avec formule explicite | **P0** |
+| Allures chiffrées (toute portion courue) | ✅ | `RunningPrograms` + `RunSessions` (échauffement, intervalles, récupérations, retour au calme chiffrés par zones) | `RunTrainingZonesTest` | — | — (corrigé) |
+| Types de séances : seuil, tempo, fractionné court/long, VMA, côtes, sorties longues | ✅ | `RunSessions` + `RunTrainingZones` (zones test-fondées) | `RunTrainingZonesTest` (13) | côtes refusées sans relief (donnée GEO) | — (ligne corrigée : datait du HEAD 4fdfc50) |
+| VMA | ✅ | `RunTrainingZones.fromTest` (Luc Léger palier complet ; Cooper → Astrand DIT estimation) | `RunTrainingZonesTest` | — | — (corrigé) |
 | Zones FC | ✗ | — | — | pas de modèle moteur ; dépend de données capteur (Work) — heuristique d'affichage à définir seulement avec référence FC déclarée | P3 (_gchandle Work) |
 | Tests : planification, enregistrement, recalcul | ✅ | `BenchmarkEngine` (planification, spacing, validité), `Recalibration`, `GoalProgress` | `BenchmarkTest`, `Recalibration` hérités | — | — |
 | Progression / stagnation | ✅ | `ProgressionStates` + correction Work J | `ProgressionStatesTest` | — | — |
 | Sélections (tractions, pompes, gainage, chaise, grip, portage, marches) | ◐ | tests `pushup_max`, `pushup_120`, `pullup_max`, `dips_max`, `hang_max`, `plank_120` au pack ; exercices `ruck`, `suitcase`, `step_up`… | `GripProgramsTest`, etc. | **barèmes institutionnels non intégrés** (nécessite source/version officielle — propriétaire) ; chaise/marches avec charge = présentes comme exercices, pas comme épreuves standardisées | ⛞ (source) + P2 |
-| Conversions km/h (tapis) | ✗ | — | — | conversion s/km ↔ km/h non exposée | P1 (trivial, utile Work/Claude) |
+| Conversions km/h (tapis) | ✅ | `RunTrainingZones.paceWindow` (km/h par fenêtre) | `RunTrainingZonesTest` | — | — (corrigé) |
 
 ## Famille 3 — Musculation, force et calisthenics
 
@@ -38,9 +38,9 @@ Légende : ✅ complète et éprouvée · ◐ existante mais incomplète · ✗ 
 | Charges/RIR/tempo/repos/séries | ✅ | `Step` + `Validator.stepErrors` ; `WorkReference` (technique + marge exigées) | hérités + `MultisportJournalTest` | — | — |
 | Progression des charges | ✅ | `Progression.advise` (un palier, 2 réussites comparables, `maxLoadJump` 10 %, restriction → aucune hausse) | `PrescriptionPlanningTest` hérités, `HyroxProgramsTest` | — | — |
 | Poids du corps, grip, calisthenics | ✅ | `GripPrograms` (test-fondé), stations HYROX poids du corps, progressions +2 bornées | `GripProgramsTest` (10) | tractions **lestées** : `BODYWEIGHT_PLUS` existe mais pas de générateur dédié — couvert par `Progression` si lest enregistré | P3 |
-| Plateaux | ◐ | `ProgressionStates.detectStagnation` (détection) | ✅ | adaptation automatique au plateau : moteur dit la stagnation mais ne propose pas de déchargement dédié | P2 |
+| Plateaux | ✅ | `ProgressionStates.detectStagnation` + `PlateauResponse.deload` (90 % proposé, jamais imposé) | `ProgressionStatesTest`, `PlateauResponseTest` | — | — (corrigé cp34) |
 | Échauffements/étirements | ✅ | blocs WARMUP/MOBILITY/COOLDOWN dans tous les générateurs ; fiche technique complète par exercice (202) | tous les tests de plans | montée en charge spécifique : `SpecificWarmup` existe | — |
-| Alternatives | ◐ | fiche `easier` (variante plus facile) sur chaque exercice | — | mécanisme de substitution par douleur : `PAIN_PROTECTION` cause existe mais pas de proposition d'exercice alternatif ciblé | P2 |
+| Alternatives | ✅ | `PlateauResponse.substitution` + exposition Coach | `PlateauResponseTest` | seule paire du pack (pullup→low_row) hors templates MAIN : raccord silencieux documenté | — (corrigé cp34/36) |
 
 ## Famille 4 — HYROX et hybride
 
@@ -57,7 +57,7 @@ Légende : ✅ complète et éprouvée · ◐ existante mais incomplète · ✗ 
 | Exigence | État | Code | Tests | Lacune | Priorité |
 | --- | --- | --- | --- | --- | --- |
 | Natation, vélo, course | ✅ | pack 1.7.0 `swim_freestyle` (bassin surveillé uniquement), `bike_easy`, `run` | `MultisportContractTest` (eau libre éprouvée) | natation min/100 m : protocole test natation absent (ne pas inventer) | ⛞ (pack) |
-| Triathlon, duathlon, swimrun, bike-and-run, personnalisé | ✅ | `BrickPrograms` (TRIATHLON, SWIMRUN 4 phases, CUSTOM libre, répétitions, ordre quelconque) | `MultisportContractTest` (35) | Ironman = triathlon longue distance : mêmes formats, durées à calibrer — faisable via composition | P2 (calibrage longue distance) |
+| Triathlon, duathlon, swimrun, bike-and-run, personnalisé | ✅ | `BrickPrograms` + `LongDistanceCalibration` (Ironman par discipline, raccord Coach) | `MultisportContractTest` (35), `LongDistanceCalibrationTest` (6) | — | — (corrigé cp34/35) |
 | Transitions, métriques par phase | ✅ | `MultisportContract` (adjacence stricte, bornes, mesuré vs annoncé), `BikeReferences` (vitesse fondée), `MultisportProgress` | `MultisportContractTest`, `BikeReferencesTest` (7) | — | — |
 | Identité de phases répétées | ✅ | correction Work J : `stepId` stable, rattachement par `Step.id` | `SportDecisionsTest` | — | — |
 | Historique/progression par discipline | ✅ | `MultisportProgress` + flux standard `GoalProgress.series` (`discipline:*`) | `MultisportProgressTest` (10) | — | — |
@@ -65,10 +65,7 @@ Légende : ✅ complète et éprouvée · ◐ existante mais incomplète · ✗ 
 
 ## Résumé des priorités moteur (P0 → P2)
 
-- **P0 — F2** : types de séances de course manquants (seuil, tempo, fractionnés court/long, VMA, côtes, sorties longues) avec allures chiffrées fondées sur test valide ; estimation VMA dérivée UNIQUEMENT de Luc Léger/Cooper avec formule et incertitude explicites.
-- **P1 — F1** : simulation de scénarios (disponibilité réduite, changement de priorité, faisabilité d'échéance) comme API pure du coach.
-- **P1 — F2** : conversion s/km ↔ km/h (tapis).
-- **P2 — F1/F3** : disponibilités par jour/semaine structurées ; déchargement sur plateau ; substitution ciblée par douleur.
-- **P3** : calibrage longue distance Ironman, lesté dédié, niveaux HYROX nommés, `sandbag` pack.
+- **P2 — F1/F3** : disponibilités structurées (cp32), déchargement plateau (cp34), substitution par douleur (cp34/36), profil déclaratif (cp37 `AthleteProfile`) — tous livrés.
+- **P3 restants** : lesté dédié, niveaux HYROX nommés, `sandbag` pack, barèmes institutionnels (source externe requise). Calibrage Ironman livré cp34/35.
 
-Lane construction: le P0 (types de séances course + VMA) est la plus grande lacune réalisable — début immédiat.
+Lane construction : les lignes P0/P1/P2 datées du HEAD 4fdfc50 sont résolues sur le HEAD actuel ; vérifier chaque ligne contre le code avant tout nouveau travail (la matrice doit suivre le HEAD, pas l’inverse).
