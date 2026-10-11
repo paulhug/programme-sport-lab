@@ -32,4 +32,13 @@ class RouteDurationTest {
         assertEquals(once, RouteDuration.apply(once, request()))
         assertEquals("Accès inconnu", once.notes.first())
     }
+    @Test fun trailRunningWithUnknownReliefIsNotTimedAsFlat() {
+        // Constat Grok (jalon 6) : avant correction, 29160 s (allure plate) sur relief inconnu en trail.
+        val r = RouteDuration.apply(route(TravelMode.RUN, null), request(TravelMode.RUN, 360))
+        assertNull(r.durationEstimateSeconds)
+        assertTrue(r.notes.single().contains("dénivelé reste inconnu"))
+        // Course facile sur relief inconnu : repère d'allure inchangé, explicitement « hors relief ».
+        val easy = RouteDuration.apply(route(TravelMode.RUN, null).copy(mode = RunMode.EASY), RouteRequest(p, mode = RunMode.EASY, travel = TravelMode.RUN, paceSecondsPerKm = 360))
+        assertEquals(29160, easy.durationEstimateSeconds)
+    }
 }
