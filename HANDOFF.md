@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 35 — c182eac : raccord LongDistanceCalibration à Coach.build (ENCHAÎNÉ)
+
+- HEAD réel : c182eac sur `mistral/sport-2027`.
+- Manque démontré : le calibrage longue distance (checkpoint 34) était un module isolé — la trajectoire Coach ne l'exposait pas ; un sportif avec objectif Ironman n'obtenait aucune lecture de progression par discipline.
+- Code : `Coach.build` — un objectif hybride actif (qualité "hybrid") reçoit le calibrage par discipline en NOTICES NOMMÉES ("<objectif> · <discipline> : <raison>") ; les notes de prudence (eau libre jamais implicite, spécificité/pre-fatigue) sont aussi exposées. Aucune séance inventée, aucun second Coach.
+- Contre-test de raccord : objectif Ironman + 3 sorties vélo réelles → notices "Ironman · bike : … un seul palier …" et "Ironman : … jamais activée implicitement".
+- Non-régression : 1 209 tests engine-core, 0 échec | Robolectric 17 verts.
+- Prochain cycle (commencé immédiatement) : substitution PlateauResponse dans les notices Coach pour les étapes MAIN douloureuses des plans proposés.
+
 ### Checkpoint 34 — `4a4df94` : familles 3 et 5 P2 — PlateauResponse + LongDistanceCalibration (ENCHAÎNÉ)
 
 - HEAD réel : `4a4df94...` sur `mistral/sport-2027`.
