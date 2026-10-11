@@ -99,6 +99,17 @@ object Coach {
             BrickPrograms.build(pack, input, now, g.id, kind, declaredRides = declaredRides)
         }
         brick.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Enchaînement"} : $it" } }
+        // Préparation longue distance (famille 5) : un objectif hybride actif reçoit le
+        // calibrage IRONMAN par discipline (faits réels, palier unique, distances plafonnées) ;
+        // les notes de calibrage deviennent des notices nommées, jamais des séances inventées.
+        val longDistance = goals.filter { g -> g.exerciseTarget == null && g.quality == "hybrid" }
+            .map { g -> g to LongDistanceCalibration.calibrate(pack, input, now) }
+        longDistance.forEach { (g, cal) ->
+            cal.calibrations.forEach { c ->
+                notices += "${g.name} · ${c.discipline} : ${c.reason}"
+            }
+            cal.notes.forEach { n -> notices += "${g.name} : $n" }
+        }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
         // Their original warmup and work remain together; no independent doses are stacked.
         val relevant = input.sessions.filter { s -> s.finished?.let { it <= now } == true && goals.any { g ->

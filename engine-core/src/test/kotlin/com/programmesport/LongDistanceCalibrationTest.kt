@@ -97,4 +97,26 @@ class LongDistanceCalibrationTest {
         assertEquals(a.calibrations.map { it.reason }, b.calibrations.map { it.reason })
         assertEquals(a.calibrations.map { it.proposedDistanceM }, b.calibrations.map { it.proposedDistanceM })
     }
+    @Test
+    fun `raccord coach - un objectif hybride actif expose le calibrage longue distance en notices nommees`() {
+        val acts = listOf(
+            act("b1", "bike", 20, 3600, 30000.0),
+            act("b2", "bike", 12, 3600, 32000.0),
+            act("b3", "bike", 4, 3600, 31000.0),
+        )
+        val goal = Goal(
+            "g-long", "Ironman", "hybrid", "general_hybrid", null, "qualité", 1.0, null,
+            GoalStatus.ACTIVE, now, now,
+        )
+        val input = Input(acts, listOf(goal), emptyList(), pack.equipment.map { it.copy(confirmed = true) }, Settings())
+        val t = Coach.build(pack, input, emptyList(), now)
+        assertTrue(
+            "la trajectoire porte le calibrage vélo de l'objectif longue distance",
+            t.notices.any { it.startsWith("Ironman · bike : ") && it.contains("un seul palier") },
+        )
+        assertTrue(
+            "l'eau libre n'est jamais activée implicitement",
+            t.notices.any { it.startsWith("Ironman :") && it.contains("jamais activée implicitement") },
+        )
+    }
 }
