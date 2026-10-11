@@ -347,4 +347,46 @@ class LongitudinalRobustnessTest {
         assertEquals(a, b)
         assertTrue(a.sessions.isNotEmpty())
     }
+
+    /** Sous-cycle 23 : banc multisport volumineux — 400 bricks (1200 phases), coût et déterminisme. */
+    @Test
+    fun `journal multisport volumineux - 400 bricks, cout et determinisme de la progression par discipline`() {
+        val day = this.day
+        val goal = Goal("g-tri", "Triathlon", "hybrid", "general_hybrid", null, "qualit\u00e9", 1.0, null, GoalStatus.ACTIVE, t0, t0)
+        val swimPhase = Step("brick-0-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Crawl.", purpose = "Natation.")
+        val bikePhase = Step("brick-1-bike", "bike_easy", Block.MAIN, sets = 1, seconds = 2400, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "V\u00e9lo.", purpose = "V\u00e9lo.")
+        val runPhase = Step("brick-2-run", "run", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), paceLow = 390, paceHigh = 410, instruction = "Course.", purpose = "Course.")
+        val activities = mutableListOf<Activity>()
+        var at = t0
+        var i = 0
+        while (i < 400) {
+            at += day
+            activities += Activity(
+                "b$i", "hyrox", at, "UTC", sources = emptyList(),
+                targets = listOf(swimPhase, bikePhase, runPhase),
+                sets = listOf(
+                    SetResult("b$i-s", "brick-0-swim", "swim_freestyle", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                    SetResult("b$i-b", "brick-1-bike", "bike_easy", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 2400, techniqueOk = true),
+                    SetResult("b$i-r", "brick-2-run", "run", Block.MAIN, 1, at, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                ),
+            )
+            i++
+        }
+        // Échauffement puis mesure.
+        MultisportProgress.byDiscipline(pack, goal, activities, at)
+        val start = System.nanoTime()
+        val series = MultisportProgress.byDiscipline(pack, goal, activities, at)
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+        println("PROBE perf: progression par discipline sur 400 bricks (1200 phases) = ${elapsedMs}ms")
+        assertEquals(3, series.size)
+        assertEquals(400, series.first { it.discipline == "swim" }.facts.size)
+        // Déterminisme.
+        val again = MultisportProgress.byDiscipline(pack, goal, activities, at)
+        assertEquals(series, again)
+        // Seuil de surveillance honnête (JVM) : la progression volumineuse reste abordable.
+        assertTrue("coût trop élevé sur 400 bricks : ${elapsedMs}ms", elapsedMs < 10_000)
+    }
 }
