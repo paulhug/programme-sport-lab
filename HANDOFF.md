@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 19 — `7aa19b5034717140ae638d63b17585ee6045c905` : SportDecisions multisport + références vélo dans Coach (cycle annoncé au checkpoint 18, ENCHAÎNÉ dans la même session)
+
+- HEAD réel : `7aa19b5034717140ae638d63b17585ee6045c905` sur `mistral/sport-2027`.
+- Manque démontré : `SportDecisions.of` traitait un plan multisport comme un plan plat (aucune phase/discipline exposée à Claude) ; `Coach.build` ne transmettait pas les références vélo déclarées au brick servi dans la trajectoire (la vitesse fondée n'apparaissait que par appel direct).
+- Code : **`SportDecisions.ofMultisport`** — chaque phase porte son ordre et sa discipline dans les faits limitants (cause toujours déduite des mécanismes réels, UNKNOWN sinon) ; **`Coach.build` accepte `declaredRides`** et les transmet au brick : la phase vélo du brick servi par le Coach porte la vitesse chiffrée fondée (30 km/h depuis la sortie mesurée déclarée).
+- Contre-tests (3 verts) : 3 phases avec disciplines exposées, aucune cause fabriquée (UNKNOWN) ; la consigne vélo du brick Coach porte la vitesse fondée ; rétrocompatibilité (paramètre par défaut vide, tous les appels existants inchangés).
+- Preuve : JVM **1 136 tests engine-core, 0 échec** (3 nouveaux) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Claude : `ofMultisport` donne les phases ordonnées avec disciplines directement affichables. Pour Work : `declaredRides` est le point d'entrée unique pour les sorties vélo mesurées (déjà documenté `DeclaredRide`).
+- Prochain cycle choisi (commencé immédiatement) : contre-épreuve Sports Club / indisponibilités simultanées du scénario D de la MISSION (matériel manquant, douleurs multi-zones, absence de test récent, course après vélo) — puis examen ACCEPTANCE §5 (six questions) avant toute prétention de maturité.
+
 ### Checkpoint 18 — `8138d258501dc0331439ebeb7b4adf8e739d3d74` : banc pluriannuel multisport 30 mois (cycle annoncé au checkpoint 17, ENCHAÎNÉ dans la même session)
 
 - HEAD réel : `8138d258501dc0331439ebeb7b4adf8e739d3d74` sur `mistral/sport-2027`.
