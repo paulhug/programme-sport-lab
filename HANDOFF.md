@@ -1,0 +1,44 @@
+# HANDOFF — GROK BOT · OUTDOOR INTELLIGENCE 2027
+**Reprise opérationnelle — préparée par la coordination le 11/10/2026.** Ceci est un **état initial de passation** fondé sur GitHub distant, non une inspection du workspace de Grok. **À actualiser par Grok après chaque cycle.**
+
+## Identité et règle de reprise
+- Repo : `paulhug/programme-sport-lab` ; **seule branche autorisée à l'écriture : `grok/outdoor-2027`**. PR #3 vers `main` du **laboratoire**, en **draft** et non fusionnée.
+- Dernier commit **fonctionnel** lu lors de cette passation : `0fa381b118c01a7cb1e653b7ed32e6fa6f92773c` (GeoNames GNX2/offline). Des commits de gouvernance sont intervenus ensuite : **ne jamais revenir artificiellement à ce SHA** ; commencer par `git status`, `git branch --show-current`, `git remote -v`, `git fetch origin`, vérifier HEAD réel, upstream, fichiers locaux, puis préserver toutes modifications non publiées.
+- Lecture prioritaire sur CETTE branche : `AGENTS.md`, `MISSION.md`, `ACCEPTANCE.md`, **ce HANDOFF**. Les anciens mandats/journaux/README sont des preuves historiques ; les états « non connecté » y sont obsolètes. Vérifier le vrai code actuel, pas seulement les instructions.
+- Work `paulhug/programme-sport:chatgpt/samsung-health-android-043` et Claude `claude/v2-specialized-systems` changent en parallèle. Comparer les HEAD accessibles, utiliser les fichiers source plateforme du laboratoire comme **snapshots datés**, jamais comme source Work actuelle.
+
+## Acquis techniques publics du LAB à ne PAS refaire
+- PR #3 : topologie IGN/OSM (pas d'identité par proximité), contrôle des tags OSM, pentes localisées, qualité relief, soleil en revue, GPX/import-export, heures reçues candidate, géométrie/fraîcheur, anomalies, hors ligne/corridors, comparaison de variantes, `OutdoorPipeline`.
+- Multisport géospatial : `Multisport`, `MultisportGpx`, `MultisportPlanner`, contrats de routage IGN/BRouter **rejoués sur réponses enregistrées**, phases/transitions/édition/variantes, eau manuelle/importée ; **pas de routage de nage**. Formats IRONMAN = gabarits ; pas de trace publique réelle d'Ironman produite.
+- Recherche et placement : `PlaceSearch`, `PlacementFlow`, fixtures IGN ; `OsmGeocoding` et `PlaceMerge` issus de 32 réponses internationales réelles ; GeoNames `GNX2` (villes/localités, packs pays, aliases, licence CC BY 4.0), étude `docs/grok/STUDY-OFFLINE-PLACE-SEARCH.md`. Pas de service mondial en production ; pas de Nominatim/Photon public utilisé abusivement.
+- Niveaux de preuve publiés AVANT documents de calibration : JVM 1 325 tests annoncés (dont certains benchmarks ignorés sans dumps), Robolectric **32 exécutions** annoncées ; compile Android du banc. **Aucune instrumentation exécutée sur émulateur**, aucun test physique ni Galaxy, aucun composant intégré au produit. Toujours revérifier et nommer l'exécution exacte.
+- Preuves et contrats : `docs/grok/GAP-MATRIX.md`, `OUTDOOR-2027-JOURNAL.md`, `MULTISPORT-GEO-CONTRACT.md`, `GEO-CONTRACT-MISTRAL.md`, `PLACE-SEARCH-CONTRACT.md`, `INTEGRATION-WORK.md`, `HANDOFF-WORK-ANDROID-VALIDATION.md`.
+
+## Écarts encore importants — prioriser de façon autonome
+1. **Recherche mondiale réellement utilisable** : qualité pertinence et homonymes sur index offline + IGN, petite localité, recherche internationale non couverte, mise à jour/diff des index, index versionné/taille/mémoire sur appareils modestes, attributions et repli exact sans réseau. Un benchmark JVM GNX2 ne prouve pas l'expérience de recherche Android ; fournir contrats pour Work/Claude.
+2. **Chaîne complète géographique multisport** : entrée de lieux → choix précis des points → étapes/tronçons terrestres via interfaces autorisées → segments aquatiques effectivement saisis/importés → transitions T1/T2... → recalcul partiel/variantes/incertitude → profil/offline → export/réimport. Prouver les interactions et événements difficiles, pas seulement les méthodes isolées.
+3. **Contraintes de formats/mondes difficiles** : horaires GPX réellement reçus et sans invention, limites de longueur/traces, emprises traversant ±180°, zones polaires et relief sans source, datation/provenance, mauvaises liaisons/identités, modes de déplacement.
+4. **Contrats d'intégration vérifiables** : adapter l'API candidat aux **vrais modèles récents** de Work/Claude lorsque accessibles ; produire contre-exemples, séquences d'événements et fixtures testables côté `RouteController`/MapLibre. Ne pas créer une seconde application Android.
+5. **Évaluation indépendante** : accepter qu'une limite de données ou de licence existe, mais étudier les alternatives gratuites/offline légales et mesurer coûts ; ne pas déclencher de fournisseur payant ni workflow CI. Les tests physiques/instrumentés passent à Work uniquement après autorisation et environnement.
+
+La liste n'est pas un nouvel ensemble de cinq tickets à cocher ; rechercher toute lacune pertinente de `MISSION.md`, actualiser la matrice `ACCEPTANCE.md`, puis poursuivre sans demander de micro-mission.
+
+## Décisions & limites
+- **Propriétaire** : gratuité prioritaire, aucun serveur payant, compte/fournisseur/licence/permission sensible sans accord. Reste à décider les coûts futurs uniquement s'il n'existe pas d'alternative gratuite viable.
+- **Claude** : choix visuel et de messages (pentes, danger, repro GPS, aiguille provisoire, transitions). **Work** : application Android, MapLibre/transport, stockages, GPX modèle final, CI et Galaxy ; tests de la sonde sur un émulateur avec KVM fonctionnel. **Mistral** : entraînement/charges/références des phases, pas les géométries.
+- `SunlightWindows` provient du commit Mistral `b176c31` poussé par erreur sur Grok et conservé ; choix avec `OutdoorPreparation` sous arbitrage Claude/Work. Ne pas supprimer l'historique.
+- Ne jamais annuler la PR, pousser sur `main`, fusionner, fabriquer une APK utilisateur, activer un workflow facturable ou réécrire un historique pour « nettoyer ».
+
+## Modèle de mise à jour À CHAQUE CHECKPOINT
+```text
+HEAD distant / branche / upstream / statut local :
+Scénario utilisateur et lacune prouvée avant changement :
+Code livré + SHA(s) + vrais composants reliés :
+Tests hérités / nouveaux / oracles indépendants / tests rouges conservés :
+Niveau : JVM | Robolectric | Android instrumenté | appareil | Galaxy | intégration (preuves) :
+Écarts de MISSION.md : démontrés / partiels / réalisables restants / bloqués externes :
+Dépendances Work / Claude / Mistral avec contrat exact :
+Prochain grand lot choisi AUTONOMEMENT (pas demande de permission) :
+Si interruption, fichiers locaux préservés et commandes de reprise :
+```
+**Fin d'un cycle ≠ fin du programme ≠ fin de session.** Toute déclaration « terminé » cite la matrice `ACCEPTANCE.md` et ce que Work doit encore vérifier.
