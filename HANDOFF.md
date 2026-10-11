@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 24 — `c281f4dc1eb28dfefd87def671077089b21cd3c7` : Coach.build sur journal multisport volumineux (cycle annoncé au checkpoint 23, ENCHAÎNÉ)
+
+- HEAD réel : `c281f4dc1eb28dfefd87def671077089b21cd3c7` sur `mistral/sport-2027`.
+- Banc : **Coach.build complet** (triathlon + course concurrents) sur **200 bricks = 600 phases** — trajectoire complète en **32 ms JVM** (5 séances produites, hors fil principal recommandé comme toujours), déterminisme structurel. Mesure JVM indicative.
+- Conclusion du cycle inscrit (22-24) : les fixtures du vrai moteur pour Claude sont livrées et vérifiées en aller-retour ; la progression par discipline (400 bricks) coûte 4 ms ; la trajectoire complète (200 bricks + concurrents) 32 ms — le moteur multisport tient la charge d'un journal pluriannuel dense sans fenêtre glissante forcée.
+- Preuve : JVM **1 159 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle choisi : revue MISSION complète pour la prochaine lacune réalisable — candidates identifiées : (a) `MultisportProgress` exposé dans le flux `GoalProgress.series` (les séries par discipline n'entrent pas encore dans la série standard d'un objectif hybride) ; (b) restriction natation eau libre (la fiche interdit l'eau libre : le vérifier par épreuve) ; (c) fixtures physiques JSON publiées pour Work (fichiers, pas seulement l'API).
+
 ### Checkpoint 23 — `2c571ff54b8e289945ebbbf0ef6b4b1bd71e3bc1` : banc multisport volumineux (seconde moitié du cycle inscrit, ENCHAÎNÉE)
 
 - HEAD réel : `2c571ff54b8e289945ebbbf0ef6b4b1bd71e3bc1` sur `mistral/sport-2027`.
