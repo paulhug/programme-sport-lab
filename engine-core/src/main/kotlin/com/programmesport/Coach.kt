@@ -110,6 +110,22 @@ object Coach {
             }
             cal.notes.forEach { n -> notices += "${g.name} : $n" }
         }
+        // Substitution par douleur (famille 3) : chaque étape MAIN des plans proposés dont
+        // une zone anatomique est douloureuse reçoit sa substitution DITE en notice —
+        // remplaçant direct, sans zone douloureuse, matériel confirmé ; sans remplaçant
+        // honnête, aucune notice : le moteur n'invente ni substitution ni absence expliquée.
+        // Constat du pack actuel : la seule paire substituable réelle est pullup→low_row
+        // (douleur poignet, cable confirmé) et aucun template Coach ne contient pullup en
+        // MAIN — ce raccord restera silencieux tant que le pack n'évolue pas, ce qui est
+        // le comportement correct (aucune fabrication).
+        val proposed = (running.flatMap { it.plans } + hyrox.mapNotNull { it.plan } + grip.mapNotNull { it.plan })
+        proposed.forEach { plan ->
+            plan.steps.filter { it.block == Block.MAIN }.forEach { step ->
+                PlateauResponse.substitution(pack, step, input.pain, input.equipment, now)?.let { sub ->
+                    notices += "${plan.name} : ${sub.reason}"
+                }
+            }
+        }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
         // Their original warmup and work remain together; no independent doses are stacked.
         val relevant = input.sessions.filter { s -> s.finished?.let { it <= now } == true && goals.any { g ->
