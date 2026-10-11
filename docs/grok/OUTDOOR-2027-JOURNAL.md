@@ -181,5 +181,17 @@ Niveaux : JVM = tests hôte exécutés ; aucun test Android/Galaxy n'a été fai
 | §6 Instructions de portage Work | Fait | journal §8/§11, PR #3 |
 | Validation terrain / Galaxy | Inaccessible à Grok | Work, propriétaire |
 
-## 14. Point de reprise
-Plus aucune exigence réalisable dans le labo sans décision Claude/Work/propriétaire (§11, §13). Reprise éventuelle : intégrer `OsmTagChecks` au verdict si Claude le décide ; champ temps GPX si Work l'ajoute au modèle.
+## 14. Jalon 7 (11/10/2026, ~14 h 50–15 h 20 Paris) — intégration de bout en bout
+Reprise : HEAD local = distant = `3447d70`, rien de non publié, aucun commit étranger. Suite finale strict `cleanTest` : **1268 tests, 0 échec**.
+
+- **D — heures GPX reçues** : `GpxReceivedTimes` + `PROPOSAL-GPX-RECEIVED-TIMES.md` (options A/B, Work tranche) ; 5 tests (fuseaux du monde, sans fuseau jamais supposé UTC, recul, futur, désalignement, géométrie éditée → heures inapplicables).
+- **B — `ElevationQuality`** : bande D+/D- selon seuil 0–10 m, artefacts MNT (≥ 60 %), fiabilité de durée. **Constat** : l'hystérésis 3 m de `RouteMath.ascent` laisse ~15 % de D+ parasite pour un bruit σ = 1,2 m (271 m brut → 39 m ; 10 m → 0). run52 RGE ALTI : D+ 807–920 m selon seuil (écart 13 %).
+- **Intégration — `OutdoorPipeline`** (exemple pur pour Work) : import → anomalies → pentes → qualité relief → praticabilité → export → réimport → hors ligne. **Défauts trouvés et corrigés** : (1) `OfflineCoverage.geometryKey` mêlait la demande à la géométrie et utilisait `hashCode` 32 bits → un GPX réimporté identique était « tracé changé » ; désormais géométrie seule, SHA-256 ; (2) `GpxImport` rend une trace « marche » : la restriction `bicycle=no` du Tongariro disparaissait sans mode explicite → `Input.travel`. **Constat réel** : les tronçons IGN run52 1→2 ne se touchent pas (3,4 m), rapporté.
+- **C — scénarios** (`PlanningScenariosTest`) : boucle IGN, A→B, multi-étapes 3 tronçons (2 écarts), vélo 210 km (0,7 s, relief 92 %), recalcul après édition → hors ligne « préparé pour un autre tracé ». **Limite réelle** : paquet unique plafonné à 500 km² → refus à 210 km.
+- **`OfflineCorridor`** : découpe en paquets acceptés tels quels par `OfflineMapGeometry.area` (210 km → 5 paquets, couverture 100 %, 45 ms) ; arête à ±180° rapportée non couvrable.
+- **E — Longyearbyen 78,2° N** (OSM ODbL, 1 requête) : marge en longitude ×4,8, corridor complet, relief SRTM absent → inconnu.
+- **A** : pont au-dessus d'une étape jamais candidat ; voie parallèle à 2 m candidate sans identité.
+- **Documents** : `INTEGRATION-WORK.md` (points de branchement, changements de comportement, mesures hôte, protocole Android en 7 points), `DATA-SHAPES-CLAUDE.md`, `FEASIBILITY-TCX-FIT.md` (TCX impose `Time` sur chaque point → heures fabriquées, bloqué par la règle produit ; FIT licence Garmin ; Health Connect = exercices réalisés).
+
+## 15. Point de reprise
+Plus rien de réalisable dans le labo sans décision : migrations heures GPX (Work), libellés et affichage (Claude), essais Galaxy (protocole INTEGRATION-WORK §4), licence FIT (propriétaire). Matrice §13 toujours valable, complétée : heures reçues = **candidat prêt**, offline long tracé = **fait (découpe)**, intégration = **exemple exécutable**.
