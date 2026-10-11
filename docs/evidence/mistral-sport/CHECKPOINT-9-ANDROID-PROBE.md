@@ -94,3 +94,23 @@ cet environnement** (pas de KVM) : c'est le point de reprise exact pour Work sur
   du runtime Work (fermeture d'écran pendant calcul, résultat périmé) — protocole préparé,
   exécution dépendante du runtime ;
 - scénario 12 mois du §3C (le banc couvre 3 ans ; ajouter la granularité intermédiaire).
+
+## Complément (même checkpoint) — contre-épreuves de résilience (`SportEngineResilienceTest`, 4)
+
+Exécutées sur le banc Android simulé, propriétés métier **démontrées** (le moteur est pur) :
+
+1. **Annulation** : un calcul abandonné n'écrit rien ; le calcul suivant est identique au
+   direct (aucun état résiduel).
+2. **Concurrence** : 4 demandes simultanées rendent des résultats **structurellement
+   identiques** — pas d'état partagé mutable, pas de course critique.
+3. **Résultat périmé** : des objectifs modifiés après un calcul ne contaminent pas l'ancien
+   résultat (immuable) ; le recalcul avec les nouveaux objectifs est déterministe.
+4. **`Activity.targets` — preuve reproductible du point critique du contrat Work** : la même
+   activité exécutée **avec** sa prescription d'origine donne une exposition complète
+   (`WorkReference.issues` vide) ; **sans**, jamais un repère complet. C'est la contre-épreuve
+   exacte que Work peut rejouer pour valider sa persistance.
+
+Total banc Android : **14 tests verts** (7 scénarios + 3 mesures + 4 résilience).
+Ces épreuves ne valident pas le runtime Work (écrans, cycle de vie, actual dispatchers) —
+elles garantissent les propriétés métier dont ce runtime a besoin, et le protocole est
+rejouable tel quel.
