@@ -1,3 +1,5 @@
+> **Statut de ce document : provenance historique du laboratoire (avant lancement des agents).** Les phrases « agents non encore lancés » et « tests non exécutés » sont obsolètes. **Pour travailler aujourd'hui sur cette branche, lire [AGENTS.md](AGENTS.md), [MISSION.md](MISSION.md), [ACCEPTANCE.md](ACCEPTANCE.md), [HANDOFF.md](HANDOFF.md).** Ne pas réinitialiser des travaux existants.
+
 # Programme Sport Lab — laboratoire multi-agents (privé)
 
 **Opérationnel pour la préparation et la connexion ; agents externes non encore lancés.** Ce dépôt distinct contient de vrais modules et tests Kotlin de Programme Sport, un plan directeur, deux mandats de grands chantiers et les contrats Claude nécessaires. Il ne doit jamais remplacer le produit Android.
