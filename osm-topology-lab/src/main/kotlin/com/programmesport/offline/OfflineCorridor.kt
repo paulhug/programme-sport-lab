@@ -50,4 +50,31 @@ object OfflineCorridor {
     /** Part des points du tracé contenus dans au moins une emprise (contrôle indépendant du découpage). */
     fun coveredFraction(route: RunningRoute, boxes: List<MapBounds>): Double =
         route.points.count { p -> boxes.any { b -> p.lat in b.south..b.north && p.lon in b.west..b.east } }.toDouble() / route.points.size
+
+    /** Mise à jour après édition : paquets encore utiles, paquets devenus inutiles, nouveaux paquets SEULEMENT pour les portions non couvertes. */
+    data class Update(val keep: List<MapBounds>, val obsolete: List<MapBounds>, val added: Plan, val uncoveredPoints: Int)
+
+    fun update(route: RunningRoute, existing: List<MapBounds>, marginM: Int): Update {
+        val pts = route.points
+        fun inside(p: GeoPoint, b: MapBounds): Boolean {
+            // Même convention que OfflineMapGeometry.area (Work) : 111 000 m/degré, cosinus plancher 0,05 ; tolérance 1e-9 °.
+            val dLat = marginM / 111_000.0; val dLon = dLat / Math.cos(Math.toRadians(kotlin.math.abs(p.lat))).coerceAtLeast(.05); val e = 1e-9
+            return p.lat - dLat >= b.south - e && p.lat + dLat <= b.north + e && p.lon - dLon >= b.west - e && p.lon + dLon <= b.east + e
+        }
+        val covered = BooleanArray(pts.size) { i -> existing.any { b -> inside(pts[i], b) } }
+        // Une arête n'est couverte que si ses deux extrémités le sont DANS LA MÊME emprise.
+        val edgeOk = BooleanArray(maxOf(pts.size - 1, 0)) { i -> existing.any { b -> inside(pts[i], b) && inside(pts[i + 1], b) } }
+        val parts = mutableListOf<Part>(); val unc = mutableListOf<Int>()
+        var i = 0
+        while (i < edgeOk.size) {
+            if (edgeOk[i]) { i++; continue }
+            var j = i; while (j < edgeOk.size && !edgeOk[j]) j++
+            val sub = pts.subList(i, j + 1)
+            if (sub.size >= 2) { val pl = plan(sub(sub), marginM)
+                parts += pl.parts.map { it.copy(fromPoint = it.fromPoint + i, toPoint = it.toPoint + i) }; unc += pl.uncrossableEdges.map { it + i } }
+            i = j
+        }
+        val keep = existing.filter { b -> pts.any { p -> inside(p, b) } }
+        return Update(keep, existing - keep.toSet(), Plan(parts, unc), covered.count { !it })
+    }
 }

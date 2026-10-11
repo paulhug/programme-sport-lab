@@ -81,3 +81,24 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 - **Tests (suite COMPLÈTE relancée à neuf avant ce checkpoint) :** JVM **1 342** (0 échec, 0 ignoré ; +6 `PlaceIndexStoreTest`, +4 `GpxFormatAdaptTest`) ; Robolectric **38** exécutions (0 échec ; +`PlaceIndexStoreProbeTest` ×2 SDK, sur `Context.filesDir`).
 - **Limites honnêtes :** l'allègement est planaire (D+ +0,5 % sur le cas testé, rapporté) ; un profil qui ne couvre que l'aller laisse le retour inconnu (voulu) ; aucun téléchargement réel de pack (réseau/catalogue = Work).
 - **Prochain acte autonome :** pack OSM régional pour les adresses hors France ? → licence ODbL + taille : étude seulement. Ensuite, scénario B en données réelles : boucle vélo 210 km → édition d'étape → corridor offline sélectif → export découpé/allégé → relecture.
+
+## Checkpoint Grok — cycle G4 « hors ligne sélectif après édition » (11/10/2026, ~18:00 Paris)
+- **Lacune prouvée avant :** après une édition du tracé, `OfflineCoverage` signalait seulement « périmé » ; rien ne disait quels paquets garder, lesquels étaient devenus inutiles ni quoi ajouter (il fallait tout re-télécharger).
+- **Code :** `OfflineCorridor.update(route, emprisesExistantes, marge)` → `keep` / `obsolete` / `added` (paquets seulement pour les arêtes non couvertes ; même convention de marge que `OfflineMapGeometry.area`, Work).
+- **Preuve (boucle vélo BRouter réelle de 210 km, ODbL) :** 5 paquets au départ ; détour de 5 km → 0 ajouté (vérifié indépendamment) ; détour de 22 km → 5 gardés, 0 inutile, 2 ajoutés ; oracle indépendant sans marge : 0 arête non couverte après la mise à jour, contre 2 avec l'ancien jeu ; tracé déplacé de 3° → 5 inutiles.
+- **Suite complète relancée à neuf :** JVM **1 343** (0 échec, 0 ignoré) ; Robolectric **38** (0 échec, fichiers de résultats horodatés 17:57).
+
+### Matrice réévaluée (après G1–G4)
+| Parcours | Statut |
+|---|---|
+| A Recherche/placement | Démontré lab pour villes/localités monde + IGN FR, packs versionnés ; **partiel** : adresses hors FR (pack OSM ODbL à étudier), catalogue/téléchargement = Work |
+| B Vélo 210 km / édition / offline | Démontré lab (corridor, mise à jour sélective, export allégé/découpé) ; routage réel = transport Work |
+| C Triathlon/swimrun | Démontré lab (64 manches relisibles par parties) |
+| D Sources hostiles | Démontré lab |
+| Format GPX | Solutions candidates (relief séparé, allègement, parties) ; **décision Work** sur les limites |
+| Android | Robolectric seulement ; instrumentation/Galaxy = Work (KVM défaillant ici) |
+
+### Point de reprise précis
+1. `git fetch && git status` sur `grok/outdoor-2027` (HEAD attendu = commit « cycle G4 »).
+2. Prochain lot autonome : étude du pack d'adresses OSM régional (Geofabrik, ODbL, part-alike pour une base dérivée ; mesurer la taille d'un département, sans téléchargement massif), puis appliquer `GpxFormatAdapt` dans `OutdoorPipeline` (option d'export) et relier `OfflineCorridor.update` à `RouteHostContractTest` (séquence édition → paquets à ajouter).
+3. Avant chaque rapport : `gradle --dependency-verification=strict cleanTest test` (JDK 17) puis `:outdoor-android-probe:cleanTestDebugUnitTest :outdoor-android-probe:testDebugUnitTest` (JDK 21, SDK `/home/box/android-sdk`), et comptage XML.
