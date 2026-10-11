@@ -33,8 +33,13 @@ object MultisportContract {
         val speedKmh: Double? = null,
         /** Vélo : watts, uniquement si la référence existe. */
         val watts: Int? = null,
-        /** Distance prévue de la phase (m), si déclarée. */
+        /** Distance MESURÉE de la phase (m) — issue d'une géométrie ou d'un relevé, jamais d'une annonce. */
         val distanceM: Double? = null,
+        /**
+         * Distance ANNONCÉE (organisateur, fichier, personne) — jamais substituée à la mesure.
+         * Aligné sur le contrat géographique Grok : une distance déclarée n'est pas une distance mesurée.
+         */
+        val declaredDistanceM: Double? = null,
         /** Durée prévue de la phase (s), si déclarée. */
         val seconds: Int? = null,
     ) {
@@ -46,6 +51,14 @@ object MultisportContract {
             require(watts == null || discipline == "bike") { "watts : vélo uniquement." }
             require(speedKmh == null || discipline == "bike") { "km/h : vélo uniquement." }
             require(paceSecondsPerKm == null || discipline == "run") { "min/km : course uniquement." }
+            // Bornes de plausibilité : une valeur hors bornes est une donnée invalide, pas une métrique.
+            require(paceSecondsPerKm == null || paceSecondsPerKm > 0) { "Allure de course invalide : doit être strictement positive." }
+            require(paceSecondsPer100m == null || paceSecondsPer100m > 0) { "Allure de natation invalide : strictement positive." }
+            require(watts == null || watts > 0) { "Puissance invalide : strictement positive." }
+            require(speedKmh == null || (speedKmh.isFinite() && speedKmh > 0.0)) { "Vitesse invalide : finie et strictement positive." }
+            require(seconds == null || seconds > 0) { "Durée de phase invalide : strictement positive." }
+            require(distanceM == null || (distanceM.isFinite() && distanceM > 0.0)) { "Distance mesurée invalide : finie et strictement positive." }
+            require(declaredDistanceM == null || (declaredDistanceM.isFinite() && declaredDistanceM > 0.0)) { "Distance annoncée invalide : finie et strictement positive." }
         }
 
         /** Rend compte honnêtement : chaque métrique portée appartient à sa discipline. */
@@ -55,7 +68,8 @@ object MultisportContract {
             paceSecondsPer100m?.let { append(" · ${it / 60}:${(it % 60).toString().padStart(2, '0')}/100 m") }
             speedKmh?.let { append(" · $it km/h") }
             watts?.let { append(" · $it W") }
-            distanceM?.let { append(" · ${number(it)} m") }
+            distanceM?.let { append(" · ${number(it)} m mesurés") }
+            declaredDistanceM?.takeIf { it != distanceM }?.let { append(" · ${number(it)} m annoncés") }
             seconds?.let { append(" · ${HumanDuration.seconds(it.toLong())}") }
         }
     }
@@ -124,11 +138,18 @@ object MultisportContract {
             require(phases.map { it.discipline }.distinct().size >= 2) {
                 "Une séance multisport exige au moins deux disciplines distinctes."
             }
-            // Transitions : uniquement entre phases réellement adjacentes.
+            // Transitions : uniquement entre phases réellement ADJACENTES (ordre N → N+1,
+            // ni inversion, ni doublon, ni saut de phase). Une liaison arbitraire est refusée.
+            val byId = phases.associateBy { it.phaseId }
             transitions.forEach { t ->
-                require(t.fromPhaseId in phases.map { it.phaseId } && t.toPhaseId in phases.map { it.phaseId }) {
-                    "Transition entre phases inexistantes."
+                val from = byId[t.fromPhaseId] ?: throw IllegalArgumentException("Transition depuis une phase inexistante : ${t.fromPhaseId}")
+                val to = byId[t.toPhaseId] ?: throw IllegalArgumentException("Transition vers une phase inexistante : ${t.toPhaseId}")
+                require(to.order == from.order + 1) {
+                    "Transition non adjacente : ${t.fromPhaseId} (ordre ${from.order}) → ${t.toPhaseId} (ordre ${to.order}) ; seules les phases successives sont reliées."
                 }
+            }
+            transitions.map { it.fromPhaseId to it.toPhaseId }.distinct().let {
+                require(it.size == transitions.size) { "Transition en doublon." }
             }
         }
 

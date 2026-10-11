@@ -290,4 +290,104 @@ class MultisportContractTest {
         val exposures = ExerciseProgress.exposures(listOf(late), "swim_freestyle", now)
         assertTrue("sans séries saisies, aucune exposition : absence n'est pas zéro", exposures.isEmpty())
     }
+
+    // ——— Contre-épreuves d'adjacence et de bornes (cycle annoncé au HANDOFF) ———
+
+    @Test
+    fun `transition inversee - refusee (ordre 2 vers 1)`() {
+        val phases = listOf(phase("p1", "bike", 1), phase("p2", "run", 2))
+        failsWith<IllegalArgumentException> {
+            MultisportContract.MultisportSession("s", "X", phases, listOf(MultisportContract.TransitionSpec("p2", "p1", null, null)), emptyList(), emptyList())
+        }
+    }
+
+    @Test
+    fun `transition non adjacente - saut de phase refuse (ordre 1 vers 3)`() {
+        val phases = listOf(phase("p1", "bike", 1), phase("p2", "run", 2), phase("p3", "swim", 3))
+        failsWith<IllegalArgumentException> {
+            MultisportContract.MultisportSession("s", "X", phases, listOf(MultisportContract.TransitionSpec("p1", "p3", null, null)), emptyList(), emptyList())
+        }
+    }
+
+    @Test
+    fun `transition en doublon - refusee`() {
+        val phases = listOf(phase("p1", "bike", 1), phase("p2", "run", 2))
+        failsWith<IllegalArgumentException> {
+            MultisportContract.MultisportSession("s", "X", phases,
+                listOf(MultisportContract.TransitionSpec("p1", "p2", null, null), MultisportContract.TransitionSpec("p1", "p2", 60, "estimation d\u00e9clar\u00e9e")),
+                emptyList(), emptyList())
+        }
+    }
+
+    @Test
+    fun `transition depuis une phase inexistante - refusee proprement`() {
+        val phases = listOf(phase("p1", "bike", 1), phase("p2", "run", 2))
+        failsWith<IllegalArgumentException> {
+            MultisportContract.MultisportSession("s", "X", phases, listOf(MultisportContract.TransitionSpec("fantome", "p2", null, null)), emptyList(), emptyList())
+        }
+    }
+
+    @Test
+    fun `metriques invalides - negatives, nulles et non finies refusees par le constructeur`() {
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", paceSecondsPerKm = 0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", paceSecondsPerKm = -390) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("swim", paceSecondsPer100m = 0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("bike", watts = 0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("bike", speedKmh = 0.0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("bike", speedKmh = Double.NaN) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("bike", speedKmh = Double.POSITIVE_INFINITY) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", seconds = -60) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", seconds = 0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", distanceM = 0.0) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", distanceM = Double.NaN) }
+        failsWith<IllegalArgumentException> { MultisportContract.PhaseMetrics("run", declaredDistanceM = -5.0) }
+    }
+
+    @Test
+    fun `distance mesuree distincte de l'annoncee - les deux coexistent, jamais confondues (alignement Grok)`() {
+        val m = MultisportContract.PhaseMetrics("run", distanceM = 19_850.0, declaredDistanceM = 20_000.0)
+        assertEquals(19_850.0, m.distanceM!!, 0.0)
+        assertEquals(20_000.0, m.declaredDistanceM!!, 0.0)
+        assertTrue("label: ${m.label()}", m.label().contains("19850 m"))
+        assertTrue(m.label().contains("20000 m"))
+        // Identiques : l'annonce n'est pas répétée comme une seconde distance.
+        val same = MultisportContract.PhaseMetrics("run", distanceM = 20_000.0, declaredDistanceM = 20_000.0)
+        assertTrue("label: ${same.label()}", same.label().contains("20000 m mesurés"))
+        assertFalse("l'annonce identique n'est pas répétée", same.label().contains("annoncés"))
+    }
+
+    @Test
+    fun `ordre des phases conserve apres correction d'une phase (journal)`() {
+        val swimTarget = Step("brick-0-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "P.", purpose = "Phase.")
+        val runTarget = Step("brick-1-run", "run", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), paceLow = 390, paceHigh = 410, instruction = "P.", purpose = "Phase.")
+        val activity = Activity(
+            "a", "hyrox", now - 86_400_000L, "UTC", sources = emptyList(), targets = listOf(swimTarget, runTarget),
+            sets = listOf(
+                SetResult("s1", "brick-0-swim", "swim_freestyle", Block.MAIN, 1, now - 86_400_000L, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+                SetResult("s2", "brick-1-run", "run", Block.MAIN, 1, now - 86_400_000L, Load(LoadKind.BODYWEIGHT), seconds = 1200, techniqueOk = true),
+            ),
+        )
+        // Correction de la phase course : l'ordre reconstruit reste natation puis course.
+        val corrected = MultisportJournal.correct(activity, "brick-1-run") { rows -> rows.map { it.copy(seconds = 1320) } }
+        val r = MultisportJournal.realized(pack, corrected)
+        assertEquals(listOf("swim", "run"), r.phases.map { it.discipline })
+        assertEquals(listOf("brick-0-swim", "brick-1-run"), r.phases.map { it.phaseId })
+        // Une correction ne change pas l'ordre : le phaseId reste le lien stable.
+        assertEquals(listOf("brick-0-swim", "brick-1-run"), corrected.targets.map { it.id })
+    }
+
+    @Test
+    fun `distinction metriques inconnues, mesurees et declarees - jamais confondues`() {
+        // Tout inconnu : null, pas zéro, pas de valeur par défaut.
+        val unknown = MultisportContract.PhaseMetrics("bike")
+        assertNull(unknown.speedKmh); assertNull(unknown.watts); assertNull(unknown.distanceM); assertNull(unknown.declaredDistanceM); assertNull(unknown.seconds)
+        // Mesurée seulement.
+        val measured = MultisportContract.PhaseMetrics("bike", speedKmh = 28.0)
+        assertNotNull(measured.speedKmh); assertNull(measured.declaredDistanceM)
+        // Les deux, distinctes.
+        val both = MultisportContract.PhaseMetrics("run", distanceM = 9_900.0, declaredDistanceM = 10_000.0)
+        assertTrue(both.distanceM!! < both.declaredDistanceM!!)
+    }
 }
