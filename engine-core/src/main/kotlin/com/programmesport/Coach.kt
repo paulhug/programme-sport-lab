@@ -88,8 +88,16 @@ object Coach {
         // Enchaînements (brick) : un objectif course actif peut être servi par une séance
         // enchaînée vélo→course en plus des propositions course pures ; les blocages deviennent
         // des notices, aucune séance inventée pour couvrir.
-        val brick = goals.filter { RunningGoals.protocol(pack, it) != null }
-            .map { BrickPrograms.build(pack, input, now, it.id) }
+        // Enchaînements : les objectifs COURSE (brick vélo-course) et les objectifs
+        // MULTISPORT (qualité hybride — triathlon, duathlon, swimrun) reçoivent leurs
+        // propositions d'enchaînement ; les blocages deviennent des notices nommées.
+        val brick = goals.filter { g ->
+            RunningGoals.protocol(pack, g) != null ||
+                (g.exerciseTarget == null && g.quality in setOf("hybrid", "aerobic") && g.quality != "run")
+        }.map { g ->
+            val kind = if (RunningGoals.protocol(pack, g) != null) BrickPrograms.Kind.BIKE_RUN else BrickPrograms.Kind.TRIATHLON
+            BrickPrograms.build(pack, input, now, g.id, kind)
+        }
         brick.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Enchaînement"} : $it" } }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
         // Their original warmup and work remain together; no independent doses are stacked.

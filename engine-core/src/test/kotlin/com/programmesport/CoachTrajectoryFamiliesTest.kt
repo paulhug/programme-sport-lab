@@ -118,4 +118,27 @@ class CoachTrajectoryFamiliesTest {
         )
         assertTrue("la course pure reste proposée", t.sessions.any { it.plan.id.startsWith("custom-running-") })
     }
+
+    /** Raccord cycle 17 : un objectif multisport (hybride) reçoit son TRIATHLON dans la trajectoire commune. */
+    @Test
+    fun `objectif multisport hybride - le triathlon swim-bike-run entre dans la trajectoire`() {
+        val goals = listOf(hybridGoal())
+        val t = Coach.build(pack, Input(emptyList(), goals, emptyList(), pack.equipment.map { it.copy(confirmed = true) }, easy), emptyList(), now)
+        val tri = t.sessions.filter { it.plan.id.startsWith("custom-brick-") }
+        assertTrue("au moins un enchaînement proposé pour l'objectif hybride", tri.isNotEmpty())
+        // L'objectif hybride est servi ou expliqué, jamais silencieux.
+        assertTrue(t.notices.isNotEmpty() || tri.isNotEmpty())
+    }
+
+    @Test
+    fun `objectif multisport sans piscine confirmee - notice lisible, pas de triathlon fantome`() {
+        val noPool = pack.equipment.map { if (it.id == "pool") it.copy(confirmed = false) else it.copy(confirmed = true) }
+        val goals = listOf(hybridGoal())
+        val t = Coach.build(pack, Input(emptyList(), goals, emptyList(), noPool, easy), emptyList(), now)
+        assertTrue("pas de triathlon sans piscine", t.sessions.none { it.plan.id.startsWith("custom-brick-") })
+        assertTrue(
+            "la raison natation est dite dans les notices",
+            t.notices.any { it.contains("bassin") },
+        )
+    }
 }
