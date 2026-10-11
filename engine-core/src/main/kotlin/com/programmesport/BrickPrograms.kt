@@ -70,7 +70,7 @@ object BrickPrograms {
      * Construit la séance enchaînée. `customPhases` n'est lu que pour [Kind.CUSTOM] :
      * une liste libre de disciplines (répétitions permises), ex. listOf("swim","run","swim").
      */
-    fun build(pack: Pack, input: Input, now: Long, goalId: String? = null, kind: Kind = Kind.BIKE_RUN, customPhases: List<String>? = null): Report {
+    fun build(pack: Pack, input: Input, now: Long, goalId: String? = null, kind: Kind = Kind.BIKE_RUN, customPhases: List<String>? = null, declaredRides: List<BikeReferences.DeclaredRide> = emptyList()): Report {
         val goal = when {
             goalId != null -> input.goals.firstOrNull { it.id == goalId && Coach.active(it) }
             else -> input.goals
@@ -135,6 +135,9 @@ object BrickPrograms {
         val swimExercise = pack.exercises.first { it.id == "swim_freestyle" }
         val bikeExercise = pack.exercises.first { it.id == "bike_easy" }
 
+        val notesRef = mutableListOf<String>()
+        fun refNote(rides: List<BikeReferences.DeclaredRide>, at: Long): String =
+            BikeReferences.applicable(rides, at).first?.basis ?: "sortie mesurée"
         val phases = mutableListOf<MultisportContract.Phase>()
         disciplines.forEachIndexed { index, discipline ->
             val phaseId = "brick-$index-$discipline"
@@ -146,12 +149,21 @@ object BrickPrograms {
                     instruction = swimExercise.technique.execution + " Rester à une intensité où la respiration reste contrôlée ; aucune allure n'est prescrite sans repère de natation mesuré.",
                     purpose = "Phase natation de l'enchaînement, en durée ; aucune allure min/100 m inventée.",
                 )
-                "bike" -> Step(
-                    id = phaseId, exercise = "bike_easy", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
-                    load = Load(LoadKind.BODYWEIGHT),
-                    instruction = bikeExercise.technique.execution + " Rester en endurance ; aucune vitesse ou puissance n'est prescrite sans référence vélo.",
-                    purpose = "Phase vélo de l'enchaînement, en endurance ; métriques vélo non extrapolées.",
-                )
+                "bike" -> {
+                    val (refMetrics, refReason) = BikeReferences.metricsOrReason(declaredRides, now)
+                    val paceNote = if (refMetrics?.speedKmh != null)
+                        " Rester autour de ${number(refMetrics.speedKmh)} km/h (vitesse de votre ${refNote(declaredRides, now)}) ; ne pas dépasser : c'est une séance d'endurance, pas un test."
+                    else
+                        " Rester en endurance ; aucune vitesse ou puissance n'est prescrite sans référence vélo mesurée."
+                    if (refReason != null && disciplines.contains("bike")) notesRef += refReason
+                    Step(
+                        id = phaseId, exercise = "bike_easy", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
+                        load = Load(LoadKind.BODYWEIGHT),
+                        instruction = bikeExercise.technique.execution + paceNote,
+                        purpose = "Phase vélo de l'enchaînement, en endurance ; métriques vélo " +
+                            (if (refMetrics?.speedKmh != null) "issues de la sortie mesurée déclarée." else "non extrapolées."),
+                    )
+                }
                 "run" -> Step(
                     id = phaseId, exercise = "run", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
                     load = Load(LoadKind.BODYWEIGHT), paceLow = easy, paceHigh = easy!! + 20,
@@ -160,10 +172,13 @@ object BrickPrograms {
                 )
                 else -> return Report(goal, null, null, blockers + "Discipline non prescriptible : $discipline", notes)
             }
+            val bikeRef = if (discipline == "bike") BikeReferences.applicable(declaredRides, now).first else null
             val metrics = MultisportContract.PhaseMetrics(
                 discipline = discipline,
                 paceSecondsPerKm = if (discipline == "run") easy else null,
                 seconds = seconds,
+                speedKmh = if (discipline == "bike") bikeRef?.speedKmh else null,
+                watts = if (discipline == "bike") bikeRef?.watts else null,
             )
             phases += MultisportContract.Phase(phaseId, discipline, index + 1, step, metrics)
         }
@@ -192,6 +207,7 @@ object BrickPrograms {
             notes += "Pré-fatigue : une phase qui suit plus de 60 minutes cumulées reste prescrite en endurance seule ; aucune intensité extrapolée d'une phase isolée."
         if (kind == Kind.SWIMRUN)
             notes += "Swimrun : les phases natation-course se répètent ; chaque répétition garde ses métriques propres."
+        notes += notesRef.distinct()
         notes += session.summaryFr()
 
         val steps = session.warmup + session.orderedPhases.map { it.step } + session.cooldown
