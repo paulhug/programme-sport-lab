@@ -207,6 +207,17 @@ class SportDecisionsTest {
             digest(input.copy(goals = listOf(goal.copy(id = "Aa")))),
             digest(input.copy(goals = listOf(goal.copy(id = "BB")))),
         )
+        // Controles du banc Work (SportAdditionalCounterexamples) : les faits metier
+        // sous-jacents doivent VRAIMENT changer, pas seulement l'empreinte.
+        val originalExposures = ExerciseProgress.exposures(listOf(activity), step.exercise, now)
+        val cancelledExposures = ExerciseProgress.exposures(
+            listOf(activity.copy(state = ActivityState.CANCELLED)), step.exercise, now,
+        )
+        assertTrue("activité annulée = aucune exposition de travail", originalExposures.isNotEmpty() && cancelledExposures.isEmpty())
+        val restChangedExposures = ExerciseProgress.exposures(
+            listOf(activity.copy(targets = listOf(step.copy(rest = 90)))), step.exercise, now,
+        )
+        assertTrue("repos cible modifié = fait de prescription modifié", originalExposures != restChangedExposures)
     }
 
     /** Reproduction Work O : un outlier initial de distance ne masque pas le plateau comparable. */
