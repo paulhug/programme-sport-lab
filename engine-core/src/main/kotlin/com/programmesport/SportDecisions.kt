@@ -1,5 +1,8 @@
 package com.programmesport
 
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 /**
  * Faits métier structurés pour l'Experience (contrat candidat de Claude,
  * `ENGINES-FOR-EXPERIENCE-2027.md` §2, relais CW-ENGINES-001). Ce module produit les FAITS ;
@@ -59,6 +62,8 @@ object SportDecisions {
 
     data class DoseDecision(
         val exerciseId: String,
+        /** Identité stable du Step prescrit — porte le rattachement de phase, jamais le seul exercice. */
+        val stepId: String = "",
         val target: Dose,
         val baseline: Dose? = null,
         val baselineAt: Long? = null,
@@ -106,17 +111,26 @@ object SportDecisions {
      * différente rend l'ancienne décision périmée.
      */
     fun inputsDigest(pack: Pack, input: Input, tests: List<TestResult>, now: Long): String {
+        // Empreinte des ENTRÉES UTILISÉES PAR LA DÉCISION : toute entrée qui influence une
+        // prescription doit changer l'empreinte, sinon une décision périmée peut être publiée
+        // (revue Work J). Ordre canonique déterministe : tri par identifiant, champs dans un
+        // ordre fixe ; les champs de journal influençant la décision (technique, RIR,
+        // latéralité, prescription d'origine, contexte) sont inclus.
         var h: Int = 7
         fun add(value: String) { h = (h * 31 + value.hashCode()) and 0x7fffffff }
         add("v:" + pack.version)
         add("n:$now")
+        add("pace:" + input.settings.easyPace)
+        add("avail:" + input.settings.availability.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" })
         input.activities.sortedBy { it.id }.forEach { a ->
-            add("a:${a.id}@${a.at}:${a.sport}:${a.duration}:${a.distanceM}:" + a.sets.joinToString(",") { "${it.id}:${it.reps}:${it.seconds}:${it.load}" })
+            add("a:${a.id}@${a.at}:${a.sport}:${a.context}:${a.duration}:${a.distanceM}:" +
+                "targets=" + a.targets.joinToString(",") { "${it.id}:${it.exercise}:${it.sets}:${it.reps}:${it.seconds}:${it.load}" } + ":" +
+                "sets=" + a.sets.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.exercise}:${it.reps}:${it.seconds}:${it.load}:${it.rir}:${it.rpe}:${it.techniqueOk}:${it.perSide}" })
         }
-        input.goals.sortedBy { it.id }.forEach { g -> add("g:${g.id}:${g.status}:${g.deadline}") }
-        input.pain.sortedBy { it.id }.forEach { p -> add("p:${p.id}:${p.zone}:${p.rules}") }
-        input.equipment.sortedBy { it.id }.forEach { e -> add("e:${e.id}:${e.confirmed}") }
-        tests.sortedBy { it.id }.forEach { t -> add("t:${t.id}:${t.value}:${t.at}") }
+        input.goals.sortedBy { it.id }.forEach { g -> add("g:${g.id}:${g.status}:${g.target}:${g.priority}:${g.deadline}") }
+        input.pain.sortedBy { it.id }.forEach { p -> add("p:${p.id}:${p.zone}:${p.rules}:${p.status}:${p.redFlag}:${p.until}") }
+        input.equipment.sortedBy { it.id }.forEach { e -> add("e:${e.id}:${e.confirmed}:" + e.values.joinToString(",")) }
+        tests.sortedBy { it.id }.forEach { t -> add("t:${t.id}:${t.protocol}:${t.version}:${t.value}:${t.at}:${t.respected}:${t.context}") }
         return h.toString(16)
     }
 
@@ -134,12 +148,13 @@ object SportDecisions {
         now: Long,
     ): SessionDecision {
         val base = of(pack, input, tests, plan, now)
-        val byPhase = session.orderedPhases.associateBy { it.step.id }
+        // Identité stable (revue Work J) : chaque dose est rattachée à SA phase par Step.id,
+        // jamais par le seul exercice — run/bike/run donne Phase 1, 2, 3, pas deux fois la 1re run.
+        val phaseByStepId = session.orderedPhases.associateBy { it.step.id }
         val doses = base.doses.map { dose ->
-            val phase = byPhase.values.firstOrNull { it.step.exercise == dose.exerciseId }
+            val phase = phaseByStepId[dose.stepId]
             if (phase == null) dose
             else dose.copy(
-                // La discipline est un fait de la prescription, dit tel quel.
                 confidenceLimitedBy = dose.confidenceLimitedBy + "Phase ${phase.order} de la discipline ${phase.discipline}.",
             )
         }
@@ -179,16 +194,24 @@ object SportDecisions {
                         else -> cause = DoseCause.UNKNOWN
                     }
                     if (gaps != null) gapDays = gaps
-                    adjustment.evidence.forEach { id -> evidence += EvidenceRef(EvidenceKind.ACTIVITY, id, 0L) }
+                    val citedDates = input.activities.associate { it.id to it.at }
+                    adjustment.evidence.forEach { id -> evidence += EvidenceRef(EvidenceKind.ACTIVITY, id, citedDates[id] ?: 0L) }
                 }
                 else -> {
-                    val restricted = input.pain.any { p ->
-                        p.status != "resolved" && (p.until == null || p.until!! > now) &&
-                            (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
+                    // Une protection n'est décrite QUE si le mécanisme l'applique RÉELLEMENT à CETTE
+                    // étape (le moteur refuserait l'effort inchangé sous ce red flag / cette restriction
+                    // de zone active et non expirée). Le fait décide ; si le moteur refuse, la cause
+                    // PAIN_PROTECTION ne peut pas être attribuée à un step inchangé (revue Work J).
+                    val active = input.pain.filter { p ->
+                        p.status != "resolved" && (p.until == null || p.until!! > now)
                     }
-                    if (restricted) {
+                    val appliedToThis = Engine(pack, Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC))
+                        .stepSafetyErrors(step, input.copy(pain = active), plan.calibration).isNotEmpty()
+                    if (appliedToThis) {
                         cause = DoseCause.PAIN_PROTECTION
-                        input.pain.filter { it.status != "resolved" }.forEach { p -> evidence += EvidenceRef(EvidenceKind.PAIN, p.id, p.at) }
+                        active.filter { p ->
+                            (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
+                        }.forEach { p -> evidence += EvidenceRef(EvidenceKind.PAIN, p.id, p.at) }
                     } else {
                         cause = DoseCause.UNKNOWN
                     }
@@ -209,13 +232,16 @@ object SportDecisions {
             if (!technique) limitedBy += "Technique non confirm\u00e9e sur les s\u00e9ries enregistr\u00e9es."
             DoseDecision(
                 exerciseId = step.exercise,
+                stepId = step.id,
                 target = Dose(
                     sets = step.sets, reps = step.reps, seconds = step.seconds, distanceM = step.distanceM,
                     loadLabel = step.load.takeIf { it.kind != LoadKind.BODYWEIGHT }?.label() ?: "poids du corps",
                     perSide = step.perSide, restSeconds = step.rest, targetRir = step.rir,
                 ),
-                baseline = adjustment?.baseline?.let { Dose(it.sets, it.reps, it.seconds, it.distanceM, it.load.label(), it.rir != null, it.rest, it.rir) },
-                baselineAt = relevant.lastOrNull()?.at,
+                baseline = adjustment?.baseline?.let { Dose(it.sets, it.reps, it.seconds, it.distanceM, it.load.label(), step.perSide, it.rest, it.rir) },
+                baselineAt = (if (adjustment != null && adjustment.evidence.isNotEmpty())
+                        input.activities.find { it.id == adjustment.evidence.first() }?.at
+                    else relevant.lastOrNull()?.at),
                 cause = cause, percent = percent, step = stepN, gapDays = gapDays,
                 evidence = evidence,
                 confidence = confidence,

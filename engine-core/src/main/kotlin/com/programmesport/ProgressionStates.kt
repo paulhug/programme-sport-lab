@@ -98,7 +98,7 @@ object ProgressionStates {
             .filter { it.at <= now && it.state == ActivityState.COMPLETED }
             .filter { activity -> relevantToGoal(pack, activity, goal) }
             .sortedBy { it.at }
-        val stagnation = detectStagnation(relevant, now)
+        val stagnation = detectStagnation(pack, relevant, goal, now)
         val explanation = buildString {
             append("Phase de bloc : ${phase.claudeLabel}. ")
             if (weekN != null) append("Semaine $weekN sur $weekM (création de l'objectif → échéance, dates civiles). ")
@@ -109,31 +109,52 @@ object ProgressionStates {
         return ProgressionState(goal.id, phase, weekN, weekM, stagnation, explanation)
     }
 
-    /** Détection honnête : ≥ 3 expositions comparables sur ≥ 14 jours sans progrès de la valeur suivie. */
-    private fun detectStagnation(activities: List<Activity>, now: Long): Stagnation? {
+    /**
+     * Détection honnête (revue Work J) : stagnation uniquement sur des MESURES COMPARABLES,
+     * avec la direction de progrès de l'objectif, en conservant identité et date des faits
+     * filtrés. Une durée absente n'est pas une valeur ; des distances différentes ne sont pas
+     * comparables ; un 10 km de plus en plus rapide n'est JAMAIS stagnant.
+     */
+    private fun detectStagnation(pack: Pack, activities: List<Activity>, goal: Goal, now: Long): Stagnation? {
         if (activities.size < 3) return null
-        val last = activities.last()
         if (now - activities.first().at < 14L * DAY) return null
-        // Valeur suivie : la durée réalisée (le fait le plus universellement enregistré).
-        val durations = activities.mapNotNull { it.duration }
-        if (durations.size < 3) return null
+        // Mesure comparable : même distance à 5 % (règle PROGRESS-2027), durée présente, contexte normal.
+        val runGoal = RunningGoals.protocol(pack, goal)
+        val comparable = if (runGoal != null) {
+            val distances = activities.mapNotNull { it.distanceM }.distinct()
+            val dominant = distances.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key ?: return null
+            activities.filter { a ->
+                a.distanceM != null && kotlin.math.abs(a.distanceM!! - dominant) / dominant <= 0.05 &&
+                    a.duration != null && a.duration!! > 0 && a.context == "normal"
+            }
+        } else {
+            activities.filter { it.duration != null && it.duration!! > 0 && it.context == "normal" }
+        }
+        if (comparable.size < 3) return null
+        // Direction de progrès : pour un objectif course chronométré (lowerIsBetter),
+        // progresser = durée PLUS COURTE ; sinon progresser = durée plus longue.
+        val lowerIsBetter = goal.lowerIsBetter == true
+        val durations = comparable.mapNotNull { it.duration }
         var best = durations.first()
         var lastProgressIndex = 0
         durations.forEachIndexed { i, d ->
-            if (d > best) {
+            val improves = if (lowerIsBetter) d < best else d > best
+            if (improves) {
                 best = d
                 lastProgressIndex = i
             }
         }
-        val exposuresSince = durations.size - 1 - lastProgressIndex
+        val exposuresSince = comparable.size - 1 - lastProgressIndex
         if (exposuresSince < 2) return null
-        if (activities.last().at - activities[lastProgressIndex].at < 14L * DAY) return null
+        // La date du dernier progrès identifie le FAIT cité (même activité, même date).
+        if (comparable.last().at - comparable[lastProgressIndex].at < 14L * DAY) return null
         return Stagnation(
-            lastProgressAt = activities[lastProgressIndex].at,
+            lastProgressAt = comparable[lastProgressIndex].at,
             exposuresSince = exposuresSince,
-            evidence = activities.drop(lastProgressIndex + 1).map { it.id },
+            evidence = comparable.drop(lastProgressIndex + 1).map { it.id },
         )
     }
+
 
     private fun relevantToGoal(pack: Pack, activity: Activity, goal: Goal): Boolean {
         goal.exerciseTarget?.let { target ->

@@ -91,10 +91,10 @@ class ProgressionStatesTest {
         val goal = runGoal(deadline = now + 60L * day, created = now - 90L * day)
         // Progression jusqu'\u00e0 r5 (3000 s), puis 4 expositions sans progr\u00e8s sur > 14 jours.
         val acts = listOf(
-            run(now - 80L * day, "r1", duration = 2000),
-            run(now - 70L * day, "r2", duration = 2400),
-            run(now - 60L * day, "r3", duration = 2700),
-            run(now - 50L * day, "r4", duration = 3000),   // dernier progr\u00e8s
+            run(now - 80L * day, "r1", duration = 3200),
+            run(now - 70L * day, "r2", duration = 3000),
+            run(now - 60L * day, "r3", duration = 2900),
+            run(now - 50L * day, "r4", duration = 2800),   // dernier progr\u00e8s
             run(now - 40L * day, "r5", duration = 2900),   // plateau
             run(now - 30L * day, "r6", duration = 2950),   // plateau
             run(now - 20L * day, "r7", duration = 2900),   // plateau
@@ -103,7 +103,7 @@ class ProgressionStatesTest {
         val state = ProgressionStates.of(pack, goal, input(acts, listOf(goal)), now)
         assertNotNull(state.stagnation)
         val st = state.stagnation!!
-        assertEquals("le dernier progr\u00e8s est r4 (3000 s)", java.time.Instant.ofEpochMilli(acts[3].at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), java.time.Instant.ofEpochMilli(st.lastProgressAt).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString())
+        assertEquals("le dernier progr\u00e8s est r4 (2800 s, le plus rapide)", java.time.Instant.ofEpochMilli(acts[3].at).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString(), java.time.Instant.ofEpochMilli(st.lastProgressAt).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString())
         assertEquals(4, st.exposuresSince)
         // Les t\u00e9moins sont les activit\u00e9s depuis le dernier progr\u00e8s : r5..r8.
         assertEquals(listOf("r5", "r6", "r7", "r8"), st.evidence)
@@ -124,10 +124,10 @@ class ProgressionStatesTest {
     fun `en progression - aucune stagnation declaree`() {
         val goal = runGoal(deadline = now + 60L * day, created = now - 40L * day)
         val acts = listOf(
-            run(now - 35L * day, "p1", duration = 2000),
-            run(now - 25L * day, "p2", duration = 2500),
-            run(now - 15L * day, "p3", duration = 3000),
-            run(now - 2L * day, "p4", duration = 3200),   // progr\u00e8s r\u00e9cent
+            run(now - 35L * day, "p1", duration = 3200),
+            run(now - 25L * day, "p2", duration = 3000),
+            run(now - 15L * day, "p3", duration = 2800),
+            run(now - 2L * day, "p4", duration = 2700),   // progr\u00e8s r\u00e9cent
         )
         val state = ProgressionStates.of(pack, goal, input(acts, listOf(goal)), now)
         assertNull(state.stagnation)
