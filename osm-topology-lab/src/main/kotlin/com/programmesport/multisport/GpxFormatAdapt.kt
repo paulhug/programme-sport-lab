@@ -35,7 +35,9 @@ object GpxFormatAdapt {
     }
 
     data class Simplified(val itinerary: Itinerary, val pointsBefore: Int, val pointsAfter: Int, val maxDeviationM: Double,
-                          val ascentBefore: Map<String, Double?>, val ascentAfter: Map<String, Double?>, val noteFr: String?)
+                          val ascentBefore: Map<String, Double?>, val ascentAfter: Map<String, Double?>, val noteFr: String?,
+                          /** Écart d'altitude max entre un point retiré et l'altitude interpolée du tracé allégé (null si sans altitude). */
+                          val maxVerticalDeviationM: Double? = null)
 
     /** Réduction Douglas-Peucker par tronçon jusqu'à [maxPoints] ; extrémités de chaque tronçon (lacunes, transitions) conservées. */
     fun simplify(it: Itinerary, maxPoints: Int = MAX_POINTS): Simplified {
@@ -50,9 +52,11 @@ object GpxFormatAdapt {
         }
         val out = best ?: it
         val dev = it.segments.zip(out.segments).maxOf { (a, b) -> a.geometry.zip(b.geometry).maxOfOrNull { (ga, gb) -> ga.maxOf { p -> distToPolyline(p, gb) } } ?: 0.0 }
+        val vdev = it.segments.zip(out.segments).flatMap { (a, b) -> a.geometry.zip(b.geometry).map { (ga, gb) -> vertical(ga, gb) } }.filterNotNull().maxOrNull()
         val after = out.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } }
         return Simplified(out, before, after, dev, asc(it), asc(out),
-            "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(dev)} m, dénivelé recalculé à vérifier.")
+            "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(dev)} m" +
+            (vdev?.let { v -> ", ${"%.1f".format(v)} m en altitude" } ?: "") + ", dénivelé recalculé à vérifier.", vdev)
     }
 
     /** Même allègement pour un itinéraire simple (tronçons conservés) ; renvoie la route allégée et le constat. */
@@ -94,6 +98,20 @@ object GpxFormatAdapt {
         val segs = parts.flatMap { it.second.itinerary.segments }.mapIndexed { i, s -> s.copy(id = "s${i + 1}") }
         val trs = parts.flatMap { (_, r) -> r.itinerary.transitions + listOfNotNull(r.trailing) }.mapIndexed { i, t -> t.copy(id = "t${i + 1}") }
         return Rejoined(Itinerary(id, parts.first().second.itinerary.name, segs, trs), parts.flatMap { it.second.noticesFr }.distinct())
+    }
+
+    /** Écart vertical : chaque point d'origine contre l'altitude interpolée (par rang) entre les points gardés qui l'encadrent. */
+    private fun vertical(orig: List<GeoPoint>, kept: List<GeoPoint>): Double? {
+        if (orig.any { it.elevation == null }) return null
+        var k = 0; var md = 0.0; var ia = 0
+        for (i in orig.indices) {
+            if (k + 1 < kept.size && orig[i] == kept[k + 1]) { k++; ia = i }
+            if (orig[i] == kept[k]) { ia = i; continue }
+            val ib = (i until orig.size).first { orig[it] == kept[k + 1] }
+            val z = kept[k].elevation!! + (kept[k + 1].elevation!! - kept[k].elevation!!) * (i - ia).toDouble() / (ib - ia)
+            md = maxOf(md, kotlin.math.abs(orig[i].elevation!! - z))
+        }
+        return md
     }
 
     private fun dp(g: List<GeoPoint>, eps: Double): List<GeoPoint> {

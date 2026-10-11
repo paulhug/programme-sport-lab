@@ -111,3 +111,9 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 - **Suite complète relancée à neuf :** JVM **1 349** (0 échec, 0 ignoré, 5 min 31 s) ; Robolectric **40** (0 échec, résultats horodatés 18:11).
 - **Matrice :** A passe de partiel à « démontré lab pour villes monde + IGN FR + adresses OSM régionales, complétude OSM limitée et mesurée ». Hébergement/catalogue des packs = décision propriétaire/Work.
 - **Prochain acte autonome :** exposer l'écart VERTICAL max dans `Simplified` (actuellement seul l'écart plan est rapporté) ; tests Robolectric `OsmAddressPack` et adaptation d'export ; puis revue contradictoire globale ACCEPTANCE §5 et contrats Claude (messages d'allègement/adresses).
+
+## Checkpoint Grok — G5 bis (11/10/2026, ~18:20 Paris)
+- `Simplified.maxVerticalDeviationM` est maintenant rapporté ; sur le duathlon de 30 000 points : 15 215 points gardés, écart vertical 0,0001 m. Pourtant le D+ passe de 1 776 à 1 789 m (+0,7 %) : cet écart vient de l'hystérésis de 3 m de `RouteMath.ascent`, qui dépend de l'échantillonnage, et non de la géométrie. Constat transmis à Claude/Work : afficher le D+ d'origine, pas celui recalculé sur le fichier allégé.
+- Robolectric : +`OsmAddressProbeTest` (749 lignes chargées, adresse exacte, aucun numéro inventé).
+- **Suite complète relancée à neuf :** JVM **1 349** (0 échec, 0 ignoré) ; Robolectric **42** (0 échec, 18:17).
+- **Reprise :** revue contradictoire globale d'ACCEPTANCE §5 ; contrats de messages pour Claude (allègement, adresses, paquets hors ligne à ajouter) ; ensuite, mesurer un pack d'adresses d'un deuxième pays petit et différent (Liechtenstein ou Andorre, un seul fichier) pour éprouver la variabilité de complétude.

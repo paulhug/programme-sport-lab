@@ -50,6 +50,7 @@ class GpxFormatAdaptTest {
         val r = GpxFormatAdapt.simplify(it0)
         println("SIMPL ${r.pointsBefore} -> ${r.pointsAfter}, écart ${r.maxDeviationM} m, D+ ${r.ascentBefore} -> ${r.ascentAfter}")
         assertTrue(r.pointsAfter <= 20_000); assertTrue(r.maxDeviationM < 5.0)
+        println("SIMPL écart vertical ${r.maxVerticalDeviationM} m"); assertTrue(r.maxVerticalDeviationM!! < 5.0)
         assertEquals(bike.first(), r.itinerary.segments[0].geometry[0].first()); assertEquals(bike.last(), r.itinerary.segments[0].geometry[0].last())
         assertEquals(r.ascentBefore["s1"]!!, r.ascentAfter["s1"]!!, r.ascentBefore["s1"]!! * 0.05)
         val back = MultisportGpx.read(MultisportGpx.write(r.itinerary).bytes, 0)
