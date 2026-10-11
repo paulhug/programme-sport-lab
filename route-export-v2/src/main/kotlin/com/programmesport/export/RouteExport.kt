@@ -211,8 +211,11 @@ class GpxExporter(override val format: ExportFormat) : RouteExporter {
 
     companion object {
         fun esc(s: String): String = buildString(s.length) {
-            s.forEach { c ->
+            s.forEachIndexed { i, c ->
                 when {
+                    // Demi-paire UTF-16 isolée : non encodable en UTF-8, elle deviendrait un « ? » silencieux.
+                    c.isHighSurrogate() && !(i + 1 < s.length && s[i + 1].isLowSurrogate()) -> Unit
+                    c.isLowSurrogate() && !(i > 0 && s[i - 1].isHighSurrogate()) -> Unit
                     c == '&' -> append("&amp;"); c == '<' -> append("&lt;"); c == '>' -> append("&gt;")
                     c == '"' -> append("&quot;"); c == '\'' -> append("&apos;")
                     // Caractères interdits en XML 1.0 : retirés plutôt que de produire un fichier illisible.
@@ -234,8 +237,10 @@ object GeoJsonExporter : RouteExporter {
         val (legs, error) = RouteExport.prepared(route, options)
         fun pos(p: GeoPoint, withEle: Boolean) = "[" + RouteExport.decimal(p.lon, 7) + "," + RouteExport.decimal(p.lat, 7) +
             (if (withEle) "," + RouteExport.decimal(p.elevation!!, 1) else "") + "]"
-        fun str(s: String) = "\"" + s.flatMap { c ->
+        fun str(s: String) = "\"" + s.withIndex().flatMap { (i, c) ->
             when {
+                c.isHighSurrogate() && !(i + 1 < s.length && s[i + 1].isLowSurrogate()) -> emptyList()
+                c.isLowSurrogate() && !(i > 0 && s[i - 1].isHighSurrogate()) -> emptyList()
                 c == '"' -> "\\\"".toList(); c == '\\' -> "\\\\".toList()
                 c.code < 0x20 -> "\\u%04x".format(c.code).toList()
                 else -> listOf(c)

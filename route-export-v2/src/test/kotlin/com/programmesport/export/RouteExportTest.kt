@@ -191,4 +191,15 @@ class RouteExportTest {
         assertTrue(doc.trackSegments[0].all { it.elevation != null })
         assertTrue(gpx(loop).text.contains("<type>running</type>"))
     }
+
+    @Test
+    fun loneUtf16SurrogatesAreDroppedNotTurnedIntoQuestionMarks() {
+        val pts = listOf(GeoPoint(44.0, 6.0), GeoPoint(44.001, 6.001))
+        val r = RunningRoute("p", "Col \uD800 x \uDC00 \uD83C\uDFD4", pts[0], pts, 150.0, null, null, mode = RunMode.EASY, computedAt = 0)
+        val g = gpx(r, ExportOptions())
+        assertEquals(listOf("Col  x  \uD83C\uDFD4"), GpxImport.parse(g.bytes, 0).map { it.name })
+        assertTrue('?' !in g.text.substringAfter("<name>").substringBefore("</name>"))
+        val j = RouteExport.export(r, ExportOptions(format = ExportFormat.GEOJSON)).text
+        assertTrue(j.contains("\"name\":\"Col  x  \uD83C\uDFD4\""))
+    }
 }
