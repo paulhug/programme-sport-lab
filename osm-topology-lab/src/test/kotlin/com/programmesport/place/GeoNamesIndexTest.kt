@@ -26,6 +26,9 @@ class GeoNamesIndexTest {
                 GeoNamesIndex.adminNames(res("admin2.txt")), GeoNamesIndex.countryNames(res("countryInfo.txt")), bytes)
             return GeoNamesIndex.load(ByteArrayInputStream(bytes.toByteArray())) to bytes.size()
         }
+        fun bytes(vararg packs: String): ByteArray = ByteArrayOutputStream().also { b ->
+            GeoNamesIndex.build(packs.map { it to res("fixture-$it.tsv").filter { l -> l.isNotBlank() } }, GeoNamesIndex.adminNames(res("admin1.txt")),
+                GeoNamesIndex.adminNames(res("admin2.txt")), GeoNamesIndex.countryNames(res("countryInfo.txt")), b) }.toByteArray()
         val all by lazy { build("base", "FR", "FJ").first }
     }
     private fun g(q: String, idx: GeoNamesIndex = all, around: GeoPoint? = null) = PlaceSearch.group(q, idx.find(q, 15), around)

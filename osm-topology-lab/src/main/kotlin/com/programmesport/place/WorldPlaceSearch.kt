@@ -14,7 +14,9 @@ import com.programmesport.place.PlaceSearch.Category
  * - jeton de requête : une réponse arrivée après une nouvelle saisie n'est jamais publiée ;
  * - placement manuel toujours proposé, y compris sans résultat ni réseau.
  */
-class WorldPlaceSearch(private val offline: GeoNamesIndex?, private val ign: ((String) -> String?)? = null) {
+class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private val ign: ((String) -> String?)? = null) {
+    constructor(offline: GeoNamesIndex?, ign: ((String) -> String?)? = null) : this(listOfNotNull(offline), ign)
+    private val offline: List<GeoNamesIndex>? = offlinePacks.ifEmpty { null }
     enum class Mode { ONLINE_FR_AND_OFFLINE, OFFLINE_ONLY, NO_SOURCE }
 
     data class Response(
@@ -32,7 +34,7 @@ class WorldPlaceSearch(private val offline: GeoNamesIndex?, private val ign: ((S
 
     fun search(query: String, token: Long = begin(), around: GeoPoint? = null, limit: Int = 15): Response {
         val notes = mutableListOf<String>()
-        val geo = offline?.find(query, limit * 2).orEmpty()
+        val geo = offline.orEmpty().flatMap { it.find(query, limit * 2) }.distinctBy { it.sourceId ?: "${it.name}@${it.point}" }
         val ignText = ign?.let { t -> try { t(query) } catch (e: Exception) { null } }
         val ignCands = ignText?.let { txt -> try { PlaceSearch.fromIgnSearch(txt) } catch (e: RuntimeException) { notes += "Réponse IGN illisible : ignorée."; null } }
         val mode = when { ignCands != null -> Mode.ONLINE_FR_AND_OFFLINE; offline != null -> Mode.OFFLINE_ONLY; else -> Mode.NO_SOURCE }

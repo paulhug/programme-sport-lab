@@ -51,3 +51,9 @@ Adaptateurs candidats dans `outdoor-android-probe/src/main/kotlin/com/programmes
 ContentResolver bornée, refus ≠ erreur E/S, export atomique) et `CancellablePipeline` (annulation coopérative, jeton de
 fraîcheur capturé à la soumission). Contrat hôte : `RouteHostContractTest` (`RouteComputationHost`). Détails et niveaux de
 preuve : `ANDROID-PROBE.md`.
+
+## Cycle G3 (11/10/2026) — packs d'index versionnés et limites GPX
+- `place/PlaceIndexStore` : répertoire privé de l'app (`filesDir/place-index`), `manifest.json` (format `programme-sport-place-index/1`) = seule vérité ; installation = copie bornée → taille + SHA-256 du catalogue → index réellement chargé → `ATOMIC_MOVE` du fichier puis du manifeste ; garde active + précédente (`rollback`) ; `open()` écarte un pack MISSING/CORRUPT/UNREADABLE et le signale ; `freshness()` = catalogue (fourni par Work : téléchargement, planification, réseau) ou âge des données. Attribution par pack renvoyée avec les index ouverts (CC BY 4.0 GeoNames).
+- `WorldPlaceSearch(listOf(index…))` interroge plusieurs packs (base mondiale + pays).
+- `multisport/GpxFormatAdapt` : `elevationFromProfile` (relief IGN séparé écrit dans les `<ele>` : échantillon le plus proche vers l'avant, ≤ 30 m, sinon inconnu), `simplify` (Douglas-Peucker jusqu'à 20 000 points, extrémités de tronçons conservées, écart max et D+ avant/après rapportés), `writeParts`/`readParts` (fichiers ≤ 50 traces/20 000 points, `<metadata><keywords>programme-sport-partie=k/n;decalage=o</keywords>` — élément GPX 1.1 standard, transitions frontière conservées, assemblage refusé si partie manquante/double/étrangère).
+- **Décision Work** : choisir entre allègement (perte mesurée) et export découpé (sans perte) ; ou relever les limites de `GpxImport` (50/20 000/4 Mo).

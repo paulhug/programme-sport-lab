@@ -25,16 +25,22 @@ object MultisportGpx {
     private fun esc(s: String) = buildString { s.forEach { c -> when (c) { '<' -> append("&lt;"); '>' -> append("&gt;"); '&' -> append("&amp;"); '"' -> append("&quot;"); '\'' -> append("&apos;")
         else -> if (c.code < 0x20 && c != '\t' && c != '\n' && c != '\r') Unit else append(c) } } }
 
-    fun write(it: Itinerary): Written {
+    /** Partie d'un export découpé : k/n, décalage de numérotation des transitions (T globales). */
+    data class Part(val k: Int, val n: Int, val offset: Int)
+
+    fun write(it: Itinerary, part: Part? = null, trailing: Transition? = null): Written {
         val r = Multisport.analyse(it)
         val sb = StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"Programme Sport (labo)\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
-        sb.append("<metadata><name>").append(esc(it.name)).append("</name></metadata>\n")
+        sb.append("<metadata><name>").append(esc(it.name)).append("</name>")
+        part?.let { p -> sb.append("<keywords>programme-sport-partie=${p.k}/${p.n};decalage=${p.offset}</keywords>") }
+        sb.append("</metadata>\n")
+        val off = part?.offset ?: 0
         val omittedT = mutableListOf<String>()
-        it.transitions.forEachIndexed { i, t ->
+        (it.transitions + listOfNotNull(trailing)).forEachIndexed { i, t ->
             val p = t.location ?: run { omittedT += t.id; return@forEachIndexed }
             sb.append("<wpt lat=\"${d(p.lat, 7)}\" lon=\"${d(p.lon, 7)}\">")
             p.elevation?.let { e -> sb.append("<ele>${d(e, 1)}</ele>") }
-            sb.append("<name>T${i + 1}</name>")
+            sb.append("<name>T${off + i + 1}</name>")
             t.note?.let { n -> sb.append("<desc>").append(esc(n)).append("</desc>") }
             sb.append("<type>transition</type></wpt>\n")
         }
@@ -63,7 +69,8 @@ object MultisportGpx {
         return Written(sb.toString().toByteArray(), omittedS, omittedT, notes)
     }
 
-    data class Read(val itinerary: Itinerary, val disciplineFromFile: List<Boolean>, val noticesFr: List<String>)
+    data class Read(val itinerary: Itinerary, val disciplineFromFile: List<Boolean>, val noticesFr: List<String>,
+                    val part: Part? = null, val trailing: Transition? = null)
 
     /**
      * Relecture : géométrie par [GpxImport] (garde-fous inchangés), puis `<trk>/<type>` et `<wpt type=transition>` par une
@@ -75,7 +82,7 @@ object MultisportGpx {
         val types = mutableListOf<String?>(); val names = mutableListOf<String?>()
         data class W(val p: GeoPoint, var name: String?, var type: String?)
         val wpts = mutableListOf<W>()
-        var meta: String? = null
+        var meta: String? = null; var keywords: String? = null
         val path = mutableListOf<String>(); var text = StringBuilder()
         val h = object : DefaultHandler() {
             override fun resolveEntity(publicId: String?, systemId: String?): InputSource = throw SAXException("Entité externe interdite")
@@ -97,6 +104,7 @@ object MultisportGpx {
                     "gpx/wpt/name" -> wpts.last().name = v
                     "gpx/wpt/type" -> if (wpts.last().type != "invalide") wpts.last().type = v
                     "gpx/metadata/name" -> meta = v
+                    "gpx/metadata/keywords" -> keywords = v
                 }
                 path.removeAt(path.lastIndex); text = StringBuilder()
             }
@@ -117,15 +125,19 @@ object MultisportGpx {
                 source = "Fichier GPX importé", customLabel = if (known == null) (t ?: names.getOrNull(i) ?: "discipline à choisir") else null)
         }
         if (fromFile.any { !it }) notes += "Discipline absente du fichier pour ${fromFile.count { !it }} trace(s) : à choisir, rien n'est deviné."
+        val part = keywords?.let { k -> Regex("programme-sport-partie=(\\d{1,2})/(\\d{1,2});decalage=(\\d{1,3})").find(k) }
+            ?.groupValues?.let { g -> Part(g[1].toInt(), g[2].toInt(), g[3].toInt()) }?.takeIf { p -> p.k in 1..p.n }
+        val off = part?.offset ?: 0
         val tw = wpts.filter { w -> w.type.equals("transition", ignoreCase = true) }
-        val numbered = tw.mapNotNull { w -> Regex("^T(\\d{1,2})$").find(w.name ?: "")?.groupValues?.get(1)?.toInt()?.let { n -> n to w } }
+        val numbered = tw.mapNotNull { w -> Regex("^T(\\d{1,2})$").find(w.name ?: "")?.groupValues?.get(1)?.toInt()?.let { n -> (n - off) to w } }
         // Défaut corrigé (cycle D) : une transition en double prenait silencieusement la dernière position.
         val dup = numbered.groupBy { it.first }.filterValues { it.size > 1 }.keys
         val byIndex = numbered.filter { it.first !in dup }.toMap()
         val transitions = List(segments.size - 1) { i -> Transition("t${i + 1}", byIndex[i + 1]?.p) }
         if (dup.isNotEmpty()) notes += "Transition(s) ${dup.sorted().joinToString { "T$it" }} en double dans le fichier : position non retenue, à placer."
-        if (tw.size != numbered.size || byIndex.keys.any { k -> k !in 1 until segments.size }) notes += "Transitions du fichier non reconnues ou hors séquence : ignorées."
+        val trailing = if (part != null && part.k < part.n) Transition("t${segments.size}", byIndex[segments.size]?.p) else null
+        if (tw.size != numbered.size || byIndex.keys.any { k -> k !in 1 until segments.size && !(trailing != null && k == segments.size) }) notes += "Transitions du fichier non reconnues ou hors séquence : ignorées."
         if (wpts.any { w -> w.type == "invalide" }) notes += "Point de passage aux coordonnées invalides ignoré."
-        return Read(Itinerary(id, meta ?: routes.first().name, segments, transitions), fromFile, notes)
+        return Read(Itinerary(id, meta ?: routes.first().name, segments, transitions), fromFile, notes, part, trailing)
     }
 }

@@ -73,3 +73,11 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 - Banc `GeoNamesRelevanceBench` (34 requêtes fixées avant exécution, index complet cities500 hors git) : top-1 31→**32**/34, top-3 **33**/34. Défaut corrigé : noms historiques exclus par `tools/geonames-derive.py` (Bombay→Mumbai introuvable) ; désormais conservés sous `hist`. Échecs conservés : Valencia, Queenstown (ambiguïtés réelles). Détails : `docs/grok/STUDY-OFFLINE-PLACE-SEARCH.md`.
 - Tests : JVM 1 332 (dont 2 bancs dépendant des dumps locaux, ignorés ailleurs), Robolectric 34 inchangé.
 - **Prochain acte autonome :** versionnement/diff des index GNX (en-tête version + empreinte des dumps, pack pays remplaçable, test de compatibilité) ; puis contraintes de format (heures GPX reçues, ±180° côté `OfflineMapGeometry` = décision Work).
+
+## Checkpoint Grok — cycle G3 « packs versionnés + limites de format » (11/10/2026, ~18:40 Paris)
+- **HEAD de départ vérifié :** `62bf4f5` = origin, rien de nouveau à récupérer.
+- **Lacunes prouvées avant :** (1) un seul index GeoNames figé, sans version, empreinte, mise à jour, retour arrière ni détection de corruption ; (2) témoins rouges conservés dans les tests : un duathlon de 30 000 points et un swimrun de 64 manches sont refusés à la relecture par `GpxImport` ; le relief IGN séparé était perdu à l'export (D+ inconnu après réimport).
+- **Code :** `place/PlaceIndexStore.kt`, `WorldPlaceSearch` multi-packs, `multisport/GpxFormatAdapt.kt`, `MultisportGpx` (parties : `<keywords>` + numérotation globale T). Contrat : `docs/grok/INTEGRATION-WORK.md` § G3.
+- **Tests (suite COMPLÈTE relancée à neuf avant ce checkpoint) :** JVM **1 342** (0 échec, 0 ignoré ; +6 `PlaceIndexStoreTest`, +4 `GpxFormatAdaptTest`) ; Robolectric **38** exécutions (0 échec ; +`PlaceIndexStoreProbeTest` ×2 SDK, sur `Context.filesDir`).
+- **Limites honnêtes :** l'allègement est planaire (D+ +0,5 % sur le cas testé, rapporté) ; un profil qui ne couvre que l'aller laisse le retour inconnu (voulu) ; aucun téléchargement réel de pack (réseau/catalogue = Work).
+- **Prochain acte autonome :** pack OSM régional pour les adresses hors France ? → licence ODbL + taille : étude seulement. Ensuite, scénario B en données réelles : boucle vélo 210 km → édition d'étape → corridor offline sélectif → export découpé/allégé → relecture.
