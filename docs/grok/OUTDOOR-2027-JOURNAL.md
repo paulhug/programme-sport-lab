@@ -233,3 +233,9 @@ Prochaine étape possible uniquement hors de cette machine : `connectedDebugAndr
 32 requêtes réelles (Nominatim ≤ 1 req/s + Photon), politique d'usage respectée. `OsmGeocoding` (adaptateur candidat),
 `PlaceMerge` (identité IGN↔OSM par ref:INSEE communal seulement), 7 tests. Étude : `STUDY-OSM-GEOCODER.md`. Défauts
 corrigés : étiquettes techniques et « homonyme » sans lieu dans les sous-titres. Aucun branchement de production.
+
+## Comptage des tests (vérification 11/10/2026, 16 h 50)
+Aucun test perdu. Le « 1322 » (89a271a) incluait 13 exécutions Robolectric du module sonde lancées par `gradle test` sous
+JDK 17 (SDK 34 seul) ; le « 1316 » (c210ec5) ne comptait que les répertoires `test/` JVM. Reproduit sur un worktree
+89a271a : JVM 1309 + sonde 13 = 1322. À c210ec5 : JVM 1316 (= 1309 + 7 OsmGeocodingTest). Comptage désormais séparé :
+JVM pur / Robolectric. Ajout `OsmGeocodingProbeTest` : Robolectric 30 exécutions vertes (SDK 34 et 36).

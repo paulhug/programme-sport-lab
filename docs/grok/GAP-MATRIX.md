@@ -47,7 +47,7 @@ L'état après chaque cycle est ajouté ci-dessous.
 | Multisport : IRONMAN réel | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ❌ | **toujours un gabarit** : aucune géométrie réelle d'un parcours Ironman |
 | Multisport : limites GPX produit | ✅ | ✅ | ✅ | — | ✅ | ❌ | ❌ | ❌ | ❌ | 50 traces / 20 000 points / 4 Mo : refus explicite, signalé à l'export |
 | Lieux : banc adverse (quartier, rue, adresse, sommet, lac, équipement, faute, étranger, ancien nom, abréviation) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | 13 requêtes réelles ; échecs fournisseur constatés (Celliac, Châlons-sur-Marne, « ceilla ») |
-| Lieux : international multi-fournisseur | ✅ | ✅ | ◐ | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | adaptateur OSM (Nominatim/Photon) + fusion IGN/OSM par INSEE seulement ; 32 réponses réelles ; **aucune instance de production** (auto-hébergement ou décision propriétaire) |
+| Lieux : international multi-fournisseur | ✅ | ✅ | ◐ | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | adaptateur OSM (Nominatim/Photon) + fusion IGN/OSM par INSEE seulement ; 32 réponses réelles ; **aucune instance de production** (auto-hébergement ou décision propriétaire) |
 | Adaptateur données MapLibre | ✅ | ✅ | ◐ | ◐ | ✅ | ✅ | ❌ | ❌ | ❌ | GeoJSON seulement ; rendu réel MapLibre non testé |
 | Cohérence inter-moteurs bout en bout | ✅ | ✅ | ✅ | ✅ | — | ❌ | ❌ | ❌ | ❌ | recherche → … → export → relecture → reconstruction (JVM) |
 | Tests par propriétés | ✅ | — | ✅ | — | — | — | ❌ | ❌ | ❌ | 400 itinéraires aléatoires, 4 zones dont antiméridien et 78° N |
@@ -57,4 +57,4 @@ Défauts corrigés pendant ces cycles (tous dans du code lab) : profil échantil
 couverture 50 % → 100 %), « plus longue de 0 m » (RouteComparison), emprise MapLibre de 360° à l'antiméridien,
 transition GPX en double prise au hasard, « St » abrégé en milieu de nom.
 
-Robolectric (SDK 34 et 36) : `MultisportPlannerProbeTest` rejoue les mêmes réponses réelles sur le runtime Android — 28 exécutions vertes au total dans le module sonde. Instrumenté : toujours ❌ (KVM hôte défaillant, délégué à Work).
+Robolectric (SDK 34 et 36) : `MultisportPlannerProbeTest` rejoue les mêmes réponses réelles sur le runtime Android — 30 exécutions vertes au total dans le module sonde (dont adaptateur OSM). Instrumenté : toujours ❌ (KVM hôte défaillant, délégué à Work).
