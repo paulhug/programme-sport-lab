@@ -76,3 +76,38 @@ export JAVA_HOME=~/tools/jdk17; gradle --dependency-verification=strict :osm-top
 # mutant manuel : /tmp/mut.sh <fichier> '<texte original>' '<texte muté>' '--tests <filtre>'  (copie, remplace, lance les tests, restaure)
 ```
 Fichiers : `osm-topology-lab/src/test/kotlin/com/programmesport/qualif/*` (7 classes).
+
+## 10. Extension Android (12/10/2026, 00:00–00:45 Paris) : émulateur LOGICIEL, sans KVM
+- **Environnement.**
+  - Noyau hôte 6.12.94+, le même que lors du plantage KVM précédent : KVM n'a donc pas été retenté. `/dev/kvm` est inaccessible à notre utilisateur.
+  - Émulateur 37.2.12 lancé avec `-accel off` (TCG, preuve dans `accel-off-proof.txt`) sur l'AVD `probe34` : image `system-images/android-34/default/x86_64`, Android 14, API 34, userdebug, 3 Go de RAM, 6 cœurs.
+  - Hôte : 8 vCPU Xeon, 15 Go de RAM.
+  - Démarrage complet en moins de 14 min ; aucune erreur noyau pendant l'essai.
+  - Toujours viser `ANDROID_SERIAL=emulator-5554` : le serveur adb est partagé, et `emulator-5560` (`pilot34`, KVM) appartient à un autre agent et n'a jamais été touché.
+- **Instrumentés EXÉCUTÉS** (`am instrument`, sous-ensemble famille 6, preuves dans `evidence/android-emulator/`) : 5 lancés, 4 verts, 1 rouge.
+  - Verts : `GuidanceProbeTest`, `TilePackProbeTest` (PMTiles Monaco), `RobustTracksProbeTest`, `permission_refusee_moteur_utilisable_sans_position`.
+  - Ce dernier a été lancé une 2ᵉ fois après `pm revoke` des localisations fine et approximative : vert, avec le guidage sans position et l'import GPX fonctionnels.
+  - **Rouge : `guidage_par_LocationManager_…`.** Les positions injectées par un fournisseur de test (`addTestProvider` + `setTestProviderLocation`, `appops mock_location allow`) n'ont été reçues ni par le `LocationListener` (rien en 20 s par position au 1er essai) ni par `getLastKnownLocation` : 0 reçue. Pourtant, `dumpsys location` montre bien la dernière position fictive du côté du système.
+  - **Cause non établie.** Hypothèse : restrictions de localisation pour un processus d'instrumentation sans service de premier plan. Cela rejoint la décision v8, mais ce n'est pas prouvé.
+  - Le moteur n'est pas en cause : il n'a reçu aucune position.
+- **Mesures sur TCG** (environ 10 à 100 fois plus lent qu'un appareil, indicatif seulement) :
+
+  | Opération | Durée |
+  |---|---|
+  | `startGuidance` run52 | 4,9 s |
+  | 310 positions | 33,8 s |
+  | installation PMTiles Monaco | 1,4 s |
+  | `salvageGpx` | 32 s |
+  | `alignTrack` | 131 s |
+
+  Tas Java ≤ 3,7 Mo.
+- **`adb emu geo fix`** : 3 points le long de run52 acceptés (`OK`). Aucune lecture applicative de ces points n'a été prouvée.
+- **Suite instrumentée complète du module** : lancée vers 22:50 avec `connectedDebugAndroidTest`, interrompue après 2 tests terminés. Trop lente en TCG : 10 min pour le pipeline 210 km, plus de 25 min pour « milliers de voies ». **Non terminée.**
+- **NON FAIT :**
+  - profil de type Galaxy S25+ (1440x3120, ~500 dpi) ;
+  - rotation, arrière-plan, mémoire basse, arrêt forcé pendant une session ;
+  - rendu MapLibre (aucune dépendance MapLibre ajoutée) ;
+  - service de premier plan ;
+  - tout appareil physique, One UI ou Samsung.
+- **GitHub Actions** : dépôt privé, quota non vérifiable (l'API de facturation exige le scope `user`), donc **rien n'a été déclenché**. Le candidat `docs/grok/ci/android-emulator-probe.yml.candidate` reste prêt.
+- **Reprise** : faire recevoir les positions par une activité ou un service de premier plan dans l'APK de test (ou par `geo fix` avec le fournisseur `gps`), puis relancer `EmulatorLocationCampaignTest` ; lancer ensuite la suite complète classe par classe, avec des délais de plusieurs heures.
