@@ -123,7 +123,22 @@ Suite complète (7 modules), strict, `cleanTest` : **1223 tests, 0 échec**.
 - `IgnOsmMatcher` : projection équirectangulaire locale, valable à l'échelle d'une étape (centaines de m) ; non validée au pôle ni pour des étapes de plusieurs km.
 - `GeoPoint.valid` borne la latitude à ±85° : McMurdo (77,8° S) accepté, pôles exclus.
 - `EvidenceSources.ign`, RGE ALTI, BD TOPO : France uniquement. OSM : mondial mais incomplet. SRTM : 60° S – 60° N.
-- `GpxExporter.fileName` : ASCII seul.
+- `GpxExporter.fileName` : ASCII seul (corrigé au jalon 5 par une empreinte, voir §10).
 
-## 10. Point de reprise
-Corpus élargi (Saint-Véran, Col Agnel) avec RGE ALTI à plus haute densité le long du tracé ; exploitation du `sidewalk` après décision Claude ; références IGN dans OSM si elles existent (`ref:FR:*`).
+## 10. Jalon 5 (11/10/2026, ~13 h 35–14 h Paris) — défauts possédés, contrôles de tags, variantes, 13 zones
+Suite complète (7 modules), strict, `cleanTest` : **1235 tests, 0 échec**.
+
+- **Antiméridien (code du labo)** : `IgnOsmMatcher` calcule désormais les écarts en longitude par le plus court chemin (`GeoWrap`) et accepte une emprise `west > east` (franchissant 180°) ; `OfflineCoverage` n'interpole plus une arête 179,995° → −179,995° en passant par 0° (faux « couvert » possible). 2 tests.
+- **Noms de fichier non latins** (`route-export-v2`, candidat) : toujours ASCII (contrat ROUTE-EXPORT-V2 §58) mais, si des lettres non latines sont perdues, suffixe = 6 hex du SHA-256 du nom NFC (« trace-test-essai-98f7c7.gpx ») : deux itinéraires japonais/arabes ne partagent plus le même fichier ; noms latins inchangés. Décision d'affichage : Claude.
+- **`OsmTagChecks`** (mandat §3.A) : sens unique contresens par mode (vélo ; marche seulement `oneway:foot`, exceptions `oneway:bicycle=no`/`cycleway=opposite*`), pont/tunnel/gué/escaliers, tags contradictoires (`footway`+`foot=no`, route + `sac_scale` alpin, autoroute + `foot=yes`), `informal`/`discouraged`, accès propre au mode, âge des relevés (`check_date`, `survey:date` ; absent → inconnu). Signale seulement, pas de verdict. Réel : Table Mountain 4/6 voies non officielles ou déconseillées, **0/6 datées**.
+- **`RouteComparison`** (mandat §3.B, autrefois « non fait ») : compare des variantes DÉJÀ calculées (aucun appel réseau) ; dit les différences, les inconnus, ce qui est à vérifier sur place ; `recommended` toujours nul ; un dénivelé absent n'est jamais comparé. Réel : Ceillac → Lac Sainte-Anne directe IGN (7 403 m, relief inconnu, 2 101 m sans données) vs par le Lac Miroir (7 956 m, RGE ALTI, 3 064 m de portions raides de géométrie).
+- **7 zones OSM de plus** (ODbL, API 0.6) : Hong Kong (chinois), Tongariro (NZ, `bicycle=no` → RESTRICTED à vélo), Rio (Brésil), Yosemite (Mist Trail, 600 marches), Katmandou (devanagari), Amman (arabe RTL), Adak (Aléoutiennes, −176,6°, zone hors ligne acceptée). SRTM pour 4 voies : Mist Trail fenêtre max ~97 % (escaliers), Tongariro ~44 %, Hong Kong ~20 % en descente ; Katmandou (~100 m) plus court que la fenêtre → 0 m analysé, dit. 13 zones, 6 continents ; `corpus.tsv` 27 entrées vérifiées.
+- **Constat GPX `<time>`** : `GpxImport` ignore les horodatages reçus (mandat : « temps effectivement reçus ») ; `GeoPoint` n'a pas de champ temps → décision de modèle Work/Claude, non modifié.
+
+## 11. Reste pour Claude / Work (consolidé)
+- **Claude** : seuils/affichage `GradeSections` ; libellés `OsmTagChecks` et `RouteComparison` ; nom de fichier avec empreinte ; ordre des sources `RouteProfile` ; textes `noticeFr` ; arbitrage `SunlightWindows`/`OutdoorPreparation` et défaut `plan` de nuit.
+- **Work** : portage de `GpxImport` (wpt), `RouteFreshness`, `OfflineCoverage`, `OsmTopologyEvidence`+`OsmEvidencePlacement`+`OsmTagChecks`, `RouteComparison` ; champ temps GPX dans le modèle ; `MapBounds` franchissant 180° ; validation Galaxy (temps, mémoire, GPS, MapLibre).
+- **Terrain / données** : pente de géométrie vs réelle ; données de trafic licites inexistantes ; relief au-delà de 60° N (SRTM absent) à trouver sous licence.
+
+## 12. Point de reprise
+Aucune tâche du mandat restante réalisable sans nouvelle décision : la suite dépend des arbitrages Claude/Work ci-dessus.
