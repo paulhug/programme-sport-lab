@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 25 — `9568160328edb921f73adc4252695a7a8e07b048` : MultisportProgress dans le flux standard GoalProgress.series (cycle identifié au 24, ENCHAÎNÉ)
+
+- HEAD réel : `9568160328edb921f73adc4252695a7a8e07b048` sur `mistral/sport-2027`.
+- Manque démontré : un objectif hybride consultait la vue Progrès standard sans jamais y voir ses disciplines — `GoalProgress.series` ne produisait rien pour la qualité hybride sans exerciseTarget ni protocole course.
+- Code : `GoalProgress.series` expose désormais `discipline:<swim|bike|run>` pour les objectifs multisport (qualité hybride/aerobic sans exerciseTarget ni protocole course) — faits datés de la réalisation avec provenance `activité:phase`, tendance honnête transportée, projection « aucune conversion » ; le flux course reste strictement inchangé.
+- Contre-tests (2 verts, `MultisportProgressTest` à 10) : un objectif triathlon voit ses trois disciplines dans le flux standard (faits, provenance, projection honnête) ; un objectif course ne voit AUCUNE série discipline (non-régression du flux existant).
+- Preuve : JVM **1 161 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Claude : la page Progrès d'un objectif triathlon affiche désormais ses disciplines via le flux habituel (aucun adaptateur spécial nécessaire). Pour Work : ids `discipline:*` nouveaux dans le flux standard, aucun changement de schéma.
+- Prochain cycle choisi (commencé immédiatement) : restriction eau libre — la fiche swim_freestyle interdit l'eau libre : épreuve qu'aucune prescription multisport ne produise d'extérieur de bassin, et fixtures physiques JSON publiées pour Work.
+
 ### Checkpoint 24 — `c281f4dc1eb28dfefd87def671077089b21cd3c7` : Coach.build sur journal multisport volumineux (cycle annoncé au checkpoint 23, ENCHAÎNÉ)
 
 - HEAD réel : `c281f4dc1eb28dfefd87def671077089b21cd3c7` sur `mistral/sport-2027`.
