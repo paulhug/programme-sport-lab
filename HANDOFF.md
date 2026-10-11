@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 23 — `2c571ff54b8e289945ebbbf0ef6b4b1bd71e3bc1` : banc multisport volumineux (seconde moitié du cycle inscrit, ENCHAÎNÉE)
+
+- HEAD réel : `2c571ff54b8e289945ebbbf0ef6b4b1bd71e3bc1` sur `mistral/sport-2027`.
+- Manque démontré : la perf de `MultisportProgress` n'était mesurée que sur des bancs course ; aucune mesure sur un journal multisport volumineux.
+- Banc : **400 bricks = 1 200 phases** avec prescriptions d'origine — progression par discipline complète en **4 ms JVM** (400 faits par discipline, aucune perte), déterminisme structurel vérifié, seuil honnête < 10 s. Mesure JVM indicative, pas une mesure appareil (niveau exact).
+- Preuve : JVM **1 158 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle choisi (commencé immédiatement) : `Coach.build` sur le même journal multisport volumineux (coût de la trajectoire complète avec bricks + concurrents), puis nouvelle revue MISSION pour la lacune suivante.
+
 ### Checkpoint 22 — `624a175e2ddaabad3d795c6a6c5688110c610409` : fixtures JSON issues du vrai moteur pour Claude (première moitié du cycle inscrit, ENCHAÎNÉE)
 
 - HEAD réel : `624a175e2ddaabad3d795c6a6c5688110c610409` sur `mistral/sport-2027`.
