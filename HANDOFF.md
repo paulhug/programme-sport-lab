@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 38 — 19a2306 : WeightedPullups — tractions lestées P3 (ENCHAÎNÉ)
+
+- HEAD réel : 19a2306 sur mistral/sport-2027.
+- Code : WeightedPullups (famille 3, P3 « lesté dédié ») — passage au lest uniquement après 2 expositions au POIDS DU CORPS réussies (cible atteinte, RIR >= 2, technique confirmée, contexte normal, écart < 7 jours, dernière < 7 jours) ; palier = plus petite valeur > 0 du matériel CONFIRMÉ (jamais de valeur par défaut) ; convention BODYWEIGHT_PLUS « poids du corps + N kg » ; aucune extrapolation poids du corps -> lest.
+- Contre-tests : 5 verts (réussites -> palier minimal déclaré ; sans matériel -> null ; cible manquée/technique/écart -> refus ; déterminisme).
+- Non-régression : 1 219 tests engine-core, 0 échec | Robolectric 17 verts.
+- P3 restants : niveaux HYROX nommés (habillage Claude), sandbag pack (aucun équipement — à décider côté contenu), barèmes institutionnels (source externe), côtes (donnée GEO Grok). Aucun de ces restants n'est réalisable sans décision externe ou données manquantes — documentés, pas abandonnés.
+- Prochain cycle si session continue : revue finale MISSION/ACCEPTANCE ; sinon reprise exacte ici.
+
 ### Checkpoint 37 — 50a9dd1 : AthleteProfile + matrice resynchronisée (ENCHAÎNÉ)
 
 - HEAD réel : 50a9dd1 sur mistral/sport-2027.
