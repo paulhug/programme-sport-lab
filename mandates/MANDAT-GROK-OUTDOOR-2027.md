@@ -1,3 +1,5 @@
+> **État d'activation — 11 octobre 2026 :** le dépôt privé `paulhug/programme-sport-lab` existe désormais, les modules source/contrats sont transférés et leurs SHA de référence vérifiés. **Les comptes Mistral/Grok ne sont pas encore connectés et aucun test Gradle du laboratoire n'a été qualifié.** Les consignes historiques « à créer » ci-dessous désignent une étape désormais accomplie ; il reste à autoriser l'accès minimal, à tester la compilation et à lancer les sessions. Les sources sont datées dans `SOURCE-MANIFEST.md`.
+
 # Mission Grok Bot — Grand programme d'ingénierie Outdoor 2027
 **Statut : mandat initial préparé ; démarrage de Grok Bot / accès au laboratoire exigent une action du propriétaire.** Référence : [DIRECTION-PROGRAMME-2027](DIRECTION-PROGRAMME-2027.md), subordonnée à `PROJECT-LAWS.md` et aux contrats Claude. L'agent ne dispose d'aucune autorisation implicite d'accès à Programme Sport.
 

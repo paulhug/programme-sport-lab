@@ -1,3 +1,5 @@
+> **État d'activation — 11 octobre 2026 :** le dépôt privé `paulhug/programme-sport-lab` existe désormais, les modules source/contrats sont transférés et leurs SHA de référence vérifiés. **Les comptes Mistral/Grok ne sont pas encore connectés et aucun test Gradle du laboratoire n'a été qualifié.** Les consignes historiques « à créer » ci-dessous désignent une étape désormais accomplie ; il reste à autoriser l'accès minimal, à tester la compilation et à lancer les sessions. Les sources sont datées dans `SOURCE-MANIFEST.md`.
+
 # Déploiement du laboratoire Mistral + Grok — Programme Sport
 **Statut : procédure à exécuter, pas une autorisation implicite de connexion.** Source principale : [DIRECTION-PROGRAMME-2027.md](DIRECTION-PROGRAMME-2027.md).
 

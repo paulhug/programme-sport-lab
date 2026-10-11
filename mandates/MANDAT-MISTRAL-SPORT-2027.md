@@ -1,3 +1,5 @@
+> **État d'activation — 11 octobre 2026 :** le dépôt privé `paulhug/programme-sport-lab` existe désormais, les modules source/contrats sont transférés et leurs SHA de référence vérifiés. **Les comptes Mistral/Grok ne sont pas encore connectés et aucun test Gradle du laboratoire n'a été qualifié.** Les consignes historiques « à créer » ci-dessous désignent une étape désormais accomplie ; il reste à autoriser l'accès minimal, à tester la compilation et à lancer les sessions. Les sources sont datées dans `SOURCE-MANIFEST.md`.
+
 # Mission Mistral Vibe — Grand programme d'ingénierie sportive 2027
 **Statut : mandat initial proposé et autorisé pour préparation ; activation dans Mistral et accès au laboratoire requièrent l'action du propriétaire.** Référence normative de coordination : [DIRECTION-PROGRAMME-2027](DIRECTION-PROGRAMME-2027.md). Référence supérieure : `PROJECT-LAWS.md` et contrats Claude. Ne pas traiter ce texte comme un droit d'accès implicite au dépôt principal.
 
