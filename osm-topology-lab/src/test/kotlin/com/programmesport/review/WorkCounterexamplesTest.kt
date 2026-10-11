@@ -64,14 +64,12 @@ class WorkCounterexamplesTest {
         } finally { Locale.setDefault(old) }
     }
 
-    /**
-     * CE4 - SunlightWindows (code Mistral b176c31, conservé sur instruction du propriétaire ; non modifié par Grok).
-     * TÉMOIN du défaut : départ de nuit à Paris 22:00 UTC, 30 min, déclaré « finit de jour ». Échouera quand l'autorité
-     * désignée corrigera : alors inverser l'assertion.
-     */
-    @Test fun `CE4 temoin - SunlightWindows declare de jour une arrivee nocturne (defaut conserve, non corrige par Grok)`() {
+    /** CE4 corrigé (autorisation du propriétaire, 11/10/2026) : départ nocturne à Paris 22:00 UTC, 30 min → arrivée de nuit. */
+    @Test fun `CE4 - un depart de nuit de 30 min ne finit pas de jour`() {
         val night = SunlightWindows.plan(48.8566, 2.3522, at.toEpochMilli(), 30 * 60)
-        assertTrue(night.departsInNight == true && night.finishesInDaylight == true)
+        assertTrue(night.departsInNight == true); assertEquals(false, night.finishesInDaylight)
+        assertNull(night.latestDepartureUtcMillis)
+        assertTrue(night.noteFr, "avant le lever" in night.noteFr && "Fin estimée avant le coucher" !in night.noteFr)
     }
 }
 

@@ -144,7 +144,7 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 **Audit (vérifié, pas refait)** — Work `9ae6565` relu en lecture seule. Constat honnête : les 4 contre-exemples Work
 (PR #3 commentaire 6109796362, 15:59 Paris) étaient **ouverts** alors que G6/G7 déclaraient le périmètre épuisé.
 - Fait + preuve : CE1 heures GPX liées aux coordonnées du même XML ; CE2/CE3 empreinte/clé indépendantes de la locale
-  (`Locale.ROOT` dans tout le code lab) → `review/WorkCounterexamplesTest` (6 cas). CE4 `SunlightWindows` = code Mistral
+  (`Locale.ROOT` dans tout le code lab) → `review/WorkCounterexamplesTest` (5 cas). CE4 `SunlightWindows` = code Mistral
   conservé : **témoin** du défaut, décision propriétaire/Mistral.
 - Fait : façade `outdoor/OutdoorFacade` + `docs/grok/CONTRACT-WORK-OUTDOOR.md` + exemples exécutables (6 cas, données réelles).
 - Fait : index GeoNames **projeté** (`GeoNamesIndex.map`, `PlaceIndexStore.open(mapped=true)`, validation d'installation sans
@@ -156,3 +156,10 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 SDK 34 + 36). Instrumentés : compilés seulement, **non exécutés**.
 **Reprise** : attendre retour Work sur la façade v1 ; CE4 à arbitrer ; sinon pistes restantes = coût d'allocation de
 `OutdoorPipeline` (relecture de contrôle de l'export, propriété `route-export-v2`) et mesures Galaxy (Work).
+
+## Checkpoint Grok — G9 « CE4 SunlightWindows corrigé » (11/10/2026, ~19:15 Paris)
+Autorisation du propriétaire : correctif en commit séparé au-dessus de `b176c31` (Mistral, auteur d'origine crédité).
+Départ de nuit : arrivée de jour seulement après le prochain lever et avant le coucher suivant. Témoin CE4 → assertion réelle ;
+test de revue DÉFAUT → CORRIGÉ ; `SunlightNightDepartureTest` (6 cas, oracle NOAA 600 tirages, polaire, sud, ±180°, heure d'été,
+traversée du lever). **Tests** : JVM 1 376 / 0 échec (niveau 1, frais) ; Robolectric 42 / 0 échec (niveau 3) ; instrumentés
+compilés seulement. **Reprise** : aucun item lab ouvert ; attente retour Work sur la façade v1 ; Galaxy/adoption = Work + propriétaire.

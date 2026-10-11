@@ -59,13 +59,13 @@ class SunlightWindowsReviewTest {
     }
 
     @Test
-    fun `DEFAUT plan - depart apres le coucher annonce une fin de jour`() {
+    fun `CORRIGE plan - depart apres le coucher finit de nuit (etait un DEFAUT, correctif Grok 11-10-2026)`() {
         // Paris, 21/12/2026 : coucher ≈ 15:56 UTC. Départ 18:00 UTC pour 2 h → finit à 20:00, de nuit.
         val p = SunlightWindows.plan(48.8566, 2.3522, utc(2026, 12, 21, 18, 0), 2 * 3600)
         assertEquals(true, p.departsInNight)
-        // Défaut : le coucher retenu est celui du LENDEMAIN, donc la sortie « finit de jour ».
-        assertEquals(true, p.finishesInDaylight)
-        assertTrue(p.noteFr.contains("avant le coucher"))
+        // Avant correctif : comparé au coucher du LENDEMAIN → « finit de jour ». Après : nuit.
+        assertEquals(false, p.finishesInDaylight)
+        assertTrue(p.noteFr.contains("avant le lever"))
         assertTrue(p.sunsetUtcMillis!! > utc(2026, 12, 22))
     }
 

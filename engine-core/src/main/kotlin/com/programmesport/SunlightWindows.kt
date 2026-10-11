@@ -212,11 +212,26 @@ object SunlightWindows {
         }
         val durationMs = durationSeconds?.let { it * 1000L }
         val finish = durationMs?.let { departUtcMillis + it }
-        val finishesInDaylight = finish?.let { f -> if (sunset != null) f <= sunset else true }
-        val latestDeparture = durationMs?.let { d -> if (sunset != null) sunset - d else null }
+        // Correctif CE4 (Grok, autorisé par le propriétaire) : un départ de nuit ne se compare pas au PROCHAIN coucher.
+        // L'arrivée est « de jour » seulement si elle a lieu après le prochain lever et avant le coucher qui le suit.
+        val nextSunrise = if (departsInNight) firstCrossing(lat, lon, departUtcMillis, departUtcMillis + 2 * DAY_MILLIS, rising = true) else null
+        val sunsetAfterRise = nextSunrise?.let { r -> firstCrossing(lat, lon, r, r + 2 * DAY_MILLIS, rising = false) }
+        val finishesInDaylight = finish?.let { f ->
+            if (!departsInNight) { if (sunset != null) f <= sunset else true }
+            else nextSunrise != null && f >= nextSunrise && (sunsetAfterRise == null || f <= sunsetAfterRise)
+        }
+        // Heure limite de départ : définie seulement pour un départ de jour (départ de nuit = déjà hors fenêtre).
+        val latestDeparture = durationMs?.let { d -> if (sunset != null && !departsInNight) sunset - d else null }
         val note = buildString {
             if (durationSeconds == null) {
                 append("Durée non estimée : l'arrivée de jour ne peut pas être conclue sans allure.")
+            } else if (departsInNight) {
+                append(when {
+                    finishesInDaylight == true -> "Départ de nuit, arrivée estimée après le lever du soleil (astronomique ; la météo réelle n'est pas modélisée)."
+                    nextSunrise == null -> "Départ de nuit et aucun lever du soleil dans les 48 h : la sortie se déroule de nuit (astronomique)."
+                    finish!! < nextSunrise -> "Départ de nuit, arrivée estimée avant le lever du soleil : sortie entièrement de nuit (astronomique)."
+                    else -> "Départ de nuit, arrivée estimée après le coucher suivant : la sortie finit de nuit (astronomique)."
+                })
             } else if (sunset == null) {
                 append("Le soleil ne se couche pas pendant cette sortie : la fin de jour n'a pas de borne astronomique.")
             } else if (finishesInDaylight == true) {

@@ -38,3 +38,16 @@ Conclusion : le **calcul astronomique est juste** dans ces cas (bien mieux que �
 - **La source de `OutdoorPreparation` n'est pas dans le laboratoire** : doublon ni prouvé ni exclu.
 - Apports propres de `SunlightWindows` si Claude n'a pas d'équivalent : antiméridien traité par jour solaire, nuit polaire, `latestDepartureUtcMillis`, refus de conclure sans durée.
 - Recommandation : garder comme **candidat** ; Claude compare avec sa source ; Work choisit **une seule** implémentation et la corrige (défaut 3.1). Retrait sélectif éventuel plus tard, rien de destructif maintenant.
+
+## Correctif CE4 — 11/10/2026 (Grok, sur autorisation explicite du propriétaire)
+Code d'origine de Mistral (`b176c31`) conservé dans l'historique ; correctif en commit séparé, sans réécriture.
+- **Défaut** (aussi reproduit par Work, CE4) : un départ de nuit était comparé au **prochain** coucher (celui du lendemain),
+  donc « fin avant le coucher » pour une sortie entièrement nocturne (Paris 22:00 UTC, 30 min).
+- **Correctif** : pour un départ de nuit, arrivée « de jour » ⇔ après le prochain lever ET avant le coucher qui le suit ;
+  heure limite de départ non définie (null) ; notes FR distinctes (entièrement de nuit / lever traversé / coucher suivant dépassé
+  / aucun lever sous 48 h). Départs de jour, jour et nuit polaires : comportement inchangé.
+- **Preuves** (JVM) : test de revue inversé (DÉFAUT → CORRIGÉ) ; CE4 Work en assertion réelle ; `SunlightNightDepartureTest` :
+  oracle NOAA sur 600 départs nocturnes aléatoires dans 8 lieux (Paris, Sydney, Ushuaïa, Reykjavik, Singapour, Fidji ±180°,
+  Tokyo ; cas à ±4 min d'un passage écartés), nuit/jour polaires (Tromsø), hémisphère sud avec traversée du lever, antiméridien,
+  nuit du passage à l'heure d'été + 4 fuseaux par défaut (aucun effet), bornes ±10 min du lever NOAA. Comparaisons NOAA
+  existantes toujours vertes.

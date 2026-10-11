@@ -83,7 +83,7 @@ Contre-épreuves Work : `review/WorkCounterexamplesTest.kt` (CE1–CE3 corrigés
 
 | Sujet | Propriétaire |
 |---|---|
-| CE4 `SunlightWindows` : arrivée nocturne dite « de jour » (code Mistral b176c31, conservé sur instruction ; témoin rouge→vert prêt) | propriétaire / Mistral ; arbitrage d'affichage Claude |
+| CE4 `SunlightWindows` : **corrigé** le 11/10 (autorisation du propriétaire), voir REVIEW-SUNLIGHTWINDOWS.md | — ; affichage : Claude |
 | Adoption de la façade, migration éventuelle (sidecar heures GPX, modèle multisport persistant) | Work |
 | Mesures Galaxy (cache froid des index projetés, pic de tas pipeline 20 000 pts) | Work + propriétaire |
 | Présentation des `codes` (MESSAGES-CLAUDE.md) | Claude (indisponible) |
