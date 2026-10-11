@@ -16,6 +16,18 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 20 — `84c9362b90126f6d34d489dc7ac1973baa077dcf` : contre-épreuves du scénario D de la MISSION (cycle annoncé au checkpoint 19, ENCHAÎNÉ dans la même session)
+
+- HEAD réel : `84c9362b90126f6d34d489dc7ac1973baa077dcf` sur `mistral/sport-2027`.
+- Manque démontré : aucune épreuve ne traversait simultanément matériel manquant multi + douleurs multi-zones + test périmé + course après vélo dans le cadre multisport.
+- Contre-tests (4 verts, `MultisportContractTest` à 33) :
+  1. **matériel vélo ET piscine non confirmés + douleurs épaule et genou** : triathlon refusé avec une raison PAR manque (vélo, bassin, course) ; le Coach conserve des propositions sûres (force/mobilité) — refus ciblés, jamais global ;
+  2. **test 10k périmé (40 j)** : aucun spécifique course, raison dite, endurance honnête ;
+  3. **course après vélo (duathlon)** : phase course finale en endurance seule (allure chiffrée, jamais hard, aucune accélération), pré-fatigue dite si > 60 min ;
+  4. **douleur genou (no_run)** : brick vélo-course refusé avec raison précise, mais **natation-vélo reste prescriptible** — le refus est ciblé sur la discipline concernée, pas global.
+- Preuve : JVM **1 140 tests engine-core, 0 échec** (4 nouveaux) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle choisi (commencé immédiatement) : revue ACCEPTANCE §5 — les six questions de maturité répondues dans le HANDOFF avec la matrice de couverture, puis traitement du premier écart révélé.
+
 ### Checkpoint 19 — `7aa19b5034717140ae638d63b17585ee6045c905` : SportDecisions multisport + références vélo dans Coach (cycle annoncé au checkpoint 18, ENCHAÎNÉ dans la même session)
 
 - HEAD réel : `7aa19b5034717140ae638d63b17585ee6045c905` sur `mistral/sport-2027`.
