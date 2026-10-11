@@ -33,7 +33,7 @@ import java.time.Instant
  */
 object OutdoorFacade {
     /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 5
+    const val CONTRACT_VERSION = 6
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -99,6 +99,14 @@ object OutdoorFacade {
     fun alignTrack(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>, cancel: Cancellation = NEVER,
                    receivedTimes: List<Instant?>? = null) =
         guarded(cancel) { com.programmesport.track.TrackAlignment.align(planned, observed, times = receivedTimes) }
+
+    /** v6 — Défauts vie privée minimaux et réversibles (§13), en attente de confirmation propriétaire/Work et de l'interface Claude. */
+    fun receivedTimesStore(root: java.io.File) = com.programmesport.privacy.ReceivedTimesStore(root)
+    fun resumeStore(root: java.io.File, clock: () -> Instant = Instant::now) = com.programmesport.privacy.ResumeSnapshotStore(root, clock)
+    fun locationDecision(guidanceSessionActive: Boolean, appInForeground: Boolean, permission: com.programmesport.privacy.LocationPolicy.Permission) =
+        com.programmesport.privacy.LocationPolicy.decide(guidanceSessionActive, appInForeground, permission)
+    /** v6 — Surcouche GeoJSON d'un itinéraire pour MapLibre (tronçons, départ, arrivée, manœuvres). */
+    fun routeOverlay(route: RunningRoute, cancel: Cancellation = NEVER) = guarded(cancel) { com.programmesport.offline.RouteOverlay.geoJson(route).toString() }
 
     /** v5 — Magasin de cartes vectorielles PMTiles (ODbL, distinct des index de lieux), mêmes garanties que le magasin d'index (§12). */
     fun tileStorage(root: java.io.File) = com.programmesport.offline.TilePackStore(root)

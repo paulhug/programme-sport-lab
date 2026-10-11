@@ -196,3 +196,9 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Oracle indépendant : pmtiles Python 3.4.1. Façade/contrat **v5** (§12). STUDY-OFFLINE-TILES.md (licences, MapLibre, reste Work).
 - Tests à neuf : JVM 1 427 / 0 ; Robolectric 48 / 0 ; instrumentés compilés seulement.
 - Reprise : requalification Work (6a23db1, f8d689d, ce HEAD) ; aucun défaut ouvert.
+
+## G14 — style MapLibre, surcouche, relief, défauts vie privée (11/10/2026 ~22:05 Paris)
+- `docs/grok/maplibre/` : style v8 candidat (validé contre nos archives par MapStyleTest ; correction : `subclass` absent des tuiles tilemaker → cyclable = `bicycle=designated`), README polices/attribution, exemple GeoJSON run52 (`RouteOverlay`). `offline/MvtInspect` (lecture protobuf minimale).
+- STUDY-RELIEF-TILES.md (GLO-30, SRTM, RGE ALTI ; aucun téléchargement).
+- `privacy/PrivacyDefaults` : heures option B, LocationPolicy, ResumeSnapshotStore (TTL 7 j). Façade/contrat **v6** (§13) — défauts à confirmer.
+- Tests à neuf : JVM 1 434 / 0 ; Robolectric 48 / 0 ; instrumentés compilés seulement. Reprise : requalification Work ; confirmation des défauts vie privée ; mesure GLO-30 optionnelle.

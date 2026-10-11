@@ -1,4 +1,4 @@
-# Contrat d'intégration Work ← Outdoor (lab Grok) — version 5 (v1 inchangée, ajouts §9 à §12)
+# Contrat d'intégration Work ← Outdoor (lab Grok) — version 6 (v1 inchangée, ajouts §9 à §13)
 
 Candidat, **non adopté**. Work reste propriétaire du raccord Android, de la persistance, de la publication et du réseau.
 Aligné sur la branche Work `chatgpt/samsung-health-android-043` relue en lecture seule à `9ae6565` (11/10/2026 16:51 heure de Paris) :
@@ -135,3 +135,15 @@ Budgets (JVM hôte) : 253 km, 36 275 positions, 3,8–9,5 µs/position ; Robolec
 obligatoire, magasin distinct des index de lieux) ; `OutdoorFacade.tileCoverage(route, archives, zoom, marginM)` → `Outcome<TileCoverage.Result>`.
 `PmTiles` : `tile(z,x,y)` (octets MVT gzip tels que stockés), `has`, `zoomStats`, `metadataJson`, `warningsFr`. Erreurs : `PmTiles.Invalid`
 (jamais d'autre exception, fuzz 600). Archives ≤ 2 Go dans ce prototype (découpage par région au-delà). Voir STUDY-OFFLINE-TILES.md.
+
+## 13. v6 (11/10/2026, ~22:05 Paris) — défauts vie privée minimaux et réversibles ; surcouche carte
+**Ce sont des défauts techniques, en attente de confirmation du propriétaire et de Work, et de l'interface de consentement (Claude).**
+1. Heures GPS (option B) : `receivedTimesStore(root).put(routeId, IMPORTED_GPX, times)` seulement ; `RECORDED` refusé jusqu'à
+   validation Work ; local ; `deleteWithRoute(routeId)` à la suppression de l'itinéraire ; `deleteAll()` = retour à l'option A.
+2. Localisation : `locationDecision(sessionActive, foreground, permission)` : aucune position sans session de guidage lancée par la
+   personne ; arrière-plan seulement pendant une session active ; permission refusée → carte, itinéraires, import, analyse, couverture et
+   manœuvres restent disponibles (aucune de ces API ne prend de position, testé).
+3. Conservation : aucun historique de positions (LiveGuidance ne garde que la dernière position en mémoire) ; `resumeStore(root)` garde
+   UN instantané sans coordonnées, supprimé à l'arrivée, par `clear()`, s'il est illisible, ou après 7 jours (contrôle à la lecture,
+   horloge reculée → refus).
+`routeOverlay(route)` : GeoJSON RFC 7946 pour MapLibre (docs/grok/maplibre).

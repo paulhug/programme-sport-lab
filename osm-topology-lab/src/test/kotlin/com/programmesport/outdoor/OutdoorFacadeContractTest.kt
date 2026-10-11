@@ -120,7 +120,7 @@ class OutdoorFacadeContractTest {
     }
 
     @Test fun `exemple 6 (v2) - GPX tronque recupere, trace alignee, ecarts expliques`() {
-        assertEquals(5, OutdoorFacade.CONTRACT_VERSION)
+        assertEquals(6, OutdoorFacade.CONTRACT_VERSION)
         val cut = gpx.copyOf(gpx.size * 2 / 3)
         assertTrue(OutdoorFacade.importGpx(cut, at) is Outcome.Refused)
         val sal = (OutdoorFacade.salvageGpx(cut, at) as Outcome.Ok).value as com.programmesport.track.GpxSalvage.Outcome.Salvaged

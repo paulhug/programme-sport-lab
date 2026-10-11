@@ -29,6 +29,9 @@ Classes : **OK** = codé + testé moteur ; **PARTIEL** ; **ABSENT** ; **EXT** = 
 | Soleil | OK | SunlightWindows (Mistral, CE4 corrigé) | SunlightNightDepartureTest ; 1, W | — |
 | Stockage fiable | OK | PlaceIndexStore (GEO-STORE corrigés) | PlaceIndexStoreSecurityTest ; 1, 3 | Multi-processus : EXT (verrou Work) ; requalification Work en cours |
 | Fichiers hostiles | OK | GpxImport/Salvage, PlaceIndexStore | GpxAdversarialTest, PlaceIndexStoreSecurityTest ; 1, 3 | — |
-| Vie privée / permissions / licences | EXT + doc | attributions GeoNames/ODbL renvoyées ; heures GPS non stockées | PlaceIndexStoreTest (attribution) | Permissions de localisation, conservation : décisions propriétaire/Work |
+| Vie privée / permissions / licences | **OK moteur (défauts G14, à confirmer)** + EXT | privacy/PrivacyDefaults (heures option B, LocationPolicy, ResumeSnapshotStore 7 j) ; attributions ODbL/GeoNames/OpenMapTiles | PrivacyDefaultsTest (3) ; 1 | Confirmation propriétaire/Work ; interface de consentement Claude |
 
 Aucun élément ABSENT ni PARTIEL côté moteur après G13. Bancs : voir CLOSURE-MATRIX.md (+ `gradle :osm-topology-lab:test --tests '*LiveGuidanceTest*' -i`, ligne `NAV`).
+
+| Style carte et surcouche (G14) | OK (candidat visuel Claude) | docs/grok/maplibre/outdoor-style.json, RouteOverlay, MvtInspect | MapStyleTest (4) ; 1 | Claude : visuel ; Work : polices PBF, rendu |
+| Courbes / ombrage | Faisabilité documentée | STUDY-RELIEF-TILES.md | — | Non bloquant ; mesure GLO-30 possible |
