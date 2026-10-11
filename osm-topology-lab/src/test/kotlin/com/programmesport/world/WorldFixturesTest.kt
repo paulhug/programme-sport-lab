@@ -69,10 +69,11 @@ class WorldFixturesTest {
     private fun route(pts: List<GeoPoint>, name: String = "r", travel: TravelMode = TravelMode.WALK) = RunningRoute("w", name, pts.first(), pts,
         pts.zipWithNext().sumOf { RouteMath.distance(it.first, it.second) }, null, null, mode = RunMode.EASY, computedAt = 0, segments = listOf(pts), travel = travel, closed = false, imported = true)
 
-    private val all = listOf("takao", "tablemountain", "taveuni", "tromso", "greenwich", "lycabettus")
+    private val all = listOf("takao", "tablemountain", "taveuni", "tromso", "greenwich", "lycabettus",
+        "hongkong", "tongariro", "rio", "yosemite", "kathmandu", "amman", "adak")
 
     @Test
-    fun `six zones - topologie prouvee par noeuds, placee, ni bannie ni verte par defaut`() {
+    fun `treize zones, six continents - topologie prouvee par noeuds, placee, ni bannie ni verte par defaut`() {
         all.forEach { n ->
             val osm = OsmTopologyEvidence.parse(text(n))
             val (refs, geometry) = chain(n)
@@ -92,15 +93,15 @@ class WorldFixturesTest {
 
     @Test
     fun `noms non latins - conserves par GPX et GeoJSON, nom de fichier sans perte d acces`() {
-        listOf("takao" to "自然研究路1号路", "lycabettus" to "Χρύσανθου Σερρών").forEach { (n, name) ->
+        listOf("takao" to "自然研究路1号路", "lycabettus" to "Χρύσανθου Σερρών", "kathmandu" to "स्वयम्भू परिकर्मा", "amman" to "شارع صلاح الدين الأيوبي", "hongkong" to "石澳道 Shek O Road").forEach { (n, name) ->
             assertTrue(text(n).contains(name))
             val r = route(chain(n).second, name = "$name — trace <test> & \"essai\"")
             val gpx = RouteExport.export(r, ExportOptions())
             assertEquals(r.name, GpxImport.parse(gpx.bytes, 0).single().name)
             assertTrue(RouteExport.export(r, ExportOptions(format = ExportFormat.GEOJSON)).text.contains(name))
-            // Constat : le nom de fichier ASCII perd entièrement un nom non latin (« trace-test-essai.gpx »).
+            // ASCII (contrat) + empreinte du nom : deux noms non latins ne retombent plus sur le même fichier.
             println("WORLD fichier pour « $name » : ${gpx.fileName}")
-            assertTrue(gpx.fileName.endsWith(".gpx") && gpx.fileName.length > 4)
+            assertTrue(gpx.fileName, Regex("^[a-z0-9-]+-[0-9a-f]{6}\\.gpx$").matches(gpx.fileName))
         }
     }
 
@@ -161,5 +162,53 @@ class WorldFixturesTest {
             val m = IgnOsmMatcher.match(listOf(step), ways(n).map { IgnOsmMatcher.OsmWay(it.id, it.geometry, it.tags) }, france).single()
             assertEquals(n, IgnOsmMatcher.Kind.OUT_OF_COVERAGE, m.kind)
         }
+    }
+
+    private fun elevated2(n: String): RunningRoute {
+        val o = Json.parseToJsonElement(javaClass.getResource("/elevation/srtm30m-world-2-2026-10-11.json")!!.readText()).jsonObject["ways"]!!.jsonObject[n]!!.jsonObject
+        val w = ways(n).single { it.id == o["way"]!!.jsonPrimitive.long }
+        val e = o["elevations"]!!.jsonArray.map { it.jsonPrimitive.double }
+        assertEquals(w.geometry.size, e.size)
+        return route(w.geometry.zip(e) { p, h -> p.copy(elevation = h) })
+    }
+
+    @Test
+    fun `relief SRTM - Ameriques, Oceanie, Asie - escaliers raides de Yosemite, Tongariro mesure`() {
+        val mist = GradeSections.analyse(RouteProfile(RouteIndex(elevated2("yosemite"))))
+        val tongariro = GradeSections.analyse(RouteProfile(RouteIndex(elevated2("tongariro"))))
+        val hk = GradeSections.analyse(RouteProfile(RouteIndex(elevated2("hongkong"))))
+        val ktm = GradeSections.analyse(RouteProfile(RouteIndex(elevated2("kathmandu"))))
+        listOf("Mist Trail" to mist, "Tongariro" to tongariro, "Hong Kong" to hk, "Katmandou" to ktm).forEach { (n, g) ->
+            println("WORLD SRTM $n : ${"%.0f".format(g.analysedM)} m, maxUp ${g.maxUphillPercent} maxDown ${g.maxDownhillPercent}, sections ${g.sections.size}, couverture ${"%.2f".format(g.coverage)}")
+        }
+        // Mist Trail : 139 m de dénivelé (1 467 → 1 606) sur une voie d'escaliers : portion raide détectée.
+        assertTrue(mist.coverage > 0.9 && mist.sections.isNotEmpty())
+        assertTrue(tongariro.coverage > 0.9 && hk.coverage > 0.5)
+        // Katmandou : voie de ~100 m, plus courte que la fenêtre de pente : rien d'analysé, et c'est dit (pas de 0 %).
+        assertEquals(0.0, ktm.analysedM, 0.0)
+        assertTrue(ktm.maxUphillPercent == null)
+    }
+
+    @Test
+    fun `controles de tags mondiaux - escaliers de Yosemite, velo interdit au Tongariro`() {
+        val ref = java.time.LocalDate.of(2026, 10, 11)
+        val y = OsmTopologyEvidence.parse(text("yosemite")); val yr = listOf(OsmWayRef(850278013))
+        val yf = com.programmesport.topology.OsmTagChecks.check(y.assess(yr, TravelMode.WALK), yr, TravelMode.WALK, ref)
+        assertTrue(yf.toString(), yf.any { it.detail == "highway=steps" })
+        val t = OsmTopologyEvidence.parse(text("tongariro")); val tr = listOf(OsmWayRef(464603364))
+        val bike = t.assess(tr, TravelMode.BIKE)
+        val r = route(ways("tongariro").single { it.id == 464603364L }.geometry, travel = TravelMode.BIKE)
+        val a = SegmentConfidence().assess(SegmentConfidence.Input(r, SafetyMode(TravelMode.BIKE), listOf(OsmEvidencePlacement.place(bike, 0.0, RouteIndex(r).lengthM).placed)))
+        println("WORLD Tongariro vélo : ${a.segments.map { it.verdict }.distinct()}")
+        assertTrue(a.segments.any { it.verdict == SegmentVerdict.RESTRICTED || it.verdict == SegmentVerdict.INCOMPATIBLE })
+    }
+
+    @Test
+    fun `adak - longitudes ouest proches de 180, carte hors ligne possible, matcher sans faux repli`() {
+        val (_, g) = chain("adak")
+        assertTrue(g.all { it.lon in -176.7..-176.6 })
+        val r = route(g).let { it.copy(distanceM = maxOf(it.distanceM, 100.0)) }
+        val area = OfflineMapGeometry.area(r, 500)
+        assertTrue(area.west < -176.6 && area.east > area.west)
     }
 }
