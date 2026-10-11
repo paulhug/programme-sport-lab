@@ -25,6 +25,7 @@ import kotlinx.serialization.json.putJsonObject
  * - attribution par pack (licence CC BY 4.0 GeoNames, ODbL si pack OSM) toujours renvoyée avec les index ouverts.
  */
 class PlaceIndexStore(private val root: File, private val clock: () -> Instant = Instant::now) {
+    private val storeLock = StoreLock.of(root)
     data class PackMeta(val pack: String, val version: Int, val sha256: String, val bytes: Long, val dataDate: LocalDate,
                         val sourceSha256: String, val licence: String, val attributionFr: String)
     data class Entry(val active: PackMeta, val previous: PackMeta?)
@@ -80,7 +81,8 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
         else -> null
     }
 
-    @Synchronized fun readManifest(): ManifestRead {
+    fun readManifest(): ManifestRead = storeLock.with {
+        if (SafeFiles.isLink(manifestFile)) return ManifestRead(emptyMap(), emptyMap(), "Manifeste des index remplacé par un lien : ignoré, aucun index ouvert.")
         if (!manifestFile.isFile) return ManifestRead(emptyMap(), emptyMap(), null)
         val o = try { Json.parseToJsonElement(manifestFile.readText()).jsonObject } catch (e: Exception) {
             return ManifestRead(emptyMap(), emptyMap(), "Manifeste des index illisible : aucun index ouvert, réinstallation nécessaire.") }
@@ -108,7 +110,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     }
 
     /** Entrées VALIDES seulement (compatibilité) ; voir [readManifest] pour les entrées écartées. */
-    @Synchronized fun manifest(): Map<String, Entry> = readManifest().entries
+    fun manifest(): Map<String, Entry> = storeLock.with { readManifest().entries }
 
     private fun writeManifest(m: Map<String, Entry>, keepInvalid: Map<String, kotlinx.serialization.json.JsonElement> = readManifest().rawInvalid) {
         root.mkdirs()
@@ -122,15 +124,13 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
             putJsonObject("packs") { keepInvalid.filterKeys { it !in m }.forEach { (k, v) -> put(k, v) }
                 m.toSortedMap().forEach { (k, e) -> put(k, buildJsonObject { put("active", JsonObject.of(e.active)); e.previous?.let { put("previous", JsonObject.of(it)) } }) } }
         }
-        val tmp = File(root, "manifest.json.tmp")
-        tmp.outputStream().use { it.write(json.toString().toByteArray()); it.fd.sync() }
-        Files.move(tmp.toPath(), manifestFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        SafeFiles.writeAtomically(manifestFile, File(root, "manifest.json.tmp")) { it.write(json.toString().toByteArray()) }
     }
 
     private fun sha(f: File): String = MessageDigest.getInstance("SHA-256").let { md -> f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }; md.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }
 
     /** Installe un pack ; `expected` vient du catalogue (empreinte, version, date…). Atomique : succès complet ou aucun changement. */
-    @Synchronized fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 200L shl 20): Install {
+    fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 200L shl 20): Install = storeLock.with {
         require(PACK_NAME.matches(expected.pack)) { "Nom de pack invalide" }
         val read = readManifest()
         if (read.schemaErrorFr != null) return Install.Rejected(read.schemaErrorFr + " Installation refusée pour ne pas écraser le manifeste.")
@@ -143,7 +143,8 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
         val tmp = File(dir, "${expected.version}.gnx.part")
         try {
             var n = 0L
-            tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val r = data.read(b); if (r < 0) break; n += r; if (n > maxBytes) return Install.Rejected("Pack trop volumineux (> $maxBytes octets)"); o.write(b, 0, r) }; o.fd.sync() }
+            SafeFiles.createFresh(tmp).use { ch -> val o = java.nio.channels.Channels.newOutputStream(ch); val b = ByteArray(1 shl 16)
+                while (true) { val r = data.read(b); if (r < 0) break; n += r; if (n > maxBytes) return Install.Rejected("Pack trop volumineux (> $maxBytes octets)"); o.write(b, 0, r) }; o.flush(); ch.force(true) }
             if (n != expected.bytes) return Install.Rejected("Taille $n ≠ ${expected.bytes} annoncée")
             val h = sha(tmp); if (h != expected.sha256) return Install.Rejected("Empreinte SHA-256 différente : pack refusé")
             try { GeoNamesIndex.map(tmp) } catch (e: Exception) { return Install.Rejected("Index illisible : ${e.message}") }
@@ -157,7 +158,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     }
 
     /** Revient à la version précédente si elle est encore intacte. */
-    @Synchronized fun rollback(pack: String): Boolean {
+    fun rollback(pack: String): Boolean = storeLock.with {
         val m = manifest().toMutableMap(); val e = m[pack] ?: return false; val prev = e.previous ?: return false
         val f = packFile(prev) ?: return false; if (!f.isFile || sha(f) != prev.sha256) return false
         val old = packFile(e.active)
@@ -173,8 +174,8 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
      * Sûr avec ce magasin : une installation écrit un fichier temporaire puis RENOMME (nouvel inode) ; une purge supprime
      * le chemin, la projection déjà ouverte reste lisible (POSIX/Android) jusqu'à libération.
      */
-    @Synchronized fun open(verify: Boolean = true, mapped: Boolean = false): Opened {
-        File(root, "manifest.json.tmp").delete()
+    fun open(verify: Boolean = true, mapped: Boolean = false): Opened = storeLock.with {
+        Files.deleteIfExists(File(root, "manifest.json.tmp").toPath())
         // Restes d'une installation interrompue : fichiers « .part » confinés supprimés.
         packsRoot.listFiles()?.filter { it.isDirectory && !Files.isSymbolicLink(it.toPath()) }?.forEach { d -> d.listFiles()?.filter { it.name.endsWith(".gnx.part") }?.forEach(::safeDelete) }
         val idx = linkedMapOf<String, GeoNamesIndex>(); val health = linkedMapOf<String, Health>(); val notes = mutableListOf<String>()

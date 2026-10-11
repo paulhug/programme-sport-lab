@@ -33,7 +33,7 @@ import java.time.Instant
  */
 object OutdoorFacade {
     /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 6
+    const val CONTRACT_VERSION = 7
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>

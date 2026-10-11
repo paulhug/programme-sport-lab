@@ -147,3 +147,10 @@ obligatoire, magasin distinct des index de lieux) ; `OutdoorFacade.tileCoverage(
    UN instantané sans coordonnées, supprimé à l'arrivée, par `clear()`, s'il est illisible, ou après 7 jours (contrôle à la lecture,
    horloge reculée → refus).
 `routeOverlay(route)` : GeoJSON RFC 7946 pour MapLibre (docs/grok/maplibre).
+
+## 14. v7 (11/10/2026, ~22:35 Paris) — préqualification famille 6
+- `LiveGuidance.Alert.REJOINED` (NOUVELLE valeur ; un `when` exhaustif côté Work doit l'ajouter) : retour sur l'itinéraire ailleurs que la dernière position (raccourci, demi-tour long), confirmé par 3 positions cohérentes. Avant v7, le guidage restait `OFF_ROUTE` pour toujours (D-NAV-01).
+- `Update.alongM` est désormais la position VRAIE sur l'itinéraire : elle peut reculer lors d'un demi-tour réel (D-NAV-02). Avant v7 elle était bloquée au maximum atteint et l'état passait `OFF_ROUTE` alors que la personne était sur le tracé. `movingM` n'inclut jamais un raccourci.
+- `LiveGuidance.Fix.toString()` ne contient plus de coordonnées (D-PRIV-01).
+- `PlaceIndexStore`, `TilePackStore` : verrou de dossier (`root/.lock`, entre instances d'un processus ET entre processus) ; plusieurs instances sur un même dossier ne perdent plus d'installation (D-STORE-04). Fichiers temporaires toujours créés neufs, sans suivre de lien (GEO-STORE-04, signalé par Work) ; un manifeste remplacé par un lien est ignoré (erreur de schéma typée). Mêmes garanties pour `ReceivedTimesStore` et `ResumeSnapshotStore`.
+- Aucune autre signature modifiée. Les défauts vie privée v6 restent des propositions non approuvées.

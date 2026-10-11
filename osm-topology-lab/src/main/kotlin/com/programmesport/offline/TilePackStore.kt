@@ -21,6 +21,7 @@ import kotlinx.serialization.json.putJsonObject
  * → purge. Licence/attribution ODbL portées PAR PACK et jamais mélangées avec GeoNames/IGN (magasin distinct).
  */
 class TilePackStore(private val root: File) {
+    private val storeLock = com.programmesport.place.StoreLock.of(root)
     data class PackMeta(val pack: String, val version: Int, val sha256: String, val bytes: Long, val dataDate: LocalDate,
                         val licence: String, val attributionFr: String, val schema: String)
     enum class Health { OK, MISSING, CORRUPT, UNREADABLE, INVALID_ENTRY }
@@ -46,7 +47,8 @@ class TilePackStore(private val root: File) {
         if (c.parentFile?.parentFile == base && !Files.isSymbolicLink(f.parentFile.toPath())) c.delete()
     }
 
-    @Synchronized fun readManifest(): ManifestRead {
+    fun readManifest(): ManifestRead = storeLock.with {
+        if (com.programmesport.place.SafeFiles.isLink(manifestFile)) return ManifestRead(emptyMap(), emptyMap(), "Manifeste des cartes remplacé par un lien : ignoré.")
         if (!manifestFile.isFile) return ManifestRead(emptyMap(), emptyMap(), null)
         val o = try { Json.parseToJsonElement(manifestFile.readText()).jsonObject } catch (e: Exception) { return ManifestRead(emptyMap(), emptyMap(), "Manifeste des cartes illisible : aucune carte ouverte.") }
         val packs = o["packs"] as? JsonObject
@@ -68,12 +70,10 @@ class TilePackStore(private val root: File) {
             put("dataDate", p.dataDate.toString()); put("licence", p.licence); put("attributionFr", p.attributionFr); put("schema", p.schema) }
         val json = buildJsonObject { put("format", FORMAT); putJsonObject("packs") { keep.filterKeys { it !in m }.forEach { (k, v) -> put(k, v) }
             m.toSortedMap().forEach { (k, e) -> put(k, buildJsonObject { put("active", of(e.active)); e.previous?.let { put("previous", of(it)) } }) } } }
-        root.mkdirs(); val tmp = File(root, "manifest.json.tmp")
-        tmp.outputStream().use { it.write(json.toString().toByteArray()); it.fd.sync() }
-        Files.move(tmp.toPath(), manifestFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        root.mkdirs(); com.programmesport.place.SafeFiles.writeAtomically(manifestFile, File(root, "manifest.json.tmp")) { it.write(json.toString().toByteArray()) }
     }
 
-    @Synchronized fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 2L shl 30): Install {
+    fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 2L shl 30): Install = storeLock.with {
         if (!NAME.matches(expected.pack)) return Install.Rejected("Nom de pack invalide")
         if (!expected.licence.contains("ODbL") || !expected.attributionFr.contains("OpenStreetMap")) return Install.Rejected("Licence/attribution OSM (ODbL) obligatoire pour un pack de tuiles OSM.")
         val read = readManifest()
@@ -87,8 +87,9 @@ class TilePackStore(private val root: File) {
         val tmp = File(dir, "${expected.version}.pmtiles.part")
         try {
             val md = MessageDigest.getInstance("SHA-256"); var n = 0L
-            tmp.outputStream().use { o -> val b = ByteArray(1 shl 16); while (true) { val r = data.read(b); if (r < 0) break; n += r
-                if (n > maxBytes) return Install.Rejected("Pack trop volumineux"); md.update(b, 0, r); o.write(b, 0, r) }; o.fd.sync() }
+            com.programmesport.place.SafeFiles.createFresh(tmp).use { ch -> val o = java.nio.channels.Channels.newOutputStream(ch); val b = ByteArray(1 shl 16)
+                while (true) { val r = data.read(b); if (r < 0) break; n += r
+                if (n > maxBytes) return Install.Rejected("Pack trop volumineux"); md.update(b, 0, r); o.write(b, 0, r) }; o.flush(); ch.force(true) }
             if (n != expected.bytes) return Install.Rejected("Taille $n ≠ ${expected.bytes} annoncée")
             if (md.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } != expected.sha256) return Install.Rejected("Empreinte SHA-256 différente : pack refusé")
             try { PmTiles.open(tmp) } catch (e: PmTiles.Invalid) { return Install.Rejected("Archive PMTiles invalide : ${e.message}") }
@@ -99,14 +100,14 @@ class TilePackStore(private val root: File) {
         } finally { tmp.delete() }
     }
 
-    @Synchronized fun rollback(pack: String): Boolean {
+    fun rollback(pack: String): Boolean = storeLock.with {
         val read = readManifest(); val e = read.entries[pack] ?: return false; val prev = e.previous ?: return false
         val f = packFile(prev) ?: return false; if (!f.isFile || sha(f) != prev.sha256) return false
         val old = packFile(e.active); writeManifest(read.entries + (pack to Entry(prev, null)), read.raw); if (old != f) safeDelete(old); return true
     }
 
-    @Synchronized fun open(verify: Boolean = true): Opened {
-        File(root, "manifest.json.tmp").delete()
+    fun open(verify: Boolean = true): Opened = storeLock.with {
+        Files.deleteIfExists(File(root, "manifest.json.tmp").toPath())
         packsRoot.listFiles()?.filter { it.isDirectory && !Files.isSymbolicLink(it.toPath()) }?.forEach { d -> d.listFiles()?.filter { it.name.endsWith(".pmtiles.part") }?.forEach(::safeDelete) }
         val read = readManifest(); val arch = linkedMapOf<String, PmTiles>(); val health = linkedMapOf<String, Health>(); val notes = mutableListOf<String>()
         read.schemaErrorFr?.let { notes += it }

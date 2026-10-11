@@ -53,7 +53,7 @@ class LiveGuidanceTest {
     @Test fun `circuit 3 tours - progression continue, arrivee seulement au 3e passage`() {
         val lap = circle(44.65, 6.78, 400.0); val r = route(lap + lap.drop(1) + lap.drop(1)); val L = RouteIndex(r).lengthM
         val u = run(LiveGuidance(r), ride(r))
-        val al = u.mapNotNull { it.alongM }; assertTrue(al.zipWithNext().all { (a, b) -> b >= a })
+        val al = u.mapNotNull { it.alongM }; assertTrue("aucun recul au-delà du bruit", al.zipWithNext().all { (a, b) -> b >= a - 20 })
         assertEquals(L, al.last(), 40.0)
         assertTrue("pas d'arrivée au 1er passage", u.indexOfFirst { it.state == State.FINISHED } > u.size - 8)
         assertTrue(u.none { Alert.OFF_ROUTE in it.alerts })

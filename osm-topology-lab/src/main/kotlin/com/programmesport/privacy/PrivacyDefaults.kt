@@ -42,15 +42,14 @@ class ReceivedTimesStore(private val root: File) {
         val f = file(routeId); f.parentFile.mkdirs()
         if (Files.isSymbolicLink(f.parentFile.toPath())) return Put.Refused("Dossier non sûr.")
         val json = buildJsonObject { put("v", 1); put("times", buildJsonArray { times.forEach { add(JsonPrimitive(it?.toEpochMilli())) } }) }
-        val tmp = File(f.parentFile, f.name + ".tmp"); tmp.outputStream().use { it.write(json.toString().toByteArray()); it.fd.sync() }
-        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); return Put.Stored
+        com.programmesport.place.SafeFiles.writeAtomically(f, File(f.parentFile, f.name + ".tmp")) { it.write(json.toString().toByteArray()) }; return Put.Stored
     }
-    @Synchronized fun get(routeId: String): List<Instant?>? = file(routeId).takeIf { it.isFile }?.let { f ->
+    @Synchronized fun get(routeId: String): List<Instant?>? = file(routeId).takeIf { it.isFile && !Files.isSymbolicLink(it.toPath()) }?.let { f ->
         runCatching { Json.parseToJsonElement(f.readText()).jsonObject["times"]!!.jsonArray.map { (it as? JsonPrimitive)?.content?.toLongOrNull()?.let(Instant::ofEpochMilli) } }.getOrNull() }
     /** À appeler quand l'itinéraire est supprimé : les heures partent avec lui. */
-    @Synchronized fun deleteWithRoute(routeId: String): Boolean = file(routeId).delete()
+    @Synchronized fun deleteWithRoute(routeId: String): Boolean = Files.deleteIfExists(file(routeId).toPath())
     /** Retour arrière complet de l'option B (passage à A) : tout effacer. */
-    @Synchronized fun deleteAll() { File(root, "times").listFiles()?.filter { it.name.endsWith(".json") || it.name.endsWith(".tmp") }?.forEach { it.delete() } }
+    @Synchronized fun deleteAll() { File(root, "times").listFiles()?.filter { it.name.endsWith(".json") || it.name.endsWith(".tmp") }?.forEach { Files.deleteIfExists(it.toPath()) } }
 }
 
 /** (2) Localisation : précise seulement pendant une session de guidage lancée par la personne ; jamais en arrière-plan sans session. */
@@ -76,12 +75,12 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
         val json = buildJsonObject { put("v", 1); put("savedAt", clock().toEpochMilli()); put("routeKey", s.routeKey); s.alongM?.let { put("alongM", it) }
             put("state", s.state.name); put("movingMs", s.movingMs); put("movingM", s.movingM); s.lastTimeMs?.let { put("lastTimeMs", it) }
             put("reached", buildJsonArray { s.reachedWaypoints.sorted().forEach { add(JsonPrimitive(it)) } }) }
-        val tmp = File(root, "resume.json.tmp"); tmp.outputStream().use { it.write(json.toString().toByteArray()); it.fd.sync() }
-        Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        com.programmesport.place.SafeFiles.writeAtomically(f, File(root, "resume.json.tmp")) { it.write(json.toString().toByteArray()) }
     }
 
     /** Instantané encore valide, sinon null (expiré, illisible : supprimé). */
     @Synchronized fun load(): LiveGuidance.Snapshot? {
+        if (Files.isSymbolicLink(f.toPath())) { clear(); return null }
         if (!f.isFile) return null
         val o = runCatching { Json.parseToJsonElement(f.readText()).jsonObject }.getOrNull() ?: run { clear(); return null }
         return runCatching {
@@ -93,5 +92,5 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
         }.getOrElse { clear(); null }
     }
     /** Fin de sortie (arrivée, abandon) : rien ne reste. */
-    @Synchronized fun clear() { f.delete(); File(root, "resume.json.tmp").delete() }
+    @Synchronized fun clear() { Files.deleteIfExists(f.toPath()); Files.deleteIfExists(File(root, "resume.json.tmp").toPath()) }
 }

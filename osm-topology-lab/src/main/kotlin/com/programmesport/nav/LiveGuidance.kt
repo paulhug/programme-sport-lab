@@ -27,11 +27,16 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
                        val pauseRadiusM: Double = 15.0, val pauseAfterS: Long = 60, val resumeM: Double = 25.0,
                        val etaMinMovingM: Double = 500.0, val etaMinMovingS: Long = 120, val turnMinDeg: Double = 35.0, val finishM: Double = 30.0,
                        val plannedSpeedMps: Double? = null)
-    data class Fix(val lat: Double, val lon: Double, val timeMs: Long, val accuracyM: Double? = null)
+    data class Fix(val lat: Double, val lon: Double, val timeMs: Long, val accuracyM: Double? = null) {
+        /** Jamais de coordonnées dans les journaux ni les messages d'erreur (D-PRIV-01). */
+        override fun toString() = "Fix(timeMs=$timeMs, accuracyM=$accuracyM, position=<masquée>)"
+    }
     enum class State { WAITING_START, ON_ROUTE, OFF_ROUTE, PAUSED, FINISHED }
     enum class ManeuverKind { SLIGHT_LEFT, LEFT, SHARP_LEFT, SLIGHT_RIGHT, RIGHT, SHARP_RIGHT, U_TURN, WAYPOINT, LEG_GAP, FINISH }
     data class Maneuver(val atM: Double, val kind: ManeuverKind, val angleDeg: Double? = null, val label: String? = null)
-    enum class Alert { OFF_ROUTE, BACK_ON_ROUTE, PAUSED, RESUMED, WAYPOINT_REACHED, FINISHED, FIX_IGNORED_LOW_ACCURACY, FIX_IGNORED_TIME, FIX_IGNORED_INVALID, JUMP_REJECTED }
+    enum class Alert { OFF_ROUTE, BACK_ON_ROUTE, PAUSED, RESUMED, WAYPOINT_REACHED, FINISHED, FIX_IGNORED_LOW_ACCURACY, FIX_IGNORED_TIME, FIX_IGNORED_INVALID, JUMP_REJECTED,
+        /** v7 : retour sur l'itinéraire AILLEURS que la dernière position (raccourci, demi-tour, reprise plus loin), confirmé par 3 positions cohérentes. */
+        REJOINED }
     enum class EtaSource { MEASURED, PLANNED_SPEED }
     data class Eta(val seconds: Long, val source: EtaSource)
     data class ReturnToStart(val backAlongRouteM: Double, val forwardLoopM: Double?, val straightLineM: Double, val recommendFr: String)
@@ -54,6 +59,7 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
     private var anchor: GeoPoint? = null; private var anchorTime: Long? = null
     private var movingMs = 0L; private var movingM = 0.0
     private val reached = HashSet<String>()
+    private val reacq = ArrayList<Double>()
 
     fun snapshot() = Snapshot(routeKey(route), along, state, movingMs, movingM, lastTime, reached.toSet())
 
@@ -84,28 +90,50 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
         val chosen: RouteIndex.RoutePosition? = if (prev == null) cands.filter { it.offsetM <= tol }.minByOrNull { it.distanceM }
         else {
             val maxAdv = options.maxSpeedMps * dtS + tol + 50.0
-            cands.filter { it.distanceM >= prev - options.backtrackM && it.distanceM <= prev + maxAdv }.minWithOrNull(compareBy({ it.offsetM }, { abs(it.distanceM - prev) }))
+            val win = cands.filter { it.distanceM >= prev - options.backtrackM && it.distanceM <= prev + maxAdv }
+            val best = win.minOfOrNull { it.offsetM }
+            // Passages quasi aussi proches (aller-retour, croisement) : on préfère continuer dans le sens du parcours ;
+            // un recul n'est retenu que s'il n'existe aucun passage vers l'avant (demi-tour réel, D-NAV-02).
+            val near = if (best == null) emptyList() else win.filter { it.offsetM <= best + maxOf(8.0, acc) }
+            near.filter { it.distanceM >= prev - 3.0 }.minByOrNull { it.distanceM - prev } ?: near.maxByOrNull { it.distanceM }
         }
-        val offset = chosen?.offsetM ?: nearestOffset(p)
+        var rejoined = false
+        // Ré-accrochage (D-NAV-01/02) : sur la géométrie mais hors de la fenêtre de continuité (raccourci, demi-tour long).
+        var picked = chosen
+        if (prev != null && picked == null) {
+            val onRoute = cands.filter { it.offsetM <= tol }
+            if (onRoute.isEmpty()) reacq.clear() else {
+                val ref = reacq.lastOrNull() ?: prev
+                val c = onRoute.minBy { abs(it.distanceM - ref) }
+                val step = options.maxSpeedMps * dtS + tol + 50.0
+                if (reacq.isNotEmpty() && abs(c.distanceM - reacq.last()) > step) reacq.clear()
+                reacq += c.distanceM
+                if (reacq.size >= 3) { picked = c; rejoined = true; reacq.clear() }
+            }
+        } else reacq.clear()
+        val chosenFinal = picked
+        val offset = chosenFinal?.offsetM ?: nearestOffset(p)
         if (prev == null) {
-            if (chosen == null) { lastTime = f.timeMs; return out(alerts, offset) }
+            if (chosenFinal == null) { lastTime = f.timeMs; return out(alerts, offset) }
             state = State.ON_ROUTE; lastProgressTime = f.timeMs
         }
         // Hystérésis hors itinéraire (seuils élargis par la précision).
         val enter = options.offEnterM + acc; val exit = options.offExitM + acc / 2
-        if (chosen == null || chosen.offsetM > enter) {
+        if (chosenFinal == null || chosenFinal.offsetM > enter) {
             offCount++; if (offSince == null) offSince = f.timeMs
             if (state == State.ON_ROUTE && offCount >= options.offEnterFixes && f.timeMs - offSince!! >= options.offEnterS * 1000) { state = State.OFF_ROUTE; alerts += Alert.OFF_ROUTE }
-            if (cands.isNotEmpty() && chosen == null && prev != null && cands.any { it.offsetM <= tol }) alerts += Alert.JUMP_REJECTED
-        } else if (chosen.offsetM <= exit) {
+            if (cands.isNotEmpty() && chosenFinal == null && prev != null && cands.any { it.offsetM <= tol }) alerts += Alert.JUMP_REJECTED
+        } else if (chosenFinal.offsetM <= exit) {
             if (state == State.OFF_ROUTE) { state = State.ON_ROUTE; alerts += Alert.BACK_ON_ROUTE }
             offCount = 0; offSince = null
         }
         // Progression : seulement sur l'itinéraire (offset ≤ seuil d'entrée), jamais en arrière de plus de backtrackM.
-        if (chosen != null && chosen.offsetM <= enter) {
-            val np = chosen.distanceM
-            if (prev != null && np > prev && state != State.PAUSED && lt != null) { movingM += np - prev }
-            along = if (prev == null) np else maxOf(np, prev)
+        if (chosenFinal != null && chosenFinal.offsetM <= enter) {
+            val np = chosenFinal.distanceM
+            if (prev != null && np > prev && !rejoined && state != State.PAUSED && lt != null) { movingM += np - prev }
+            // Position VRAIE sur l'itinéraire (peut reculer : demi-tour réel, D-NAV-02) ; un recul de bruit reste < backtrackM.
+            along = np
+            if (rejoined) alerts += Alert.REJOINED
         }
         if (state != State.PAUSED && lt != null && dtS < 300) movingMs += f.timeMs - lt
         val cur = along
