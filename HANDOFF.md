@@ -16,6 +16,25 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 16 — `84422c0a9e784c3a8af878caef048d689d8269c2` : SportDecisions — faits métier structurés pour l'Experience (dépendance Claude CW-ENGINES-001)
+
+- HEAD réel : `84422c0a9e784c3a8af878caef048d689d8269c2` sur `mistral/sport-2027`.
+- Manque métier démontré (contrat Claude ENGINES-FOR-EXPERIENCE-2027 §2, lu depuis la branche Claude en lecture seule) : les raisons du moteur sont du texte libre, les nombres des ajustements noyés dans les phrases, la nature des faits non dite, l'après-séance et la péremption absents.
+- Code : `SportDecisions.kt` — `SessionDecision` conforme au contrat candidat : par dose, la **cause** déduite UNIQUEMENT des mécanismes réels (adjustment→PROGRESSION/REDUCTION/RETURN_AFTER_GAP/RESTORE avec percent/step/gapDays ; calibration→CALIBRATION ; restriction→PAIN_PROTECTION avec faits de douleur datés ; sinon **UNKNOWN, jamais une cause plausible**) ; `Dose` en nombres (charge avec convention ou « poids du corps ») ; `baseline`+`baselineAt` (référence datée) ; `evidence` (faits du journal identifiés et datés) ; `confidence` limitée par des **faits** (exposition récente, technique confirmée) ; `wouldChange` (déclencheurs réels → effet) ; `feedback` (seules les questions nécessaires : RIR par série si reps+RIR cible, douleur) ; `inputsDigest` (empreinte des entrées : même empreinte = décision interchangeable ; différente = périmée).
+- Défaut réel trouvé par contre-test et corrigé : le digest initial n'incluait pas la distance/durée au niveau de l'activité — une correction de footing ne périmait PAS la décision. Corrigé (sport, duration, distanceM hashés). Deuxième découverte documentée : `easy_run` est un plan calibration (cause CALIBRATION correcte, test ajusté).
+- Contre-tests (8 verts) : UNKNOWN par défaut (jamais de cause plausible) ; PROGRESSION avec nombres et baseline datée ; PAIN_PROTECTION avec faits cités ; CALIBRATION + confiance limitée dite ; confiance seulement limitée par des faits ; déterminisme de l'empreinte + péremption après correction ET après nouvelle activité ; feedback uniquement les questions nécessaires ; déclencheurs structurés.
+- Preuve : JVM 1 123 tests engine-core, 0 échec (8 nouveaux) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Claude : ces faits alimentent son `DecisionExplainer` tel quel (il rédige, le moteur fournit les nombres et les causes) ; `EvidenceKind` réduit le « UNSPECIFIED » de son adaptateur LegacyDecisions. Pour Work : `SessionDecision` sérialisable, l'empreinte permet de rejeter une décision recalculée après correction sans re-inspection profonde.
+
+### Checkpoint 15 — `14508ebb` : contre-épreuves d'adjacence et de bornes (cycle annoncé au HANDOFF)
+
+- HEAD réel : `14508ebb` sur `mistral/sport-2027`.
+- Manques démontrés sur HEAD avant correction : les transitions n'étaient vérifiées que sur l'existence des phases (une transition 2→1 ou 1→3 passait) ; `PhaseMetrics` n'avait AUCUNE borne (durée nulle, vitesse NaN, distance négative acceptées).
+- Code : `MultisportContract` — transitions **strictement adjacentes** (ordre N→N+1 ; inversion, saut de phase, doublon, phase inexistante refusés avec message précis) ; bornes de plausibilité sur toutes les métriques (positives, finies) ; `declaredDistanceM` ajouté **distinct** de `distanceM` mesuré (alignement GEO-CONTRACT Grok : « une distance déclarée n'est pas une distance mesurée »), label distinguant « mesurés »/« annoncés ».
+- Contrat Grok relu (GEO-CONTRACT-MISTRAL, branche grok en lecture seule) et rapproché : phases/ordre/disciplines/transitions-si-saisies/natation jamais sûre/jeton de publication concordants ; l'écart réel (mesuré vs annoncé) est corrigé côté SPORT.
+- Contre-tests (8 verts) : inversion refusée ; saut refusé ; doublon refusé ; phase inexistante refusée ; 12 métriques invalides refusées (nulles, négatives, NaN, infini) ; mesuré vs annoncé coexistent et sont distingués ; ordre des phases conservé après correction (journal) ; inconnu/mesuré/déclaré jamais confondus.
+- Preuve : JVM 1 115 tests engine-core, 0 échec (8 nouveaux), Robolectric 17 verts.
+
 ### Checkpoint 14 — `47a23eb7b8254a7ad84f54bef0c923df04de7dd0` (11/10/2026) : BikeReferences — références vélo fondées (lacune n°2)
 
 - HEAD réel : `47a23eb7b8254a7ad84f54bef0c923df04de7dd0` sur `mistral/sport-2027`, arbre propre, push vérifié.
