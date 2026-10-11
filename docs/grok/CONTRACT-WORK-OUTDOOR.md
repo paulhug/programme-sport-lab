@@ -1,4 +1,4 @@
-# Contrat d'intégration Work ← Outdoor (lab Grok) — version 1
+# Contrat d'intégration Work ← Outdoor (lab Grok) — version 2 (v1 inchangée, ajouts §9)
 
 Candidat, **non adopté**. Work reste propriétaire du raccord Android, de la persistance, de la publication et du réseau.
 Aligné sur la branche Work `chatgpt/samsung-health-android-043` relue en lecture seule à `9ae6565` (11/10/2026 16:51 heure de Paris) :
@@ -87,3 +87,15 @@ Contre-épreuves Work : `review/WorkCounterexamplesTest.kt` (CE1–CE3 corrigés
 | Adoption de la façade, migration éventuelle (sidecar heures GPX, modèle multisport persistant) | Work |
 | Mesures Galaxy (cache froid des index projetés, pic de tas pipeline 20 000 pts) | Work + propriétaire |
 | Présentation des `codes` (MESSAGES-CLAUDE.md) | Claude (indisponible) |
+
+## 9. Ajouts v2 (11/10/2026, ~20:15 Paris) — itinéraires complexes et traces observées
+
+| Fonction | Sortie | Règles |
+|---|---|---|
+| `salvageGpx(bytes, at)` | `Intact(routes)` / `Salvaged(routes, loss, rebuiltGpx)` / `Unrecoverable(reasonFr)` | seulement des points lus en entier avec coordonnées valides ; tronçon coupé à chaque point écarté (aucune ligne inventée) ; rien après la 1re erreur XML ; DTD et UTF-8 invalide refusés ; relu par le vrai `GpxImport`. **À proposer à la personne**, l'original reste stocké par Work. |
+| `alignTrack(planned, observed)` | `alongM` par point (null = hors itinéraire), événements `OFF_ROUTE`/`SKIPPED`/`BACKTRACK`/`AMBIGUOUS_START`, `coveredFraction` | continuité le long du parcours : au 3e tour d'un circuit → 3e tour (l'appel naïf `RouteIndex.locate` sans indice se trompe sur > 90 % des points, démontré) ; aller-retour, huit, ±180°, pause longue au passage de tour. 210 km / 8 400 points : 160 ms (JVM). |
+| `explainDistance(planned, observed?, declared?)` | longueurs 2D/3D planifiées et observées, part du bruit (lissage déclaré), sensibilité à l'échantillonnage, mètres hors itinéraire et planifiés sautés, textes FR | composantes **mesurées**, null si non mesurables (pas d'altitude → 3D inconnue) ; aucune constante de correction. |
+
+Limites connues : une très longue portion hors itinéraire élargit la fenêtre de continuité (3 × distance parcourue) — au retour,
+un tour suivant pourrait être plus proche de l'attendu ; signalé par `SKIPPED`, jamais caché. Pas d'heures utilisées pour
+l'alignement (v3 possible si Work adopte le sidecar des heures reçues).

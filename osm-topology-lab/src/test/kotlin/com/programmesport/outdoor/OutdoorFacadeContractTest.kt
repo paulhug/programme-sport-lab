@@ -118,4 +118,17 @@ class OutdoorFacadeContractTest {
         val a3 = alloc("analyse run52") { OutdoorFacade.analyse(OutdoorPipeline.Input(gpx, at, Source.DEM_IGN_RGE_ALTI, travel = TravelMode.WALK)) as Outcome.Ok }
         assertTrue(a1 > 0 && a2 > 0 && a3 > 0)
     }
+
+    @Test fun `exemple 6 (v2) - GPX tronque recupere, trace alignee, ecarts expliques`() {
+        assertEquals(2, OutdoorFacade.CONTRACT_VERSION)
+        val cut = gpx.copyOf(gpx.size * 2 / 3)
+        assertTrue(OutdoorFacade.importGpx(cut, at) is Outcome.Refused)
+        val sal = (OutdoorFacade.salvageGpx(cut, at) as Outcome.Ok).value as com.programmesport.track.GpxSalvage.Outcome.Salvaged
+        assertTrue(sal.loss.truncatedAtLine != null && sal.loss.pointsKept in 10 until trek.points.size)
+        val obs = sal.routes.flatMap { it.points }
+        val al = (OutdoorFacade.alignTrack(trek, obs) as Outcome.Ok).value
+        assertTrue(al.coveredFraction in 0.3..0.8)
+        val ex = (OutdoorFacade.explainDistance(trek, obs, 7956.0) as Outcome.Ok).value
+        assertTrue(ex.planned3dM!! > ex.planned2dM && ex.explanationsFr.isNotEmpty())
+    }
 }

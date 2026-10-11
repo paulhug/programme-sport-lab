@@ -32,7 +32,8 @@ import java.time.Instant
  * - limites : GPX ≤ [GpxImport.MAX_BYTES] octets, ≤ 50 traces, ≤ 20 000 points (mêmes bornes que `GpxImport` produit).
  */
 object OutdoorFacade {
-    const val CONTRACT_VERSION = 1
+    /** v2 (additive, v1 inchangée) : salvageGpx, alignTrack, explainDistance. */
+    const val CONTRACT_VERSION = 2
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -85,6 +86,22 @@ object OutdoorFacade {
         val opened = PlaceIndexStore(storeRoot).open(verify = true, mapped = mapped)
         return WorldPlaceSearch(opened.indexes.values.toList(), ign, addressPacks) to opened
     }
+
+    /**
+     * v2 — Récupération proposée d'un GPX refusé par [importGpx] : points valides seulement, tronçon coupé à chaque point
+     * écarté, rapport de pertes. Le fichier ORIGINAL reste celui de la personne (Work le conserve tel quel) ; à proposer,
+     * jamais appliquer en silence.
+     */
+    fun salvageGpx(bytes: ByteArray, importedAt: Instant, cancel: Cancellation = NEVER) =
+        guarded(cancel) { com.programmesport.track.GpxSalvage.salvage(bytes, importedAt.toEpochMilli()) }
+
+    /** v2 — Alignement par continuité d'une trace observée sur l'itinéraire (circuits à tours, allers-retours, huit). */
+    fun alignTrack(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>, cancel: Cancellation = NEVER) =
+        guarded(cancel) { com.programmesport.track.TrackAlignment.align(planned, observed) }
+
+    /** v2 — Écarts planifié / calculé / observé expliqués par composantes mesurées. */
+    fun explainDistance(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>?, declaredM: Double? = null, cancel: Cancellation = NEVER) =
+        guarded(cancel) { com.programmesport.track.DistanceExplain.explain(planned, observed, declaredM) }
 
     /** Clés stables (indépendantes de la locale) pour cache/persistance Work. */
     fun requestFingerprint(r: RouteFreshness.Request): String = RouteFreshness.fingerprint(r)

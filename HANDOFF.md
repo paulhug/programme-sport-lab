@@ -163,3 +163,14 @@ Départ de nuit : arrivée de jour seulement après le prochain lever et avant l
 test de revue DÉFAUT → CORRIGÉ ; `SunlightNightDepartureTest` (6 cas, oracle NOAA 600 tirages, polaire, sud, ±180°, heure d'été,
 traversée du lever). **Tests** : JVM 1 376 / 0 échec (niveau 1, frais) ; Robolectric 42 / 0 échec (niveau 3) ; instrumentés
 compilés seulement. **Reprise** : aucun item lab ouvert ; attente retour Work sur la façade v1 ; Galaxy/adoption = Work + propriétaire.
+
+## Checkpoint Grok — G10 « itinéraires complexes, traces observées, GPX abîmés » (11/10/2026, ~20:15 Paris)
+Preuves existantes vérifiées d'abord (pas refaites) : RouteIndex.locateAll/candidates (Work, map-v2), RouteProfile aller-retour,
+OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, MultisportPlannerTest) → déjà couverts.
+Écarts traités :
+- Repassages (circuit à tours, aller-retour, huit) : défaut de l'usage naïf démontré (>90 % faux au 3e tour) → `track/TrackAlignment` (8 tests, dont 210 km BRouter réel et pause longue).
+- Distances planifiée/calculée/observée : absence d'explication → `track/DistanceExplain` (4 tests, composantes mesurées).
+- GPX tronqué/partiellement corrompu : refus total démontré → `track/GpxSalvage` (5 tests, rapport de pertes, aucun point inventé).
+- Façade **v2** additive (`salvageGpx`, `alignTrack`, `explainDistance`) + exemple 6 ; contrat §9.
+**Tests** : JVM 1 394 / 0 (niveau 1, frais) ; Robolectric 44 / 0 (niveau 3, + `RobustTracksProbeTest`) ; instrumentés compilés seulement.
+**Reprise** : prochain sujet possible = alignement utilisant les heures reçues (si Work adopte le sidecar) ; sinon rien d'autre d'indépendant.
