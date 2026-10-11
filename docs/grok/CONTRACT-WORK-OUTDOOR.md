@@ -1,4 +1,4 @@
-# Contrat d'intégration Work ← Outdoor (lab Grok) — version 2 (v1 inchangée, ajouts §9)
+# Contrat d'intégration Work ← Outdoor (lab Grok) — version 3 (v1 inchangée, ajouts §9, §10)
 
 Candidat, **non adopté**. Work reste propriétaire du raccord Android, de la persistance, de la publication et du réseau.
 Aligné sur la branche Work `chatgpt/samsung-health-android-043` relue en lecture seule à `9ae6565` (11/10/2026 16:51 heure de Paris) :
@@ -99,3 +99,22 @@ Contre-épreuves Work : `review/WorkCounterexamplesTest.kt` (CE1–CE3 corrigés
 Limites connues : une très longue portion hors itinéraire élargit la fenêtre de continuité (3 × distance parcourue) — au retour,
 un tour suivant pourrait être plus proche de l'attendu ; signalé par `SKIPPED`, jamais caché. Pas d'heures utilisées pour
 l'alignement (v3 possible si Work adopte le sidecar des heures reçues).
+
+## 10. v3 (11/10/2026, ~21:10 Paris) — magasin d'index durci, heures GPS facultatives
+
+**Changement d'API** (d'où v3) : `PlaceIndexStore.Health.INVALID_ENTRY` (un `when` exhaustif côté Work doit l'ajouter) ;
+`PlaceIndexStore.readManifest(): ManifestRead(entries, invalidEntries, schemaErrorFr)` ; `TrackAlignment.Kind.SIGNAL_GAP` ;
+`OutdoorFacade.alignTrack(..., receivedTimes = null)`. `manifest()` garde sa signature (entrées valides seulement).
+
+Garanties GEO-STORE : jamais d'exception pour un manifeste invalide ; une entrée invalide n'affecte pas les autres ; aucune
+lecture/écriture/suppression hors de `root/packs/<pack>/` (canonique, sans lien symbolique) ; manifeste écrit avant toute suppression
+(interruption → orphelin inoffensif) ; restes `.part` nettoyés à l'ouverture. Hors périmètre : plusieurs instances/processus
+concurrents sur le même dossier (verrou de fichier à décider par Work), atomicité ART réelle.
+
+**Heures GPS reçues — proposition réversible, dépendante de Work (pas un défaut interne)** : `align(..., times)` avec les heures
+déjà validées par `GpxReceivedTimes` pour cette géométrie. `times = null` ⇒ résultat identique à v2 (testé). Effet : un saut le long
+du parcours pendant une coupure ≥ 60 s devient `SIGNAL_GAP` (portion non observée) au lieu de `SKIPPED` (raccourci).
+Coût : une liste d'`Instant?` par trace (≈ 16–24 o/point), aucun calcul supplémentaire notable. Bénéfice : ne pas accuser un
+raccourci quand l'enregistrement s'est interrompu. Risques : heures fausses de l'appareil (horloge) → mauvais classement, d'où
+heures seulement depuis le sidecar validé ; aucune heure inventée, aucun consentement supposé : stockage et usage des heures
+relèvent de la décision Work/propriétaire (sidecar, PROPOSAL-GPX-RECEIVED-TIMES.md). Retrait : ne pas passer `times`.

@@ -105,4 +105,24 @@ class TrackAlignmentTest {
         assertTrue(monotone(res.alongM)); assertTrue(res.events.none { it.kind == Kind.SKIPPED })
         assertTrue(res.alongM.filterNotNull().max() > 3 * L - 60); assertTrue(res.coveredFraction > 0.95)
     }
+
+    /** Proposition heures GPS (v3, dépend de l'adoption Work du sidecar) : réversible, null = v2 exact. */
+    @Test fun `heures recues - coupure d'enregistrement distinguee d'un raccourci, sans heure = v2 inchange`() {
+        val lap = circle(44.65, 6.78, 500.0); val r = route(lap)
+        val full = observe(r); val obs = full.take(full.size / 4) + full.drop(full.size * 3 / 4)
+        val t0 = java.time.Instant.parse("2026-10-11T08:00:00Z")
+        val times = obs.indices.map { i -> t0.plusSeconds(if (i < full.size / 4) i * 3L else (i + full.size / 2) * 3L) }   // 3 s/point, trou d'enregistrement
+        val v2 = TrackAlignment.align(r, obs); val v3null = TrackAlignment.align(r, obs, times = null)
+        assertEquals(v2, v3null)
+        assertTrue(v2.events.any { it.kind == Kind.SKIPPED })
+        val v3 = TrackAlignment.align(r, obs, times = times)
+        assertTrue(v3.events.any { it.kind == Kind.SIGNAL_GAP }); assertTrue(v3.events.none { it.kind == Kind.SKIPPED })
+        assertEquals("portion non observée jamais comptée couverte", v2.coveredFraction, v3.coveredFraction, 1e-9)
+        // Raccourci réel (heures continues) : reste SKIPPED.
+        val cont = obs.indices.map { t0.plusSeconds(it * 3L) }
+        assertTrue(TrackAlignment.align(r, obs, times = cont).events.any { it.kind == Kind.SKIPPED })
+        // Heures inconnues (null) autour du saut : aucun avis inventé.
+        assertTrue(TrackAlignment.align(r, obs, times = obs.map { null }).events.any { it.kind == Kind.SKIPPED })
+        try { TrackAlignment.align(r, obs, times = times.drop(1)); org.junit.Assert.fail() } catch (_: IllegalArgumentException) {}
+    }
 }

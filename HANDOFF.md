@@ -174,3 +174,11 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Façade **v2** additive (`salvageGpx`, `alignTrack`, `explainDistance`) + exemple 6 ; contrat §9.
 **Tests** : JVM 1 394 / 0 (niveau 1, frais) ; Robolectric 44 / 0 (niveau 3, + `RobustTracksProbeTest`) ; instrumentés compilés seulement.
 **Reprise** : prochain sujet possible = alignement utilisant les heures reçues (si Work adopte le sidecar) ; sinon rien d'autre d'indépendant.
+
+## G11 — clôture : magasin d'index durci (GEO-STORE-01/02/03), heures GPS facultatives, matrice de clôture (11/10/2026 ~21:15 Paris)
+- Base 241a983. Contre-exemples Work (PR #3, 6112272087) reproduits : `GeoStoreRedTest` 3/3 rouges sur l'ancien `PlaceIndexStore`, verts après.
+- `PlaceIndexStore` : `readManifest()` typé, validation par entrée (`Health.INVALID_ENTRY`), confinement canonique sous `root/packs/<pack>/`, liens refusés, suppressions confinées aux `.gnx`, nettoyage `.part`, manifeste avant suppression. `PlaceIndexStoreSecurityTest` (6).
+- `TrackAlignment` : heures reçues facultatives → `SIGNAL_GAP` ; `times=null` identique à v2 (testé). Dépend de Work (sidecar).
+- Façade/contrat **v3** (§10). `docs/grok/CLOSURE-MATRIX.md` : exigences → code → tests → preuves, commandes de bancs.
+- Tests à neuf : JVM 1 404 / 0 ; Robolectric 44 / 0 ; instrumentés compilés seulement.
+- Reste externe : requalification Work du HEAD, concurrence multi-processus (verrou), ART/appareil/Galaxy, décision heures GPS.

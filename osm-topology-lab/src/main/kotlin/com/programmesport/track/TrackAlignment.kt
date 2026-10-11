@@ -15,7 +15,9 @@ import kotlin.math.abs
  */
 object TrackAlignment {
     data class Options(val toleranceM: Double = 30.0, val backtrackM: Double = 40.0, val slackM: Double = 150.0)
-    enum class Kind { OFF_ROUTE, SKIPPED, BACKTRACK, AMBIGUOUS_START }
+    enum class Kind { OFF_ROUTE, SKIPPED, BACKTRACK, AMBIGUOUS_START,
+        /** v3, seulement si des heures reçues sont fournies : saut le long du parcours pendant une coupure d'enregistrement. Portion NON observée (ni couverte, ni sautée). */
+        SIGNAL_GAP }
     data class Event(val kind: Kind, val fromObs: Int, val toObs: Int, val fromM: Double?, val toM: Double?)
     data class Result(
         val alongM: List<Double?>,
@@ -27,11 +29,17 @@ object TrackAlignment {
 
     private fun hav(a: GeoPoint, b: GeoPoint) = RouteIndex.haversine(a, b)
 
-    fun align(route: RunningRoute, observed: List<GeoPoint>, o: Options = Options()): Result {
+    /**
+     * `times` (facultatif, v3, réversible : null = comportement v2 exact) : heures REÇUES par point, déjà validées par
+     * [GpxReceivedTimes] pour CETTE géométrie. Elles servent seulement à distinguer une coupure d'enregistrement
+     * (≥ `signalGapS` sans point) d'un raccourci. Aucune heure n'est inventée ni déduite.
+     */
+    fun align(route: RunningRoute, observed: List<GeoPoint>, o: Options = Options(), times: List<java.time.Instant?>? = null, signalGapS: Long = 60): Result {
+        require(times == null || times.size == observed.size) { "Heures non alignées sur la trace" }
         val idx = RouteIndex(route)
         val out = ArrayList<Double?>(observed.size); val ev = mutableListOf<Event>()
         var prev: Double? = null; var prevObs: GeoPoint? = null; var gapSinceAligned = 0.0
-        var offStart = -1; var covered = 0.0
+        var offStart = -1; var covered = 0.0; var lastAlignedObs = 0
         observed.forEachIndexed { i, p ->
             gapSinceAligned += prevObs?.let { hav(it, p) } ?: 0.0
             prevObs = p
@@ -54,11 +62,13 @@ object TrackAlignment {
                 if (offStart >= 0) { ev += Event(Kind.OFF_ROUTE, offStart, i - 1, prev, chosen); offStart = -1 }
                 prev?.let { pv ->
                     val walked = gapSinceAligned
-                    if (chosen - pv > walked + o.slackM / 2 && chosen - pv > 2 * o.toleranceM) ev += Event(Kind.SKIPPED, i - 1, i, pv, chosen)
+                    val gapS = times?.let { t -> val a = t.getOrNull(lastAlignedObs); val b = t[i]; if (a != null && b != null) java.time.Duration.between(a, b).seconds else null }
+                    if (chosen - pv > walked + o.slackM / 2 && chosen - pv > 2 * o.toleranceM)
+                        ev += Event(if (gapS != null && gapS >= signalGapS) Kind.SIGNAL_GAP else Kind.SKIPPED, lastAlignedObs, i, pv, chosen)
                     else if (chosen < pv - o.toleranceM) ev += Event(Kind.BACKTRACK, i - 1, i, pv, chosen)
                     if (chosen > pv && chosen - pv <= walked + o.slackM / 2) covered += chosen - pv
                 }
-                prev = chosen; gapSinceAligned = 0.0
+                prev = chosen; gapSinceAligned = 0.0; lastAlignedObs = i
                 out += chosen
             }
         }

@@ -28,7 +28,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     data class PackMeta(val pack: String, val version: Int, val sha256: String, val bytes: Long, val dataDate: LocalDate,
                         val sourceSha256: String, val licence: String, val attributionFr: String)
     data class Entry(val active: PackMeta, val previous: PackMeta?)
-    enum class Health { OK, MISSING, CORRUPT, UNREADABLE }
+    enum class Health { OK, MISSING, CORRUPT, UNREADABLE, INVALID_ENTRY }
     data class Opened(val indexes: Map<String, GeoNamesIndex>, val health: Map<String, Health>, val attributionsFr: List<String>, val notesFr: List<String>) {
         /** Codes stables (contrat Claude) des messages ci-dessus. */
         val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(notesFr)
@@ -43,27 +43,84 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     enum class Freshness { CURRENT, UPDATE_AVAILABLE, STALE, NOT_INSTALLED }
 
     private val manifestFile get() = File(root, "manifest.json")
-    private fun packFile(m: PackMeta) = File(root, "packs/${m.pack}/${m.version}.gnx")
 
-    @Synchronized fun manifest(): Map<String, Entry> {
-        if (!manifestFile.isFile) return emptyMap()
-        val o = try { Json.parseToJsonElement(manifestFile.readText()).jsonObject } catch (e: Exception) { return emptyMap() }
-        fun meta(x: JsonObject?) = x?.let {
-            fun s(k: String) = it[k]!!.jsonPrimitive.content
-            PackMeta(s("pack"), s("version").toInt(), s("sha256"), s("bytes").toLong(), LocalDate.parse(s("dataDate")), s("sourceSha256"), s("licence"), s("attributionFr"))
-        }
-        return o["packs"]!!.jsonObject.mapValues { (_, v) -> Entry(meta(v.jsonObject["active"]?.jsonObject)!!, meta(v.jsonObject["previous"] as? JsonObject)) }
+    /** Lecture TYPÉE du manifeste (GEO-STORE-01/02) : jamais d'exception ; chaque entrée validée isolément. */
+    data class ManifestRead(val entries: Map<String, Entry>, val invalidEntries: Map<String, String>, val schemaErrorFr: String?,
+                            internal val rawInvalid: Map<String, kotlinx.serialization.json.JsonElement> = emptyMap())
+
+    private val packsRoot: File get() = File(root, "packs")
+
+    /**
+     * Chemin d'un pack CONFINÉ (GEO-STORE-03) : nom et version revalidés (aussi pour les métadonnées relues du disque),
+     * chemin canonique strictement sous `root/packs`, aucun lien symbolique sur le chemin. Null = refus.
+     */
+    private fun packFile(m: PackMeta): File? {
+        if (!PACK_NAME.matches(m.pack) || m.version !in 1..1_000_000_000) return null
+        val base = try { packsRoot.canonicalFile } catch (e: java.io.IOException) { return null }
+        val dir = File(packsRoot, m.pack); val f = File(dir, "${m.version}.gnx")
+        for (x in listOf(packsRoot, dir, f)) if (Files.isSymbolicLink(x.toPath())) return null
+        val c = try { f.canonicalFile } catch (e: java.io.IOException) { return null }
+        return f.takeIf { c.parentFile?.parentFile == base && c.parentFile.name == m.pack }
+    }
+    /** Suppression seulement d'un fichier d'index (.gnx / .gnx.part) confiné sous `root/packs/<pack>/`, jamais d'un lien. */
+    private fun safeDelete(f: File?) {
+        if (f == null || !(f.name.endsWith(".gnx") || f.name.endsWith(".gnx.part")) || Files.isSymbolicLink(f.toPath())) return
+        val base = try { packsRoot.canonicalFile } catch (e: java.io.IOException) { return }
+        val c = try { f.canonicalFile } catch (e: java.io.IOException) { return }
+        if (c.parentFile?.parentFile == base && !Files.isSymbolicLink(f.parentFile.toPath())) c.delete()
     }
 
-    private fun writeManifest(m: Map<String, Entry>) {
+    private fun validMeta(key: String, m: PackMeta): String? = when {
+        !PACK_NAME.matches(m.pack) -> "nom de pack invalide"
+        m.pack != key -> "pack « ${m.pack} » rangé sous « $key »"
+        m.version < 1 -> "version invalide"
+        !Regex("^[0-9a-f]{64}$").matches(m.sha256) -> "empreinte invalide"
+        m.bytes < 0 -> "taille invalide"
+        packFile(m) == null -> "chemin hors du magasin"
+        else -> null
+    }
+
+    @Synchronized fun readManifest(): ManifestRead {
+        if (!manifestFile.isFile) return ManifestRead(emptyMap(), emptyMap(), null)
+        val o = try { Json.parseToJsonElement(manifestFile.readText()).jsonObject } catch (e: Exception) {
+            return ManifestRead(emptyMap(), emptyMap(), "Manifeste des index illisible : aucun index ouvert, réinstallation nécessaire.") }
+        val format = (o["format"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+        val packs = o["packs"] as? JsonObject
+        if (format != FORMAT || packs == null)
+            return ManifestRead(emptyMap(), emptyMap(), "Manifeste des index illisible : format inconnu (${format ?: "absent"}), aucun index ouvert.")
+        fun meta(x: JsonObject): PackMeta {
+            fun s(k: String) = (x[k] as? kotlinx.serialization.json.JsonPrimitive)?.content ?: throw IllegalArgumentException("champ « $k » absent")
+            return PackMeta(s("pack"), s("version").toIntOrNull() ?: throw IllegalArgumentException("version"), s("sha256"),
+                s("bytes").toLongOrNull() ?: throw IllegalArgumentException("taille"), LocalDate.parse(s("dataDate")), s("sourceSha256"), s("licence"), s("attributionFr"))
+        }
+        val ok = linkedMapOf<String, Entry>(); val bad = linkedMapOf<String, String>(); val raw = linkedMapOf<String, kotlinx.serialization.json.JsonElement>()
+        packs.forEach { (k, v) ->
+            val reason = try {
+                val e = v as? JsonObject ?: throw IllegalArgumentException("entrée non objet")
+                val act = meta(e["active"] as? JsonObject ?: throw IllegalArgumentException("actif absent"))
+                val prev = e["previous"]?.let { it as? JsonObject ?: throw IllegalArgumentException("précédent invalide") }?.let(::meta)
+                (validMeta(k, act) ?: prev?.let { validMeta(k, it) })?.let { throw IllegalArgumentException(it) }
+                ok[k] = Entry(act, prev); null
+            } catch (e: Exception) { e.message ?: e.javaClass.simpleName }
+            if (reason != null) { bad[k] = reason; raw[k] = v }
+        }
+        return ManifestRead(ok, bad, null, raw)
+    }
+
+    /** Entrées VALIDES seulement (compatibilité) ; voir [readManifest] pour les entrées écartées. */
+    @Synchronized fun manifest(): Map<String, Entry> = readManifest().entries
+
+    private fun writeManifest(m: Map<String, Entry>, keepInvalid: Map<String, kotlinx.serialization.json.JsonElement> = readManifest().rawInvalid) {
         root.mkdirs()
         fun JsonObject.Companion.of(p: PackMeta) = buildJsonObject {
             put("pack", p.pack); put("version", p.version.toString()); put("sha256", p.sha256); put("bytes", p.bytes.toString())
             put("dataDate", p.dataDate.toString()); put("sourceSha256", p.sourceSha256); put("licence", p.licence); put("attributionFr", p.attributionFr)
         }
         val json = buildJsonObject {
-            put("format", "programme-sport-place-index/1"); put("writtenAt", clock().toString())
-            putJsonObject("packs") { m.toSortedMap().forEach { (k, e) -> put(k, buildJsonObject { put("active", JsonObject.of(e.active)); e.previous?.let { put("previous", JsonObject.of(it)) } }) } }
+            put("format", FORMAT); put("writtenAt", clock().toString())
+            // Entrées invalides recopiées telles quelles (preuve conservée, jamais « réparées » en silence).
+            putJsonObject("packs") { keepInvalid.filterKeys { it !in m }.forEach { (k, v) -> put(k, v) }
+                m.toSortedMap().forEach { (k, e) -> put(k, buildJsonObject { put("active", JsonObject.of(e.active)); e.previous?.let { put("previous", JsonObject.of(it)) } }) } }
         }
         val tmp = File(root, "manifest.json.tmp")
         tmp.outputStream().use { it.write(json.toString().toByteArray()); it.fd.sync() }
@@ -74,10 +131,15 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
 
     /** Installe un pack ; `expected` vient du catalogue (empreinte, version, date…). Atomique : succès complet ou aucun changement. */
     @Synchronized fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 200L shl 20): Install {
-        require(Regex("^[A-Za-z0-9_-]{1,32}$").matches(expected.pack)) { "Nom de pack invalide" }
-        val cur = manifest()[expected.pack]
+        require(PACK_NAME.matches(expected.pack)) { "Nom de pack invalide" }
+        val read = readManifest()
+        if (read.schemaErrorFr != null) return Install.Rejected(read.schemaErrorFr + " Installation refusée pour ne pas écraser le manifeste.")
+        if (expected.pack in read.invalidEntries) return Install.Rejected("Entrée de manifeste invalide pour « ${expected.pack} » : installation refusée.")
+        val target = packFile(expected) ?: return Install.Rejected("Chemin de pack hors du magasin : refusé.")
+        val cur = read.entries[expected.pack]
         if (cur != null && expected.version <= cur.active.version) return Install.Rejected("Version ${expected.version} non plus récente que ${cur.active.version}")
-        val dir = File(root, "packs/${expected.pack}").apply { mkdirs() }
+        val dir = target.parentFile.apply { mkdirs() }
+        if (Files.isSymbolicLink(dir.toPath()) || packFile(expected) != target) return Install.Rejected("Dossier de pack non sûr : refusé.")
         val tmp = File(dir, "${expected.version}.gnx.part")
         try {
             var n = 0L
@@ -85,11 +147,11 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
             if (n != expected.bytes) return Install.Rejected("Taille $n ≠ ${expected.bytes} annoncée")
             val h = sha(tmp); if (h != expected.sha256) return Install.Rejected("Empreinte SHA-256 différente : pack refusé")
             try { GeoNamesIndex.map(tmp) } catch (e: Exception) { return Install.Rejected("Index illisible : ${e.message}") }
-            val target = packFile(expected)
+            if (packFile(expected) != target) return Install.Rejected("Chemin de pack modifié pendant l'installation : refusé.")
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             val m = manifest().toMutableMap(); m[expected.pack] = Entry(expected, cur?.active); writeManifest(m)
             // Purge : seules l'active et la précédente restent.
-            dir.listFiles()?.filter { f -> f.name != "${expected.version}.gnx" && f.name != "${cur?.active?.version}.gnx" }?.forEach { it.delete() }
+            dir.listFiles()?.filter { f -> !Files.isSymbolicLink(f.toPath()) && f.name != "${expected.version}.gnx" && f.name != "${cur?.active?.version}.gnx" }?.forEach(::safeDelete)
             return Install.Installed(expected, cur?.active)
         } finally { tmp.delete() }
     }
@@ -97,8 +159,12 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     /** Revient à la version précédente si elle est encore intacte. */
     @Synchronized fun rollback(pack: String): Boolean {
         val m = manifest().toMutableMap(); val e = m[pack] ?: return false; val prev = e.previous ?: return false
-        val f = packFile(prev); if (!f.isFile || sha(f) != prev.sha256) return false
-        m[pack] = Entry(prev, null); writeManifest(m); packFile(e.active).delete(); return true
+        val f = packFile(prev) ?: return false; if (!f.isFile || sha(f) != prev.sha256) return false
+        val old = packFile(e.active)
+        m[pack] = Entry(prev, null); writeManifest(m)
+        // Suppression seulement si confiné ET non utilisé par le précédent (même version) ; manifeste écrit AVANT : une
+        // interruption ici laisse au pire un fichier orphelin, jamais un manifeste pointant vers un fichier supprimé.
+        if (old != null && old != f) safeDelete(old); return true
     }
 
     /** Ouvre les packs actifs vérifiés ; un pack défaillant est écarté et signalé, jamais chargé « à moitié ». */
@@ -109,9 +175,14 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
      */
     @Synchronized fun open(verify: Boolean = true, mapped: Boolean = false): Opened {
         File(root, "manifest.json.tmp").delete()
+        // Restes d'une installation interrompue : fichiers « .part » confinés supprimés.
+        packsRoot.listFiles()?.filter { it.isDirectory && !Files.isSymbolicLink(it.toPath()) }?.forEach { d -> d.listFiles()?.filter { it.name.endsWith(".gnx.part") }?.forEach(::safeDelete) }
         val idx = linkedMapOf<String, GeoNamesIndex>(); val health = linkedMapOf<String, Health>(); val notes = mutableListOf<String>()
-        manifest().forEach { (k, e) ->
-            val f = packFile(e.active)
+        val read = readManifest()
+        read.schemaErrorFr?.let { notes += it }
+        read.invalidEntries.forEach { (k, why) -> health[k] = Health.INVALID_ENTRY; notes += "Entrée de manifeste invalide « $k » ($why) : écartée, autres index utilisables." }
+        read.entries.forEach { (k, e) ->
+            val f = packFile(e.active)!!
             health[k] = when {
                 !f.isFile -> Health.MISSING
                 verify && (f.length() != e.active.bytes || sha(f) != e.active.sha256) -> Health.CORRUPT
@@ -119,7 +190,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
             }
             if (health[k] != Health.OK) notes += "Index hors ligne « $k » ${health[k]!!.name.lowercase()} : écarté, à réinstaller."
         }
-        val attr = manifest().filterKeys { it in idx }.values.map { it.active.attributionFr }.distinct()
+        val attr = read.entries.filterKeys { it in idx }.values.map { it.active.attributionFr }.distinct()
         return Opened(idx, health, attr, notes)
     }
 
@@ -134,6 +205,8 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
     }
 
     companion object {
+        const val FORMAT = "programme-sport-place-index/1"
+        private val PACK_NAME = Regex("^[A-Za-z0-9_-]{1,32}$")
         const val GEONAMES_ATTRIBUTION_FR = "Données de lieux : GeoNames (geonames.org), licence CC BY 4.0"
         fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
     }
