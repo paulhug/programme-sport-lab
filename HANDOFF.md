@@ -24,6 +24,7 @@
 - Non-régression : 1 219 tests engine-core, 0 échec | Robolectric 17 verts.
 - P3 restants : niveaux HYROX nommés (habillage Claude), sandbag pack (aucun équipement — à décider côté contenu), barèmes institutionnels (source externe), côtes (donnée GEO Grok). Aucun de ces restants n'est réalisable sans décision externe ou données manquantes — documentés, pas abandonnés.
 - Prochain cycle si session continue : revue finale MISSION/ACCEPTANCE ; sinon reprise exacte ici.
+- Contrôle de branche (incident coordination du 11/10) : ls-remote confirme origin/mistral/sport-2027 = 0e9a64f (HEAD réel, identique à la PR #4) ; la branche contient les 77 commits SPORT au-dessus de la base 334b444 du coordinateur ; aucun travail Grok touché ; les 18 modules moteur + docs/evidence + sport-android-probe sont bien dans l'arbre livré.
 
 ### Checkpoint 37 — 50a9dd1 : AthleteProfile + matrice resynchronisée (ENCHAÎNÉ)
 
