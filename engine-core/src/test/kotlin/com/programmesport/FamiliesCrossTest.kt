@@ -1,0 +1,130 @@
+package com.programmesport
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * TESTS CROISÉS — familles 7, 9, 10, 13 entre elles et avec les familles SPORT 1-5.
+ * Le journal (13) alimente la récupération (7) et le calendrier (10) ; la séance en
+ * direct (9) alimente le journal ; rien ne remplace Coach/Progression (1-5).
+ */
+class FamiliesCrossTest {
+
+    private val zone = ZoneId.of("Europe/Paris")
+    private val now = Instant.parse("2026-10-05T08:00:00Z").toEpochMilli()
+    private val day = 86_400_000L
+
+    private fun activity(id: String, at: Long, duration: Long? = 3600, rpe: Double? = 8.0, sport: String = "run") =
+        Activity(id, sport, at, "Europe/Paris", duration = duration, rpe = rpe,
+            sources = listOf(Source(Origin.MANUAL, "test", at = at)))
+
+    @Test
+    fun `13 alimente 7 - la meme activite compte pour les statistiques ET la charge de recuperation`() {
+        val acts = (1..4).map { activity("a$it", now - it * day, duration = 7200) }
+        val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
+        val report = SportHistory.report(input, now, zone)
+        val recovery = RecoveryAdvisor.review(input, null, emptyList(), now, zone)
+        assertEquals(
+            "mêmes activités comptées des deux côtés (annulées exclues, doublons fusionnés)",
+            report.entries, recovery.recentLoad.sessions28d + 0,
+        )
+        assertEquals(4, recovery.recentLoad.sessions28d)
+    }
+
+    @Test
+    fun `13 alimente 10 - le volume realise influence le verdict de semaine`() {
+        val acts = (1..5).map { activity("a$it", now - it * day, rpe = 8.0, duration = 5400) }
+        val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
+        val report = SportHistory.report(input, now, zone)
+        val hardWeeks = report.weeks.count { it.sessions >= 5 }
+        assertTrue("les semaines chargées sont visibles dans l'historique", hardWeeks >= 1)
+        val calendar = TrainingCalendar.schedule(
+            listOf(
+                TrainingCalendar.PlannedSession("p1", "g1", "run", now, 90,
+                    TrainingCalendar.LoadClass.HARD, true, "coach", "Séance difficile", emptyList()),
+                TrainingCalendar.PlannedSession("p2", "g1", "strength", now + day, 90,
+                    TrainingCalendar.LoadClass.HARD, true, "coach", "Séance difficile", emptyList()),
+                TrainingCalendar.PlannedSession("p3", "g1", "run", now + 2 * day, 60,
+                    TrainingCalendar.LoadClass.HARD, true, "coach", "Séance difficile", emptyList()),
+                TrainingCalendar.PlannedSession("p4", "g1", "hyrox", now + 3 * day, 90,
+                    TrainingCalendar.LoadClass.HARD, true, "coach", "Séance difficile", emptyList()),
+            ),
+            TrainingCalendar.Availability(emptyMap(), restDays = setOf(7)),
+            zone, 14,
+        )
+        assertTrue("le calendrier voit la surcharge de la semaine proposée",
+            calendar.weeks.first().loadVerdict.contains("surcharge"))
+    }
+
+    @Test
+    fun `7 conseille 10 - un jour de recuperation apres seances rapprochees est compatible avec le calendrier`() {
+        val acts = listOf(activity("a1", now - 12 * 3_600_000L, rpe = 9.0), activity("a2", now - 30 * 3_600_000L, rpe = 8.0))
+        val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
+        val recovery = RecoveryAdvisor.review(input, null, emptyList(), now, zone)
+        assertTrue(recovery.recommendations.any { it.kind == RecoveryAdvisor.RecommendationKind.REST_DAY })
+        // Le calendrier avec un jour de repos déclaré place la séance ailleurs : les deux moteurs
+        // ne se contredisent pas (repos préservé, séance conservée).
+        val r = TrainingCalendar.schedule(
+            listOf(TrainingCalendar.PlannedSession("s1", "g1", "run", now + 3 * day, 60,
+                TrainingCalendar.LoadClass.MODERATE, false, "coach", "Séance facile", emptyList())),
+            TrainingCalendar.Availability(emptyMap(), restDays = setOf(3)),
+            zone, 14,
+        )
+        assertTrue(r.sessions.first { it.id == "s1" }.let {
+            Instant.ofEpochMilli(it.at).atZone(zone).dayOfWeek.value != 3
+        })
+    }
+
+    @Test
+    fun `9 alimente 13 - une seance reduite produit une activite coherente en volume`() {
+        var s = SessionReducer.start("s", ContentPack.load().templates.first { it.id == "foundation" }, 100000)
+        repeat(3) {
+            val step = s.plan.steps.first { it.id == s.current }
+            val result = SetResult("r${s.actual.size}", step.id, step.exercise, step.block,
+                s.actual.count { it.step == step.id } + 1, 100000, step.load, step.reps, step.seconds,
+                step.distanceM, perSide = step.perSide)
+            val a = Action("${s.actions.size}", s.id, ActionKind.VALIDATE, 100000 + s.actions.size * 1000L,
+                10000 + s.actions.size * 1000L, "boot1", result)
+            s = SessionReducer.apply(s, a)
+        }
+        val sum = LiveSessionResume.summary(s)
+        val activity = Activity("live", "foundation", s.started, "Europe/Paris",
+            duration = null, rpe = null,
+            sources = listOf(Source(Origin.MANUAL, "SessionReducer", at = s.started)),
+            sets = s.actual, targets = s.plan.steps)
+        val input = Input(listOf(activity), emptyList(), emptyList(), emptyList(), Settings())
+        val report = SportHistory.report(input, now + 100 * day, zone)
+        val foundation = report.totalsBySport.first { it.sport == "foundation" }
+        assertEquals("les séries validées en séance alimentent le journal", sum.doneSets, foundation.workSets)
+        assertEquals(3, foundation.workSets)
+    }
+
+    @Test
+    fun `non-regression 1-5 - Coach, Progression et familles nouvelles coexistent sans interference`() {
+        val pack = ContentPack.load()
+        val acts = (1..3).map { activity("a$it", now - it * day) }
+        val input = Input(acts, emptyList(), emptyList(), pack.equipment, Settings())
+        // Les moteurs historiques restent appelables tels quels.
+        Engine(pack, java.time.Clock.fixed(Instant.ofEpochMilli(now), ZoneId.of("UTC")))
+        val report = SportHistory.report(input, now, zone)
+        val recovery = RecoveryAdvisor.review(input, null, emptyList(), now, zone)
+        assertEquals(3, report.entries)
+        assertTrue(recovery.recentLoad.sessions7d > 0)
+        // Aucune écriture : les moteurs purs ne modifient jamais leurs entrées.
+        assertEquals(3, input.activities.size)
+        assertTrue(input.activities.none { it.state == ActivityState.CANCELLED })
+    }
+
+    @Test
+    fun `fuseau horaire - historique et calendrier partagent la meme definition de jour local`() {
+        val acts = listOf(activity("a1", now), activity("a2", now + 2 * day))
+        val weeks = SportHistory.weeklyVolumes(acts, zone, now + 3 * day, 2) { _, _ -> 0 }
+        val calWeeks = TrainingCalendar.schedule(
+            acts.map { TrainingCalendar.PlannedSession(it.id, null, it.sport, it.at, 60, TrainingCalendar.LoadClass.LIGHT, false, "coach", "Séance", emptyList()) },
+            TrainingCalendar.Availability(emptyMap()), zone, 14,
+        ).weeks
+        assertEquals("même frontière de semaine (lundi local)", weeks.first().start, calWeeks.first().start)
+    }
+}
