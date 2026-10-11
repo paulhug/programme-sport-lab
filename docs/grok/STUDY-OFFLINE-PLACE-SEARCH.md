@@ -91,3 +91,9 @@ nouvelle requête Nominatim/Photon dans cette étape.
 - Autocomplétion en ligne mondiale fiable sans serveur : impossible sans auto-hébergement (coût serveur non nul).
 - Noms français garantis : GeoNames n'étiquette pas toujours la langue.
 - Fraîcheur : les dumps changent quotidiennement ; une mise à jour de l'index suppose un pipeline de reconstruction (Work).
+
+## Banc de pertinence hors France (cycle G2, 11/10/2026)
+`GeoNamesRelevanceBench` (index complet cities500, hors git, ignoré sans dumps) : 34 requêtes fixées AVANT exécution.
+- Avant correction : top-1 31/34, top-3 33/34. Défaut trouvé : « Bombay » ne trouvait pas Mumbai, car `geonames-derive.py` excluait les noms historiques (`isHistoric=1`).
+- Correction : noms historiques conservés sous la langue `hist` (trouvables, jamais affichés comme nom français). Après : **top-1 32/34, top-3 33/34** ; index base 33,4 Mo (zip 13,7 Mo), tas ≈ 37 Mo, p50 261 µs / p95 1 026 µs (JVM hôte).
+- Échecs restants, conservés et non « réglés » : Valencia (Venezuela, plus peuplée, avant l'Espagne) et Queenstown (Afrique du Sud avant la Nouvelle-Zélande, rang 4) : ambiguïtés réelles, à lever par la proximité (`around`) ou le choix de la personne, pas par un biais codé.

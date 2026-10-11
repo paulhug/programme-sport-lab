@@ -26,7 +26,9 @@ with zipfile.ZipFile(f'{D}/alternateNamesV2.zip') as z:
             lang = a[2]
             if lang == 'wkdt': wk[gid] = a[3]; continue
             if lang in NONLANG or len(a[3]) > 120: continue
-            if len(a) > 7 and a[7] == '1': continue  # historique : exclu (noms anciens documentés à part)
+            # Nom historique (isHistoric=1, ex. Bombay -> Mumbai) : conservé sous la langue « hist » pour être trouvé,
+            # jamais retenu comme nom français affiché.
+            if len(a) > 7 and a[7] == '1': lang = 'hist'
             alt[gid].append(f"{lang}:{a[3]}")
 out = {}
 for gid, (pack, c) in places.items():

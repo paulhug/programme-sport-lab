@@ -68,3 +68,8 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 
 ### Reprise
 `cd /workspace/programme-sport-lab && git fetch && git status` ; dumps bruts hors git : `~/data/geonames` ; JDK : `~/tools/jdk17`, `~/tools/jdk21` ; SDK : `/home/box/android-sdk`.
+
+## Checkpoint Grok — cycle G2 « pertinence hors France » (11/10/2026)
+- Banc `GeoNamesRelevanceBench` (34 requêtes fixées avant exécution, index complet cities500 hors git) : top-1 31→**32**/34, top-3 **33**/34. Défaut corrigé : noms historiques exclus par `tools/geonames-derive.py` (Bombay→Mumbai introuvable) ; désormais conservés sous `hist`. Échecs conservés : Valencia, Queenstown (ambiguïtés réelles). Détails : `docs/grok/STUDY-OFFLINE-PLACE-SEARCH.md`.
+- Tests : JVM 1 332 (dont 2 bancs dépendant des dumps locaux, ignorés ailleurs), Robolectric 34 inchangé.
+- **Prochain acte autonome :** versionnement/diff des index GNX (en-tête version + empreinte des dumps, pack pays remplaçable, test de compatibilité) ; puis contraintes de format (heures GPX reçues, ±180° côté `OfflineMapGeometry` = décision Work).
