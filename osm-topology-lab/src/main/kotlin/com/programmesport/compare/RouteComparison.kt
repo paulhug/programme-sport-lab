@@ -62,22 +62,22 @@ object RouteComparison {
         val samePath = a.route.points.size == b.route.points.size && a.route.points.zip(b.route.points).all { (p, q) -> RouteMath.distance(p, q) < 1.0 }
         // Défaut corrigé (cycle A) : « plus longue de 0 m » pour deux variantes identiques.
         diff += when {
-            samePath -> "Tracés identiques : « ${fb.label} » ne change rien par rapport à « ${fa.label} » (${"%.0f".format(fa.lengthM)} m)."
-            kotlin.math.abs(dl) < 1.0 -> "Même longueur (${"%.0f".format(fa.lengthM)} m) mais tracés différents."
-            else -> "« ${fb.label} » est ${if (dl >= 0) "plus longue" else "plus courte"} de ${"%.0f".format(kotlin.math.abs(dl))} m (« ${fa.label} » ${"%.0f".format(fa.lengthM)} m, « ${fb.label} » ${"%.0f".format(fb.lengthM)} m)."
+            samePath -> "Tracés identiques : « ${fb.label} » ne change rien par rapport à « ${fa.label} » (${"%.0f".format(java.util.Locale.ROOT, fa.lengthM)} m)."
+            kotlin.math.abs(dl) < 1.0 -> "Même longueur (${"%.0f".format(java.util.Locale.ROOT, fa.lengthM)} m) mais tracés différents."
+            else -> "« ${fb.label} » est ${if (dl >= 0) "plus longue" else "plus courte"} de ${"%.0f".format(java.util.Locale.ROOT, kotlin.math.abs(dl))} m (« ${fa.label} » ${"%.0f".format(java.util.Locale.ROOT, fa.lengthM)} m, « ${fb.label} » ${"%.0f".format(java.util.Locale.ROOT, fb.lengthM)} m)."
         }
         if (fa.ascentM != null && fb.ascentM != null)
-            diff += "Dénivelé positif : ${"%.0f".format(fa.ascentM)} m (« ${fa.label} ») contre ${"%.0f".format(fb.ascentM)} m (« ${fb.label} »)."
+            diff += "Dénivelé positif : ${"%.0f".format(java.util.Locale.ROOT, fa.ascentM)} m (« ${fa.label} ») contre ${"%.0f".format(java.util.Locale.ROOT, fb.ascentM)} m (« ${fb.label} »)."
         listOf(fa, fb).forEach { f ->
-            if (f.ascentM == null) unknown += "« ${f.label} » : relief inconnu sur ${"%.0f".format((1 - f.reliefCoverage) * 100)} % du tracé ; dénivelé et pentes non comparables."
+            if (f.ascentM == null) unknown += "« ${f.label} » : relief inconnu sur ${"%.0f".format(java.util.Locale.ROOT, (1 - f.reliefCoverage) * 100)} % du tracé ; dénivelé et pentes non comparables."
             if (f.lengthByVerdict == null) unknown += "« ${f.label} » : praticabilité non évaluée."
             f.lengthByVerdict?.let { m ->
                 val restricted = (m[SegmentVerdict.RESTRICTED] ?: 0.0) + (m[SegmentVerdict.INCOMPATIBLE] ?: 0.0)
                 val uncertain = m[SegmentVerdict.INSUFFICIENT_DATA] ?: 0.0
-                if (restricted > 0) verify += "« ${f.label} » : ${"%.0f".format(restricted)} m interdits, restreints ou incompatibles selon la source."
-                if (uncertain > 0) unknown += "« ${f.label} » : ${"%.0f".format(uncertain)} m sans données suffisantes."
+                if (restricted > 0) verify += "« ${f.label} » : ${"%.0f".format(java.util.Locale.ROOT, restricted)} m interdits, restreints ou incompatibles selon la source."
+                if (uncertain > 0) unknown += "« ${f.label} » : ${"%.0f".format(java.util.Locale.ROOT, uncertain)} m sans données suffisantes."
             }
-            f.steepLengthM?.takeIf { it > 0 }?.let { verify += "« ${f.label} » : ${"%.0f".format(it)} m de portions raides mesurées sur le modèle de relief (pente de géométrie, pas du terrain)." }
+            f.steepLengthM?.takeIf { it > 0 }?.let { verify += "« ${f.label} » : ${"%.0f".format(java.util.Locale.ROOT, it)} m de portions raides mesurées sur le modèle de relief (pente de géométrie, pas du terrain)." }
         }
         if (fa.source != fb.source) diff += "Sources différentes : ${fa.source} / ${fb.source}."
         verify += "Conditions du jour (météo, neige, fermeture, trafic) et accès réels : à vérifier sur place pour les deux variantes."

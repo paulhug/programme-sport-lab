@@ -33,7 +33,7 @@ object GpxReceivedTimes {
         NON_MONOTONIC,
         /** Heure postérieure à l'import. */
         FUTURE,
-        /** Nombre de points différent de l'import : aucune heure rattachée. */
+        /** Nombre de points ou COORDONNÉES différents de l'import : aucune heure rattachée. */
         MISALIGNED,
     }
 
@@ -50,14 +50,17 @@ object GpxReceivedTimes {
         val tracks = mutableListOf<MutableList<MutableList<Instant?>>>()
         val flags = mutableSetOf<Flag>()
         val path = mutableListOf<String>(); var text = StringBuilder(); var current: Instant? = null
+        // Coordonnées lues dans le MÊME XML : les heures ne sont rattachées qu'à une géométrie identique (contre-exemple Work, 11/10).
+        val coords = mutableListOf<MutableList<MutableList<Pair<Double?, Double?>>>>(); var here: Pair<Double?, Double?> = null to null
         val h = object : DefaultHandler() {
             override fun resolveEntity(publicId: String?, systemId: String?): InputSource = throw SAXException("Entité externe interdite")
             override fun startElement(uri: String, localName: String, qName: String, a: Attributes) {
                 path += localName
                 when (path.joinToString("/")) {
-                    "gpx/trk", "gpx/rte" -> { val t = mutableListOf<MutableList<Instant?>>(); if (localName == "rte") t.add(mutableListOf()); tracks.add(t) }
-                    "gpx/trk/trkseg" -> tracks.last().add(mutableListOf())
-                    "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> current = null
+                    "gpx/trk", "gpx/rte" -> { val t = mutableListOf<MutableList<Instant?>>(); if (localName == "rte") t.add(mutableListOf()); tracks.add(t)
+                        coords.add(mutableListOf<MutableList<Pair<Double?, Double?>>>().also { c -> if (localName == "rte") c.add(mutableListOf()) }) }
+                    "gpx/trk/trkseg" -> { tracks.last().add(mutableListOf()); coords.last().add(mutableListOf()) }
+                    "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> { current = null; here = a.getValue("lat")?.trim()?.toDoubleOrNull() to a.getValue("lon")?.trim()?.toDoubleOrNull() }
                 }
                 text = StringBuilder()
             }
@@ -65,7 +68,7 @@ object GpxReceivedTimes {
             override fun endElement(uri: String, localName: String, qName: String) {
                 when (path.joinToString("/")) {
                     "gpx/trk/trkseg/trkpt/time", "gpx/rte/rtept/time" -> current = parse(text.toString().trim(), flags)
-                    "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> tracks.last().last().add(current)
+                    "gpx/trk/trkseg/trkpt", "gpx/rte/rtept" -> { tracks.last().last().add(current); coords.last().last().add(here) }
                 }
                 path.removeAt(path.lastIndex)
             }
@@ -73,9 +76,12 @@ object GpxReceivedTimes {
         SAXParserFactory.newInstance().apply { isNamespaceAware = true }.newSAXParser().parse(ByteArrayInputStream(xml.toByteArray()), h)
         // Alignement sur l'import : mêmes traces, tronçons non vides, nombres de points égaux.
         val kept = tracks.map { t -> t.filter { it.isNotEmpty() } }
-        val aligned = kept.size == imported.size && kept.zip(imported).all { (t, r) ->
+        val keptCoords = coords.map { t -> t.filter { it.isNotEmpty() } }
+        val aligned = kept.size == imported.size && kept.zip(imported).withIndex().all { (i, tr) -> val (t, r) = tr
             val segs = r.segments.ifEmpty { listOf(r.points) }
-            t.size == segs.size && t.zip(segs).all { (a, b) -> a.size == b.size }
+            t.size == segs.size && t.zip(segs).all { (a, b) -> a.size == b.size } &&
+                keptCoords[i].zip(segs).all { (cs, ps) -> cs.zip(ps).all { (c, p) -> c.first != null && c.second != null &&
+                    kotlin.math.abs(c.first!! - p.lat) <= 1e-9 && kotlin.math.abs(c.second!! - p.lon) <= 1e-9 } }
         }
         if (!aligned) return Received(emptyList(), emptyList(), flags + Flag.MISALIGNED)
         val all = kept.flatten().flatten()

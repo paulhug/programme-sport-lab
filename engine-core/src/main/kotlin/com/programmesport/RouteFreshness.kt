@@ -75,12 +75,12 @@ object RouteFreshness {
      * géométrie (pas les libellés). Coordonnées arrondies à 1e-7° (~1 cm), indépendantes de la locale.
      */
     fun fingerprint(request: Request): String {
-        fun p(g: GeoPoint) = "%d,%d".format(Math.round(g.lat * 1e7), Math.round(g.lon * 1e7))
+        fun p(g: GeoPoint) = "%d,%d".format(java.util.Locale.ROOT, Math.round(g.lat * 1e7), Math.round(g.lon * 1e7))
         val canonical = buildString {
             append("v1|").append(request.shape.name).append('|').append(request.travel.name).append('|').append(p(request.origin))
             request.waypoints.forEach { append('|').append(it.id.length).append(':').append(it.id).append('@').append(p(it.point)) }
         }
-        return MessageDigest.getInstance("SHA-256").digest(canonical.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+        return MessageDigest.getInstance("SHA-256").digest(canonical.encodeToByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
     }
 
     /**

@@ -55,8 +55,8 @@ object GpxFormatAdapt {
         val vdev = it.segments.zip(out.segments).flatMap { (a, b) -> a.geometry.zip(b.geometry).map { (ga, gb) -> vertical(ga, gb) } }.filterNotNull().maxOrNull()
         val after = out.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } }
         return Simplified(out, before, after, dev, asc(it), asc(out),
-            "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(dev)} m" +
-            (vdev?.let { v -> ", ${"%.1f".format(v)} m en altitude" } ?: "") + ", dénivelé recalculé à vérifier.", vdev)
+            "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(java.util.Locale.ROOT, dev)} m" +
+            (vdev?.let { v -> ", ${"%.1f".format(java.util.Locale.ROOT, v)} m en altitude" } ?: "") + ", dénivelé recalculé à vérifier.", vdev)
     }
 
     /** Même allègement pour un itinéraire simple (tronçons conservés) ; renvoie la route allégée et le constat. */

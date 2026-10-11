@@ -20,8 +20,8 @@ object OfflineCoverage {
      * (forme, étapes, mode) relèvent de `RouteFreshness` : un même tracé réimporté depuis un GPX garde la même clé.
      */
     fun geometryKey(route: RunningRoute): String {
-        val text = RouteMath.segments(route).joinToString("/") { s -> s.joinToString(";") { "%d,%d".format(Math.round(it.lat * 1e6), Math.round(it.lon * 1e6)) } }
-        return java.security.MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+        val text = RouteMath.segments(route).joinToString("/") { s -> s.joinToString(";") { "%d,%d".format(java.util.Locale.ROOT, Math.round(it.lat * 1e6), Math.round(it.lon * 1e6)) } }
+        return java.security.MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
     }
 
     fun check(manifest: OfflineMapManifest, current: RunningRoute, stepM: Double = 25.0): Result {
@@ -60,7 +60,7 @@ object OfflineCoverage {
         val notice = when (status) {
             Status.COVERED_SAME_ROUTE -> "Carte hors ligne préparée pour ce tracé : emprise vérifiée, contenu et fraîcheur des données non garantis."
             Status.COVERED_ROUTE_CHANGED -> "Le tracé a changé depuis la préparation de la carte ; il reste dans son emprise, mais le paquet n’a pas été préparé pour lui."
-            Status.PARTIAL -> "Une partie du tracé (${"%.0f".format((1 - fraction) * 100)} %) sort de la carte hors ligne ; préparez une nouvelle carte avant de partir."
+            Status.PARTIAL -> "Une partie du tracé (${"%.0f".format(java.util.Locale.ROOT, (1 - fraction) * 100)} %) sort de la carte hors ligne ; préparez une nouvelle carte avant de partir."
             Status.NOT_COVERED -> "Ce tracé n’est pas couvert par la carte hors ligne."
         }
         return Result(status, fraction, uncovered, notice)

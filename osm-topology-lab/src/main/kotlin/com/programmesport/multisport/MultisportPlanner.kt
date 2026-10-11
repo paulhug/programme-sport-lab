@@ -78,7 +78,7 @@ class ReplayTransport(private val recorded: Map<String, String>) : (String) -> S
     override fun invoke(url: String): String? { calls += url; return recorded[url] }
 }
 
-internal object Planner { fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }
+internal object Planner { fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }
 
 /**
  * Planification multisport : géométrie par discipline depuis les moteurs disponibles, assemblage SANS raccord inventé,

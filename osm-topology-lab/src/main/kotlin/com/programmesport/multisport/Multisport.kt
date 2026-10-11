@@ -184,7 +184,7 @@ object Multisport {
     })
     fun fingerprint(it: Itinerary): String = sha(it.segments.joinToString("/") { segmentKey(it) } + "#" +
         it.transitions.joinToString("/") { t -> "${t.id}@${t.location?.lat},${t.location?.lon}:${t.userDurationS}" })
-    private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun sha(s: String) = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
 
     fun moveTransition(it: Itinerary, transitionId: String, to: GeoPoint?): Itinerary {
         require(it.transitions.any { t -> t.id == transitionId }) { "transition inconnue" }

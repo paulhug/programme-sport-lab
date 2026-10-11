@@ -56,7 +56,7 @@ object ElevationQuality {
         val notices = buildList {
             add("Pentes calculées sur un modèle de relief (${source.name}), pas mesurées sur le sentier ; un lacet ou un escalier peut différer fortement.")
             if (!complete) add("Relief incomplet : dénivelé total et durée liée au relief non calculés.")
-            spread?.let { if (it >= 0.35) add("Dénivelé sensible au bruit du modèle : ${"%.0f".format(it * 100)} % d'écart selon le seuil retenu.") }
+            spread?.let { if (it >= 0.35) add("Dénivelé sensible au bruit du modèle : ${"%.0f".format(java.util.Locale.ROOT, it * 100)} % d'écart selon le seuil retenu.") }
             if (artefacts.isNotEmpty()) add("${artefacts.size} portion(s) au-delà de ${artefactPercent.toInt()} % : falaise ou artefact du modèle probable, à ne pas lire comme la pente du chemin.")
             if (source == Source.DEM_SRTM) add("SRTM : résolution ~30 m, précision verticale de l'ordre de 10 m ; absent au-delà de 60° N/56° S.")
         }

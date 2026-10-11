@@ -70,7 +70,7 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
         Files.move(tmp.toPath(), manifestFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    private fun sha(f: File): String = MessageDigest.getInstance("SHA-256").let { md -> f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }; md.digest().joinToString("") { "%02x".format(it) } }
+    private fun sha(f: File): String = MessageDigest.getInstance("SHA-256").let { md -> f.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }; md.digest().joinToString("") { "%02x".format(java.util.Locale.ROOT, it) } }
 
     /** Installe un pack ; `expected` vient du catalogue (empreinte, version, date…). Atomique : succès complet ou aucun changement. */
     @Synchronized fun install(data: InputStream, expected: PackMeta, maxBytes: Long = 200L shl 20): Install {
@@ -130,6 +130,6 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
 
     companion object {
         const val GEONAMES_ATTRIBUTION_FR = "Données de lieux : GeoNames (geonames.org), licence CC BY 4.0"
-        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
     }
 }
