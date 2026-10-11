@@ -1,0 +1,63 @@
+--------- beginning of main
+10-12 00:33:38.180 20234 20259 I TestRunner: run started: 5 tests
+10-12 00:33:38.258 20234 20259 I TestRunner: started: guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(com.programmesport.probe.EmulatorLocationCampaignTest)
+10-12 00:34:21.016 20234 20259 I OutdoorProbe: livraisons au LocationListener : 0
+10-12 00:34:21.153 20234 20259 I OutdoorProbe: campagne LocationManager : reçues=0 alertes={} état=null
+10-12 00:34:21.164 20234 20259 E TestRunner: failed: guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(com.programmesport.probe.EmulatorLocationCampaignTest)
+10-12 00:34:21.300 20234 20259 E TestRunner: ----- begin exception -----
+10-12 00:34:21.300 20234 20259 E TestRunner: java.lang.AssertionError
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.Assert.fail(Assert.java:87)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.Assert.assertTrue(Assert.java:42)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.Assert.assertTrue(Assert.java:53)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at com.programmesport.probe.EmulatorLocationCampaignTest.guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(EmulatorLocationCampaignTest.kt:79)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at java.lang.reflect.Method.invoke(Native Method)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.model.FrameworkMethod$1.runReflectiveCall(FrameworkMethod.java:59)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.internal.runners.model.ReflectiveCallable.run(ReflectiveCallable.java:12)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.model.FrameworkMethod.invokeExplosively(FrameworkMethod.java:56)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.internal.runners.statements.InvokeMethod.evaluate(InvokeMethod.java:17)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner$1.evaluate(BlockJUnit4ClassRunner.java:100)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.runLeaf(ParentRunner.java:366)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:103)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.BlockJUnit4ClassRunner.runChild(BlockJUnit4ClassRunner.java:63)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at androidx.test.ext.junit.runners.AndroidJUnit4.run(AndroidJUnit4.java:162)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:128)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.Suite.runChild(Suite.java:27)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$4.run(ParentRunner.java:331)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$1.schedule(ParentRunner.java:79)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.runChildren(ParentRunner.java:329)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.access$100(ParentRunner.java:66)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$2.evaluate(ParentRunner.java:293)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner$3.evaluate(ParentRunner.java:306)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runners.ParentRunner.run(ParentRunner.java:413)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:137)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at org.junit.runner.JUnitCore.run(JUnitCore.java:115)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:68)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at androidx.test.internal.runner.TestExecutor.execute(TestExecutor.java:59)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at androidx.test.runner.AndroidJUnitRunner.onStart(AndroidJUnitRunner.java:467)
+10-12 00:34:21.300 20234 20259 E TestRunner: 	at android.app.Instrumentation$InstrumentationThread.run(Instrumentation.java:2402)
+10-12 00:34:21.313 20234 20259 E TestRunner: ----- end exception -----
+10-12 00:34:21.590 20234 20259 I TestRunner: finished: guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(com.programmesport.probe.EmulatorLocationCampaignTest)
+10-12 00:34:21.672 20234 20259 I TestRunner: started: permission_refusee_moteur_utilisable_sans_position(com.programmesport.probe.EmulatorLocationCampaignTest)
+10-12 00:34:21.823 20234 20259 I OutdoorProbe: permission accordée : cas refus sauté (lancé à part après pm revoke)
+10-12 00:34:21.823 20234 20259 I TestRunner: finished: permission_refusee_moteur_utilisable_sans_position(com.programmesport.probe.EmulatorLocationCampaignTest)
+10-12 00:34:21.962 20234 20259 I TestRunner: started: guidage_run52_interruption_reprise(com.programmesport.probe.GuidanceProbeTest)
+10-12 00:34:32.497 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] startGuidance run52 : 4925.8 ms, tas avant 2369 Ko, tas fin 2721 Ko
+10-12 00:35:06.711 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] feed 310 positions : 33789.9 ms, tas avant 2448 Ko, tas fin 3718 Ko
+10-12 00:35:46.227 20234 20259 I TestRunner: finished: guidage_run52_interruption_reprise(com.programmesport.probe.GuidanceProbeTest)
+10-12 00:35:46.362 20234 20259 I TestRunner: started: pack_pmtiles_monaco(com.programmesport.probe.TilePackProbeTest)
+10-12 00:35:48.928 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] install PMTiles Monaco : 1365.7 ms, tas avant 2670 Ko, tas fin 2970 Ko
+10-12 00:35:50.010 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] open PMTiles Monaco : 808.8 ms, tas avant 2732 Ko, tas fin 2968 Ko
+10-12 00:35:55.603 20234 20259 I TestRunner: finished: pack_pmtiles_monaco(com.programmesport.probe.TilePackProbeTest)
+10-12 00:35:55.749 20234 20259 I TestRunner: started: recuperation_alignement_explication(com.programmesport.probe.RobustTracksProbeTest)
+10-12 00:36:47.884 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] salvageGpx run52 tronqué : 32177.0 ms, tas avant 2557 Ko, tas fin 2879 Ko
+10-12 00:38:59.366 20234 20259 I OutdoorProbe: PROBE-PERF [Android 14 API 34 unknown Android SDK built for x86_64] alignTrack aller-retour : 131226.8 ms, tas avant 2614 Ko, tas fin 3732 Ko
+10-12 00:39:11.234 20234 20259 I TestRunner: finished: recuperation_alignement_explication(com.programmesport.probe.RobustTracksProbeTest)
+10-12 00:39:11.388 20234 20259 I TestRunner: run finished: 5 tests, 1 failed, 0 ignored
