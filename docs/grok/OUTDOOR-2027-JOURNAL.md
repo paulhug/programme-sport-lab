@@ -207,3 +207,10 @@ default x86_64), JDK 17 (`~/tools/jdk17`) + JDK 21 (`~/tools/jdk21`, pour Robole
 **Point de reprise** : `JAVA_HOME=~/tools/jdk21 ANDROID_HOME=~/android-sdk gradle --dependency-verification=strict
 -Porg.gradle.java.installations.paths=~/tools/jdk17 :outdoor-android-probe:testDebugUnitTest :outdoor-android-probe:assembleDebugAndroidTest`.
 Prochaine étape possible uniquement hors de cette machine : `connectedDebugAndroidTest` sur émulateur KVM fonctionnel ou appareil.
+
+## Jalon 9 — multisport et recherche de lieux — 11/10/2026
+
+- Passation Android : `HANDOFF-WORK-ANDROID-VALIDATION.md` (chantier 8 clos au niveau 3, exécution instrumentée → Work).
+- Multisport : `MULTISPORT-GEO-CONTRACT.md` ; 8 tests JVM + banc Robolectric. Constat : route-export-v2 écrit déjà `<trk><type>`.
+- Lieux : `PLACE-SEARCH-CONTRACT.md` ; 6 réponses IGN réelles ; 7 + 2 tests JVM + banc Robolectric ; constats sur RouteGeography.
+- **Point de reprise** : JVM `gradle --dependency-verification=strict test` (JDK 17) ; Android `JAVA_HOME=~/tools/jdk21 … :outdoor-android-probe:testDebugUnitTest`.

@@ -1,0 +1,180 @@
+package com.programmesport.place
+
+import com.programmesport.GeoPoint
+import com.programmesport.RouteMath
+import java.text.Normalizer
+import java.util.Locale
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * Normalisation, regroupement et classement de résultats géographiques (candidat pour `RouteService.search` de Work).
+ * Ne fusionne jamais deux homonymes réellement distincts (code commune différent, ou entités de nature différente
+ * comme la commune et le département de Paris). Indépendant du fournisseur : l'IGN n'est qu'un parseur parmi d'autres,
+ * et l'absence de couverture IGN hors de France n'est jamais masquée.
+ */
+object PlaceSearch {
+    enum class Category(val fr: String, val rank: Int) {
+        COMMUNE("commune", 0), ADMIN_AREA("territoire administratif", 1), LOCALITY("lieu-dit", 2), SPORT_SITE("site sportif", 3),
+        NATURAL("relief", 4), WATER("plan d'eau", 4), STREET("voie", 5), ADDRESS("adresse", 6), POI("lieu", 7),
+    }
+    /** Précision du point : une commune n'est qu'un repère (centre), jamais un point de départ final. */
+    enum class Precision(val approxRadiusM: Int?) { AREA(null), LOCALITY(500), STREET(300), ADDRESS(30), FEATURE(50) }
+
+    data class Candidate(
+        val name: String, val category: Category, val precision: Precision, val point: GeoPoint,
+        val communeName: String?, val communeCode: String?, val postcode: String?, val countryCode: String?,
+        val rawCategories: List<String>, val source: String, val sourceScore: Double?,
+    ) {
+        val departmentCode: String? get() = communeCode?.let { c -> if (c.startsWith("97")) c.take(3) else c.take(2) }
+    }
+
+    data class Group(
+        val id: String, val representative: Candidate, val members: List<Candidate>, val match: Match,
+        val titleFr: String, val subtitleFr: String, val homonyms: Int,
+    )
+    enum class Match { EXACT, PREFIX, CONTAINS, OTHER }
+
+    // ---------- Normalisation ----------
+    /** Insensible à la casse, aux accents LATINS, tirets, apostrophes et espaces ; les autres écritures sont conservées. */
+    fun normalize(s: String): String {
+        val d = Normalizer.normalize(s.trim(), Normalizer.Form.NFKD)
+        val sb = StringBuilder()
+        var prevLatin = false
+        for (ch in d) {
+            if (Character.getType(ch) == Character.NON_SPACING_MARK.toInt() && prevLatin) continue
+            prevLatin = Character.UnicodeScript.of(ch.code) == Character.UnicodeScript.LATIN
+            sb.append(if (ch == '-' || ch == '\'' || ch == '’' || ch == '_' || ch.isWhitespace()) ' ' else ch)
+        }
+        return Normalizer.normalize(sb.toString(), Normalizer.Form.NFC).lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+            .replace(Regex("^st "), "saint ").replace(Regex("^ste "), "sainte ")
+    }
+
+    // ---------- Parseurs IGN (Géoplateforme, Licence Ouverte 2.0) ----------
+    private fun categoryOf(type: String?, cats: List<String>): Pair<Category, Precision> {
+        val c = cats.map { it.lowercase(Locale.ROOT) }
+        return when {
+            "commune" in c || type == "municipality" -> Category.COMMUNE to Precision.AREA
+            "administratif" in c -> Category.ADMIN_AREA to Precision.AREA
+            "lieu-dit habité" in c || "lieu-dit non habité" in c || type == "locality" -> Category.LOCALITY to Precision.LOCALITY
+            c.any { it in SPORT } -> Category.SPORT_SITE to Precision.FEATURE
+            c.any { it in setOf("lac", "plan d'eau", "hydrographie", "cours d'eau", "étang", "réservoir") } -> Category.WATER to Precision.FEATURE
+            c.any { it in setOf("sommet", "pic", "col", "détail orographique", "élément topographique ou forestier") } -> Category.NATURAL to Precision.FEATURE
+            type == "street" -> Category.STREET to Precision.STREET
+            type == "housenumber" -> Category.ADDRESS to Precision.ADDRESS
+            else -> Category.POI to Precision.FEATURE
+        }
+    }
+    /** Catégories IGN de lieux de pratique (liste fermée, extensible ; jamais déduite du nom). */
+    val SPORT = setOf("site de vol libre", "stade", "terrain de sport", "équipement sportif", "complexe sportif couvert", "piscine",
+        "golf", "hippodrome", "piste de ski", "remontée mécanique", "base nautique", "centre équestre", "patinoire", "parcours sportif", "vélodrome")
+
+    private fun JsonObject.s(k: String): String? = when (val v = this[k]) {
+        is JsonPrimitive -> v.contentOrNull; is JsonArray -> v.firstOrNull()?.let { (it as? JsonPrimitive)?.contentOrNull }; else -> null
+    }?.trim()?.takeIf { it.isNotEmpty() }?.take(240)
+    private fun JsonObject.list(k: String): List<String> = when (val v = this[k]) {
+        is JsonArray -> v.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }; is JsonPrimitive -> listOfNotNull(v.contentOrNull); else -> emptyList()
+    }
+
+    /** `/geocodage/search` (GeoJSON) : `_type` poi|address, `category`, `citycode`, `postcode`. */
+    fun fromIgnSearch(text: String): List<Candidate> {
+        require(text.length <= 2_000_000)
+        return Json.parseToJsonElement(text).jsonObject["features"]?.jsonArray.orEmpty().take(50).mapNotNull { f -> runCatching {
+            val o = f.jsonObject; val p = o["properties"]!!.jsonObject; val c = o["geometry"]!!.jsonObject["coordinates"]!!.jsonArray
+            val pt = GeoPoint(c[1].jsonPrimitive.doubleOrNull!!, c[0].jsonPrimitive.doubleOrNull!!); require(pt.valid())
+            val cats = p.list("category"); val (cat, prec) = categoryOf(p.s("type"), cats)
+            val name = p.s("name") ?: p.s("label") ?: p.s("toponym") ?: return@runCatching null
+            // Pour une commune « poi », le nom de commune est elle-même ; city est absent dans la réponse IGN.
+            val code = p.s("citycode")
+            Candidate(name, cat, prec, pt, p.s("city") ?: if (cat == Category.COMMUNE) name else null, code,
+                p.s("postcode"), "FR", cats, "IGN Géoplateforme (géocodage)", p["score"]?.jsonPrimitive?.doubleOrNull)
+        }.getOrNull() }
+    }
+
+    /** `/geocodage/completion` : `kind`, `fulltext`, `poiType`, `zipcode`, `city`. Pas de code commune : regroupement plus prudent. */
+    fun fromIgnCompletion(text: String): List<Candidate> {
+        require(text.length <= 2_000_000)
+        val root = Json.parseToJsonElement(text).jsonObject
+        require(root.s("status") == "OK") { "La recherche géographique n'a pas abouti" }
+        return root["results"]?.jsonArray.orEmpty().take(50).mapNotNull { r -> runCatching {
+            val o = r.jsonObject
+            val pt = GeoPoint(o["y"]!!.jsonPrimitive.doubleOrNull!!, o["x"]!!.jsonPrimitive.doubleOrNull!!); require(pt.valid())
+            val cats = o.list("poiType"); val (cat, prec) = categoryOf(o.s("kind"), cats)
+            val name = o.list("names").firstOrNull() ?: o.s("street") ?: o.s("fulltext")?.substringBefore(',') ?: return@runCatching null
+            Candidate(name, cat, prec, pt, o.s("city") ?: if (cat == Category.COMMUNE) name else null, null, o.s("zipcode"), "FR", cats,
+                "IGN Géoplateforme (autocomplétion)", null)
+        }.getOrNull() }
+    }
+
+    // ---------- Regroupement et classement ----------
+    private fun matchOf(q: String, name: String): Match { val n = normalize(name)
+        return when { n == q -> Match.EXACT; n.startsWith("$q ") || n.startsWith(q) -> Match.PREFIX; n.contains(q) -> Match.CONTAINS; else -> Match.OTHER } }
+
+    /**
+     * Clé d'identité : nom normalisé + commune (code INSEE si connu, sinon nom de commune + code postal) + famille.
+     * La commune, le lieu-dit homonyme de sa propre commune et l'adresse « municipality » forment UNE entité ;
+     * un département homonyme, une rue ou un lieu-dit d'une autre commune restent distincts.
+     */
+    private fun key(c: Candidate): String {
+        val where = c.communeCode ?: c.communeName?.let(::normalize) ?: ""
+        val family = when {
+            c.category == Category.COMMUNE -> "commune"
+            c.category == Category.LOCALITY && c.communeName != null && normalize(c.communeName) == normalize(c.name) -> "commune"
+            else -> c.category.name
+        }
+        return "${normalize(c.name)}|$where|$family"
+    }
+
+    fun group(query: String, candidates: List<Candidate>, around: GeoPoint? = null): List<Group> {
+        val q = normalize(query)
+        val groups = linkedMapOf<String, MutableList<Candidate>>()
+        candidates.forEach { c ->
+            // Garde-fou : même clé mais à plus de 20 km (centre de commune vs autre objet) → jamais fusionnés.
+            val k = key(c); val existing = groups[k]
+            // Sans code commune (autocomplétion), deux départements différents (code postal) ne fusionnent jamais.
+            fun dept(x: Candidate) = x.departmentCode ?: x.postcode?.take(2)
+            if (existing != null && existing.all { m -> RouteMath.distance(m.point, c.point) <= 20_000 && (dept(m) == null || dept(c) == null || dept(m) == dept(c)) }) existing += c
+            else groups[if (existing == null) k else "$k#${groups.size}"] = mutableListOf(c)
+        }
+        val nameCount = groups.values.groupingBy { normalize(it.first().name) to it.first().category }.eachCount()
+        val built = groups.map { (k, ms) ->
+            val rep = ms.minWith(compareBy<Candidate>({ it.category.rank }, { -(it.sourceScore ?: 0.0) }))
+            val h = nameCount[normalize(rep.name) to rep.category] ?: 1
+            Group(k, rep, ms, matchOf(q, rep.name), rep.name, subtitle(rep, h > 1), h)
+        }
+        val communeIntent = built.any { it.match == Match.EXACT && it.representative.category == Category.COMMUNE }
+        return built.sortedWith(compareBy<Group>(
+            { it.match.ordinal },
+            // Requête explicite d'une commune : la commune d'abord, puis le reste dans l'ordre des natures.
+            { if (communeIntent) it.representative.category.rank else 0 },
+            { g -> around?.let { a -> RouteMath.distance(a, g.representative.point) } ?: 0.0 },
+            { -(it.representative.sourceScore ?: 0.0) },
+            { it.representative.category.rank },
+        ))
+    }
+
+    private fun subtitle(c: Candidate, homonym: Boolean): String {
+        val kind = when (c.category) {
+            Category.ADMIN_AREA -> c.rawCategories.lastOrNull { it != "administratif" } ?: c.category.fr
+            Category.SPORT_SITE, Category.NATURAL, Category.WATER, Category.POI -> c.rawCategories.firstOrNull() ?: c.category.fr
+            else -> c.category.fr
+        }
+        val where = when (c.category) {
+            Category.COMMUNE, Category.ADMIN_AREA -> c.departmentCode?.let { "($it)" } ?: c.postcode?.let { "(${it.take(2)})" }
+            else -> listOfNotNull(c.communeName, (c.departmentCode ?: c.postcode?.take(2))?.let { "($it)" }).joinToString(" ").ifBlank { null }
+        }
+        return listOfNotNull(kind.replaceFirstChar { it.uppercase() }, where).joinToString(" · ") + if (homonym && where == null) " · homonyme" else ""
+    }
+
+    /** Hors couverture du fournisseur : dit, jamais remplacé par un résultat français approchant. */
+    fun coverageNoteFr(results: List<Group>, providerCountries: Set<String>, expectedCountry: String?): String? =
+        if (expectedCountry != null && expectedCountry !in providerCountries) "Recherche non couverte pour ce pays par ${providerCountries.joinToString()} : placez le point sur la carte."
+        else if (results.isEmpty()) "Aucun résultat : vérifiez l'orthographe ou placez le point sur la carte." else null
+}
