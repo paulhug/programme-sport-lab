@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 26 — `c37ef819b4c9016874964bb825ca08082333023f` : restriction eau libre éprouvée + cycle 25-26 clos (ENCHAÎNÉS)
+
+- HEAD réel : `c37ef819b4c9016874964bb825ca08082333023f` sur `mistral/sport-2027`.
+- Épreuves (2 verts) : la consigne de la phase natation porte la restriction de la fiche (la FICHE reste la source : « bassin surveillé », « aucune séance en eau libre ») ; aucun équipement d'eau libre au catalogue — la piscine () est la seule porte d'entrée de la natation prescrite, prouvé par l'absence, pas par un garde inventé. Aucun ajout de garde superfétatoire : la vérité vient du contenu, pas d'une double réglementation.
+- Preuve : JVM **1 163 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Prochain cycle choisi (commencé immédiatement) : fixtures physiques JSON publiées pour Work — trois fichiers `docs/evidence/mistral-sport/fixtures/` générés par le moteur, vérifiés par test de régression, remplaçant les fixtures synthétiques de Claude ; puis revue MISSION pour la lacune suivante.
+
 ### Checkpoint 25 — `9568160328edb921f73adc4252695a7a8e07b048` : MultisportProgress dans le flux standard GoalProgress.series (cycle identifié au 24, ENCHAÎNÉ)
 
 - HEAD réel : `9568160328edb921f73adc4252695a7a8e07b048` sur `mistral/sport-2027`.
