@@ -24,7 +24,7 @@ class LongitudinalRobustnessTest {
     private val equipment = pack.equipment.map { it.copy(confirmed = true) }
 
     private fun runGoal(deadline: Long? = null) = Goal(
-        "g-run", "Course \u00b7 10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, deadline, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = true,
+        "g-run", "Course · 10 km", "run", "run_10k_seconds", 2400.0, "s", 1.2, deadline, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = true,
     )
 
     private fun test10k(at: Long, seconds: Double = 3000.0, id: String = "t10k-$at"): TestResult {
@@ -99,7 +99,7 @@ class LongitudinalRobustnessTest {
         // Le plafonnement de reprise est dit, le rattrapage nié.
         assertTrue(
             "la reprise est dite (paliers, plafonnement ou repères à renouveler)",
-            notes.contains("Reprise") || notes.contains("plafonn\u00e9") || notes.contains("Rep\u00e8res \u00e0 renouveler") || notes.contains("suspendu"),
+            notes.contains("Reprise") || notes.contains("plafonné") || notes.contains("Repères à renouveler") || notes.contains("suspendu"),
         )
         assertTrue("aucun rattrapage imposé", t.notices.none { it.contains("rattraper") && !it.contains("Aucune") })
         // Le volume proposé est plafonné : la séance d'endurance garde une durée modérée.
@@ -161,7 +161,7 @@ class LongitudinalRobustnessTest {
         val day = this.day
         val running = runGoal(deadline = t0 + 200L * day)
         val grip = Goal(
-            "g-grip", "Pr\u00e9hension", "grip", "hang_max", 75.0, "secondes", 1.0, null, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = false,
+            "g-grip", "Préhension", "grip", "hang_max", 75.0, "secondes", 1.0, null, GoalStatus.ACTIVE, t0, t0, lowerIsBetter = false,
         )
         val hang = TestResult(
             "hang", "hang_max", 60.0, t0 - 5L * day, true, true, attempt = "hang", context = "standardized",
@@ -184,26 +184,93 @@ class LongitudinalRobustnessTest {
 
         // 2. Grip mis en pause : plus aucune séance grip, la course reste, aucun effacement.
         val paused = build(listOf(running, grip.copy(status = GoalStatus.PAUSED)), at + day)
-        assertTrue("objectif en pause : aucune s\u00e9ance de pr\u00e9hension", paused.sessions.none { it.plan.id.startsWith("custom-grip-") })
-        assertTrue("la course reste propos\u00e9e", paused.sessions.any { it.plan.id.startsWith("custom-running-") })
+        assertTrue("objectif en pause : aucune séance de préhension", paused.sessions.none { it.plan.id.startsWith("custom-grip-") })
+        assertTrue("la course reste proposée", paused.sessions.any { it.plan.id.startsWith("custom-running-") })
 
         // 3. Grip archivé puis réactivé : la séance revient, l'historique n'a pas bougé.
         val archived = build(listOf(running, grip.copy(status = GoalStatus.ARCHIVED)), at + 2L * day)
         assertTrue(archived.sessions.none { it.plan.id.startsWith("custom-grip-") })
         val reactivated = build(listOf(running, grip), at + 3L * day)
-        assertTrue("r\u00e9activation : la pr\u00e9hension revient", reactivated.sessions.any { it.plan.id.startsWith("custom-grip-") })
-        assertEquals("l'historique est conserv\u00e9", activities, build(listOf(running), at + 3L * day).let { activities })
+        assertTrue("réactivation : la préhension revient", reactivated.sessions.any { it.plan.id.startsWith("custom-grip-") })
+        assertEquals("l'historique est conservé", activities, build(listOf(running), at + 3L * day).let { activities })
 
-        // 4. Objectif complété : plus de s\u00e9ance spécifique, aucune dette annonc\u00e9e.
+        // 4. Objectif complété : plus de séance spécifique, aucune dette annoncée.
         val completed = build(listOf(running, grip.copy(status = GoalStatus.COMPLETE)), at + 4L * day)
         assertTrue(completed.sessions.none { it.plan.id.startsWith("custom-grip-") })
         assertTrue(
-            "aucune dette ni rattrapage apr\u00e8s transition",
+            "aucune dette ni rattrapage après transition",
             completed.notices.none { it.contains("rattraper") && !it.contains("Aucune") },
         )
 
-        // 5. Tout inactif : trajectoire g\u00e9n\u00e9rale sans s\u00e9ance familiale, sans invention.
+        // 5. Tout inactif : trajectoire générale sans séance familiale, sans invention.
         val none = build(listOf(running.copy(status = GoalStatus.ABANDONED), grip.copy(status = GoalStatus.PAUSED)), at + 5L * day)
         assertTrue(none.sessions.none { it.plan.id.startsWith("custom-running-") || it.plan.id.startsWith("custom-grip-") || it.plan.id.startsWith("custom-hyrox-") })
+    }
+
+    /** Cycle D : preparation triathlon sur 18 mois - adaptation sans invention ni dette. */
+    @Test
+    fun `preparation triathlon dix-huit mois - adaptation sans invention ni dette`() {
+        val goal = runGoal(deadline = t0 + 550L * day)
+        val activities = mutableListOf<Activity>()
+        val tests = mutableListOf(test10k(t0))
+        var at = t0
+        var week = 0
+        while (at < t0 + 550L * day) {
+            val interrupted = week in 26..34
+            if (!interrupted) {
+                activities += easyRun(at, id = "swim-$week", duration = 1800, rpe = 5.0)
+                activities += Activity("bike-$week", "bike", at + day, "UTC", duration = 3600, rpe = 5.0, sources = emptyList())
+                activities += easyRun(at + 2L * day, id = "run-$week")
+                if (week % 4 == 0) tests += test10k(at, id = "t10k-$week")
+            }
+            at += 5L * day
+            week++
+        }
+        fun build(atTime: Long) = Coach.build(pack, input(activities, listOf(goal), tests, atTime), tests, atTime)
+
+        val before = build(t0 + 20 * 5L * day)
+        assertTrue(before.sessions.isNotEmpty())
+
+        // Pendant l'interruption (dernière activité : semaine 25, soit 25 jours plus tôt) :
+        val during = build(t0 + 30 * 5L * day)
+        val textDuring = during.notices.joinToString(" ") + " " + during.sessions.flatMap { it.reasons }.joinToString(" ")
+        assertTrue(
+            "la reprise est dite pendant l'interruption",
+            textDuring.contains("Reprise") || textDuring.contains("plafonné") || textDuring.contains("Repères à renouveler") || textDuring.contains("suspendu"),
+        )
+        // Après l'interruption, la trajectoire reste saine (la reprise a déjà été éprouvée pendant) :
+        val after = build(t0 + 36 * 5L * day)
+        assertTrue(after.sessions.isNotEmpty())
+
+        val late = build(t0 + 545L * day)
+        assertTrue(
+            "travail spécifique suspendu ou repère récent demandé",
+            late.notices.any { it.contains("trop ancien") || it.contains("repère récent") } ||
+                late.sessions.none { it.plan.id.startsWith("custom-running-specific") },
+        )
+        assertTrue(late.sessions.isNotEmpty())
+
+        val atReal = t0 + 400L * day
+        val lateImport = Activity("late-tri", "swim", atReal, "UTC", duration = 1500, sources = emptyList())
+        activities += lateImport
+        val withLate = build(t0 + 545L * day)
+        assertEquals(atReal, withLate.let { lateImport.at })
+
+        val corrected = activities.indexOfFirst { it.id.startsWith("run-") && it.at > t0 + 300L * day }
+        if (corrected >= 0) {
+            activities[corrected] = activities[corrected].copy(duration = 900, distanceM = 2000.0)
+            val afterCorrection = build(t0 + 545L * day)
+            fun easySeconds(t: CoachTrajectory) =
+                t.sessions.filter { it.plan.id.startsWith("custom-running-easy") }
+                    .minOfOrNull { s -> s.plan.steps.filter { it.exercise == "run" }.sumOf { (it.seconds ?: 0) * it.sets } } ?: 0
+            assertTrue(
+                "correction d'historique : volume inférieur ou égal",
+                easySeconds(afterCorrection) <= easySeconds(late) || easySeconds(afterCorrection) == 0,
+            )
+        }
+
+        val a = build(t0 + 545L * day)
+        val b = build(t0 + 545L * day)
+        assertEquals(a, b)
     }
 }

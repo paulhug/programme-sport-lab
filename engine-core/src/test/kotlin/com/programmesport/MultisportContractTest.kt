@@ -129,12 +129,14 @@ class MultisportContractTest {
     }
 
     @Test
-    fun `natation sans fiche catalogue - refus avec raison exacte, aucune extrapolation`() {
+    fun `natation - desormais prescriptible en duree, jamais en allure inventee`() {
         val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.SWIM_RUN)
-        assertNull(report.plan)
-        assertTrue(report.blockers.any { it.contains("natation") })
-        // Apostrophe typographique du moteur (U+2019) : comparer sans la confondre avec l'ASCII.
-        assertTrue("apostrophe typographique", report.blockers.any { it.contains("extrapolée d'une autre discipline") })
+        val session = requireNotNull(report.session) { "aquathlon attendu, blockers=${report.blockers}" }
+        assertEquals(listOf("swim", "run"), session.orderedPhases.map { it.discipline })
+        val swim = session.orderedPhases.first()
+        assertNull("aucune allure min/100 m sans test natation", swim.metrics.paceSecondsPer100m)
+        assertNull("aucune conversion vers min/km de course", swim.metrics.paceSecondsPerKm)
+        assertEquals("poids du corps", LoadKind.BODYWEIGHT, swim.step.load.kind)
     }
 
     @Test
@@ -197,5 +199,95 @@ class MultisportContractTest {
         val b = BrickPrograms.build(pack, input(), now)
         assertEquals(a.plan, b.plan)
         assertEquals(a.session, b.session)
+    }
+
+    // ——— Cycle C : triathlon réel, swimrun répété, composition libre ———
+
+    @Test
+    fun `triathlon complet - piscine confirmee, trois phases swim-bike-run, aucune allure natation inventee`() {
+        val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.TRIATHLON)
+        val session = requireNotNull(report.session) { "triathlon attendu, blockers=${report.blockers}" }
+        assertEquals(listOf("swim", "bike", "run"), session.orderedPhases.map { it.discipline })
+        val swim = session.orderedPhases.first()
+        assertEquals("swim_freestyle", swim.step.exercise)
+        assertNull("aucune allure min/100 m sans test natation", swim.metrics.paceSecondsPer100m)
+        assertEquals(1200, swim.step.seconds)
+        assertTrue("Validator propre", Validator(pack).errors(report.plan!!, equipment).isEmpty())
+        assertTrue(session.orderedPhases.none { it.metrics.paceSecondsPerKm != null && it.discipline != "run" })
+    }
+
+    @Test
+    fun `piscine non confirmee - triathlon refuse avec raison, brick velo-course reste disponible`() {
+        val noPool = equipment.map { if (it.id == "pool") it.copy(confirmed = false) else it }
+        val tri = BrickPrograms.build(pack, input().copy(equipment = noPool), now, kind = BrickPrograms.Kind.TRIATHLON)
+        assertNull(tri.plan)
+        assertTrue(tri.blockers.any { it.contains("bassin") })
+        val brick = BrickPrograms.build(pack, input().copy(equipment = noPool), now)
+        assertNotNull("le brick sans natation reste prescriptible", brick.plan)
+    }
+
+    @Test
+    fun `swimrun - quatre phases reparties natation-course, ordres 1 a 4`() {
+        val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.SWIMRUN)
+        val session = requireNotNull(report.session) { "swimrun attendu, blockers=${report.blockers}" }
+        assertEquals(listOf("swim", "run", "swim", "run"), session.orderedPhases.map { it.discipline })
+        assertEquals(listOf(1, 2, 3, 4), session.orderedPhases.map { it.order })
+        assertTrue(report.plan!!.reasons.any { it.contains("Swimrun : les phases natation-course se r\u00e9p\u00e8tent") })
+    }
+
+    @Test
+    fun `composition libre - repetition et ordre quelconques`() {
+        val report = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.CUSTOM, customPhases = listOf("run", "swim", "run"))
+        val session = requireNotNull(report.session) { "custom attendu, blockers=${report.blockers}" }
+        assertEquals(listOf("run", "swim", "run"), session.orderedPhases.map { it.discipline })
+    }
+
+    @Test
+    fun `composition invalide - une seule discipline ou discipline inconnue, refus propre`() {
+        val one = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.CUSTOM, customPhases = listOf("run", "run"))
+        assertNull(one.plan)
+        assertTrue(one.blockers.any { it.contains("au moins deux disciplines distinctes") })
+        val unknown = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.CUSTOM, customPhases = listOf("run", "parachute"))
+        assertNull(unknown.plan)
+        assertTrue(unknown.blockers.any { it.contains("Disciplines inconnues") })
+    }
+
+    @Test
+    fun `restriction epaule - phase natation bloquee, raison ciblee`() {
+        val shoulder = listOf(Pain("ps", "epaule", "left", null, now, "seance", setOf("zone")))
+        val report = BrickPrograms.build(pack, input().copy(pain = shoulder), now, kind = BrickPrograms.Kind.TRIATHLON)
+        assertNull(report.plan)
+        assertTrue(report.blockers.any { it.contains("\u00e9paule") && it.contains("natation") })
+    }
+
+    @Test
+    fun `realisation d'une phase - contribution au journal sans double comptage, correction sans progression`() {
+        val swimTarget = Step("brick-0-swim", "swim_freestyle", Block.MAIN, sets = 1, seconds = 1200, rest = 0,
+            load = Load(LoadKind.BODYWEIGHT), instruction = "Prescription.", purpose = "Phase natation.")
+        val realized = Activity(
+            "swim-act", "swim", now - 3L * 86_400_000L, "UTC", sources = emptyList(), targets = listOf(swimTarget),
+            sets = listOf(SetResult("sr1", "brick-0-swim", "swim_freestyle", Block.MAIN, 1, now - 3L * 86_400_000L, Load(LoadKind.BODYWEIGHT), seconds = 1200, rpe = 5.0, techniqueOk = true)),
+        )
+        val exposures = ExerciseProgress.exposures(listOf(realized), "swim_freestyle", now)
+        assertEquals("une seule exposition, pas de double comptage", 1, exposures.size)
+        assertEquals("brick-0-swim", exposures.first().sets.first().step)
+        assertTrue("avec prescription d'origine : rep\u00e8re complet", WorkReference.issues(exposures.first()).isEmpty())
+        val corrected = realized.copy(sets = listOf(realized.sets.first().copy(seconds = 1800)))
+        val exposuresCorrected = ExerciseProgress.exposures(listOf(corrected), "swim_freestyle", now)
+        assertEquals(1800.0, exposuresCorrected.first().sets.first().seconds!!.toDouble(), 0.0)
+    }
+
+    @Test
+    fun `activite multisport importee tardivement - date de realisation conservee, pas de transfert invente vers la course`() {
+        val at = now - 60L * 86_400_000L
+        val late = Activity("late", "swim", at, "UTC", duration = 1200, sources = emptyList())
+        assertEquals(at, late.at)
+        // Pour un objectif COURSE, une activité natation n'est pas une exposition pertinente :
+        // aucun transfert natation→course n'est fabriqué ; la reprise reste à construire.
+        val recovery = CoachRecovery.review(pack, input().copy(activities = listOf(late)), goal(), now)
+        assertNull("aucune exposition course fabriquée depuis la natation", recovery.lastRelevantAt)
+        assertEquals("Référence à construire", recovery.stage)
+        val exposures = ExerciseProgress.exposures(listOf(late), "swim_freestyle", now)
+        assertTrue("sans séries saisies, aucune exposition : absence n'est pas zéro", exposures.isEmpty())
     }
 }

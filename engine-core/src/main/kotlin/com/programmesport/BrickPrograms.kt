@@ -6,35 +6,37 @@ import java.time.ZoneOffset
 
 /**
  * Séances ENCHAÎNÉES (brick) : deux disciplines ou plus à la suite dans une même séance —
- * vélo→course (brick classique), natation→course (aquathlon), swimrun (répétitions),
- * enchaînement personnalisé. Modèle calqué sur [HyroxPrograms] : mêmes garde-fous, même
- * honnêteté.
+ * vélo→course (brick classique), duathlon, aquathlon, swimrun (RÉPÉTITIONS natation-course),
+ * enchaînement personnalisé libre (composition fournie par l'appelant). Modèle calqué sur
+ * [HyroxPrograms] : mêmes garde-fous, même honnêteté.
  *
- * Règles de vérité (contrat multisport, voir `CONTRAT-MULTISPORT-GROK-WORK.md`) :
+ * Règles de vérité (contrat multisport `CONTRAT-MULTISPORT-GROK-WORK.md`) :
  * - chaque phase garde SA discipline et SES métriques : allure de course issue de
- *   l'`easyPace` déclaré ; vélo limité aux métriques réellement fondées (durée) — la
- *   vitesse/watts ne sont prescrites QUE si la référence existe, jamais inventées ;
- * - natation : le catalogue ne contient aucune fiche d'exercice de natation — la séance
- *   est REFUSÉE avec la raison exacte (aucune fiche swim), aucune prescription fantôme ;
- * - transitions : durée uniquement si fondée (répétition déclarée ou estimation explicite),
- *   sinon inconnues et dites ;
+ *   l'`easyPace` déclaré ; natation en DURÉE (aucune allure min/100 m sans test natation
+ *   mesuré — jamais inventée) ; vélo en DURÉE (aucune vitesse/watts sans référence —
+ *   jamais inventée) ;
+ * - matériel par discipline : piscine (`pool`) confirmée pour nager, vélo confirmé pour
+ *   pédaler — sinon blocage ciblé, le reste de l'enchaînement n'est pas prescrit en
+ *   silencieux mais la raison est dite ;
+ * - transitions : durée uniquement si fondée, sinon inconnues et dites ;
  * - pré-fatigue : une phase qui suit > 60 min de travail cumulé est bornée à l'endurance
- *   (pas de hard) et la raison le dit — prudence déclarée, pas un modèle physiologique ;
+ *   et la raison le dit — prudence déclarée, pas un modèle physiologique ;
  * - aucune moyenne multisport, aucune conversion entre disciplines ;
  * - restrictions actives, red flag, séance en cours, discipline en pause : blocages ;
- * - reprise après interruption : volume plafonné par [CoachRecovery], stations aucune.
+ * - reprise après interruption : volume plafonné par [CoachRecovery] ; aucune dette.
  *
  * Pur : aucune horloge interne, aucun réseau, aucun écrit.
  */
 object BrickPrograms {
     private const val DAY = 86_400_000L
 
-    /** Types d'enchaînement reconnus (pas de limite à 3 sports ni à 2 transitions). */
+    /** Types d'enchaînement prédéfinis ; CUSTOM accepte toute composition libre (répétitions et ordre compris). */
     enum class Kind(val label: String) {
         BIKE_RUN("Vélo → Course (brick)"),
         RUN_BIKE_RUN("Course → Vélo → Course (duathlon)"),
         SWIM_RUN("Natation → Course (aquathlon)"),
         SWIMRUN("Swimrun (répétitions natation-course)"),
+        TRIATHLON("Natation → Vélo → Course (triathlon)"),
         CUSTOM("Enchaînement personnalisé"),
     }
 
@@ -46,8 +48,29 @@ object BrickPrograms {
         val notes: List<String>,
     )
 
-    /** Objectif : qualité couverte par le sport multi (aerobic) + deadline course active, ou objectif explicite. */
-    fun build(pack: Pack, input: Input, now: Long, goalId: String? = null, kind: Kind = Kind.BIKE_RUN): Report {
+    /** Composition par type prédéfini ; les phases peuvent se répéter (swimrun : S,R,S,R). */
+    private fun composition(kind: Kind, custom: List<String>?): List<String> = when (kind) {
+        Kind.BIKE_RUN -> listOf("bike", "run")
+        Kind.RUN_BIKE_RUN -> listOf("run", "bike", "run")
+        Kind.SWIM_RUN -> listOf("swim", "run")
+        Kind.SWIMRUN -> listOf("swim", "run", "swim", "run")
+        Kind.TRIATHLON -> listOf("swim", "bike", "run")
+        Kind.CUSTOM -> custom ?: listOf("bike", "run")
+    }
+
+    /** Durée de base par discipline (endurance), plafonnée par la reprise. */
+    private fun baseSeconds(discipline: String): Int = when (discipline) {
+        "swim" -> 20 * 60
+        "bike" -> 40 * 60
+        "run" -> 20 * 60
+        else -> 20 * 60
+    }
+
+    /**
+     * Construit la séance enchaînée. `customPhases` n'est lu que pour [Kind.CUSTOM] :
+     * une liste libre de disciplines (répétitions permises), ex. listOf("swim","run","swim").
+     */
+    fun build(pack: Pack, input: Input, now: Long, goalId: String? = null, kind: Kind = Kind.BIKE_RUN, customPhases: List<String>? = null): Report {
         val goal = when {
             goalId != null -> input.goals.firstOrNull { it.id == goalId && Coach.active(it) }
             else -> input.goals
@@ -61,50 +84,44 @@ object BrickPrograms {
             return Report(null, null, null, blockers, emptyList())
         }
         if (input.live) blockers += "Terminez ou interrompez explicitement la séance en cours avant d'en préparer une autre."
-        val disciplines = when (kind) {
-            Kind.BIKE_RUN -> listOf("bike", "run")
-            Kind.RUN_BIKE_RUN -> listOf("run", "bike", "run")
-            Kind.SWIM_RUN, Kind.SWIMRUN -> listOf("swim", "run")
-            Kind.CUSTOM -> listOf("bike", "run")
-        }
-        if (disciplines.contains("swim") && pack.exercises.none { it.id == "swim" }) {
-            blockers += "Natation : aucune fiche d'exercice de natation dans le catalogue ; la séance enchaènée contenant une phase de natation ne peut pas être prescrite. Aucune métrique n'est extrapolée d'une autre discipline."
+        val disciplines = composition(kind, customPhases)
+        if (disciplines.distinct().size < 2) {
+            blockers += "Un enchaînement exige au moins deux disciplines distinctes ; la composition fournie n'en contient pas."
             return Report(goal, null, null, blockers, emptyList())
         }
-        if (disciplines.contains("bike") && input.settings.availability["bike"]?.let { it != "active" } == true)
-            blockers += "Le vélo est en pause ou indisponible dans vos préférences."
+        val unknown = disciplines.filter { it !in MultisportContract.DISCIPLINES }
+        if (unknown.isNotEmpty()) {
+            blockers += "Disciplines inconnues dans la composition : ${unknown.joinToString()}. Aucune prescription fantôme."
+            return Report(goal, null, null, blockers, emptyList())
+        }
+        // Matériel par discipline — blocages ciblés, jamais silencieux.
+        if (disciplines.contains("swim")) {
+            if (pack.exercises.none { it.id == "swim_freestyle" }) {
+                blockers += "Natation : aucune fiche d'exercice de natation dans le catalogue ; la phase natation ne peut pas être prescrite. Aucune métrique n'est extrapolée d'une autre discipline."
+                return Report(goal, null, null, blockers, emptyList())
+            }
+            if (input.equipment.none { it.id == "pool" && it.confirmed })
+                blockers += "Natation : confirmez l'accès à un bassin de natation dans Exercices → Matériel pour prescrire la phase natation."
+        }
+        if (disciplines.contains("bike") && input.equipment.none { it.id == "bike" && it.confirmed })
+            blockers += "Vélo : confirmez un vélo (stationnaire) dans Exercices → Matériel pour prescrire la phase vélo."
         if (input.settings.availability["run"]?.let { it != "active" } == true)
             blockers += "La course est en pause ou indisponible dans vos préférences."
+        if (disciplines.contains("bike") && input.settings.availability["bike"]?.let { it != "active" } == true)
+            blockers += "Le vélo est en pause ou indisponible dans vos préférences."
         val easy = input.settings.easyPace
-        if (easy == null) blockers += "Renseignez une allure facile actuelle dans Profil → Préférences : les phases de course exigent une allure chiffrée."
+        if (disciplines.contains("run") && easy == null)
+            blockers += "Renseignez une allure facile actuelle dans Profil → Préférences : les phases de course exigent une allure chiffrée."
         val activePain = input.pain.filter { it.status != "resolved" && (it.until == null || it.until!! > now) }
         if (activePain.any { it.redFlag }) blockers += "Un signal d'alerte actif interdit toute proposition d'effort."
-        if (activePain.any { "no_run" in it.rules || "no_impact" in it.rules })
+        if (disciplines.contains("run") && activePain.any { "no_run" in it.rules || "no_impact" in it.rules })
             blockers += "Une restriction active concerne la course ou les impacts : l'enchaînement n'est pas proposable tel quel."
+        if (disciplines.contains("swim") && activePain.any { p -> "zone" in p.rules && BodyLocation.affects(p.zone, setOf("epaule", "dos")) })
+            blockers += "Une restriction active concerne l'épaule ou le dos : la phase natation n'est pas proposable."
         if (blockers.isNotEmpty()) return Report(goal, null, null, blockers.distinct(), emptyList())
 
         val recovery = CoachRecovery.review(pack, input, goal, now)
         val returnPercent = recovery.volumePercent ?: 100
-
-        // Durées des phases : endurant, plafonnées par la reprise ; le vélo prescrit en DURÉE
-        // seulement (aucune vitesse/watts sans référence vélo — jamais inventée).
-        val bikeBase = when (kind) {
-            Kind.RUN_BIKE_RUN -> 30 * 60
-            else -> 40 * 60
-        }
-        val runBase = when (kind) {
-            Kind.SWIMRUN -> 15 * 60
-            else -> 20 * 60
-        }
-        val bikeSeconds = bikeBase * returnPercent / 100
-        val runSeconds = runBase * returnPercent / 100
-
-        val bikeExercise = pack.exercises.firstOrNull { it.id == "bike_easy" }
-        if (bikeExercise == null || disciplines.contains("bike") && input.equipment.none { it.id == "bike" && it.confirmed }) {
-            blockers += "Vélo : confirmez un vélo (stationnaire) dans Exercices → Matériel pour prescrire la phase vélo."
-            return Report(goal, null, null, blockers, emptyList())
-        }
-
         val engine = Engine(pack, Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC))
         val validator = Validator(pack)
         val notes = mutableListOf<String>()
@@ -115,19 +132,28 @@ object BrickPrograms {
             "Volume sans réduction ; aucune séance à rattraper."
         notes += "Transitions : durée non prescrite, aucune valeur inventée ; à mesurer au réalisé."
 
-        // Phases
+        val swimExercise = pack.exercises.first { it.id == "swim_freestyle" }
+        val bikeExercise = pack.exercises.first { it.id == "bike_easy" }
+
         val phases = mutableListOf<MultisportContract.Phase>()
         disciplines.forEachIndexed { index, discipline ->
-            val phaseId = "brick-$index-${discipline}"
+            val phaseId = "brick-$index-$discipline"
+            val seconds = baseSeconds(discipline) * returnPercent / 100
             val step = when (discipline) {
-                "bike" -> Step(
-                    id = phaseId, exercise = "bike_easy", block = Block.MAIN, sets = 1, seconds = bikeSeconds, rest = 0,
+                "swim" -> Step(
+                    id = phaseId, exercise = "swim_freestyle", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
                     load = Load(LoadKind.BODYWEIGHT),
-                    instruction = bikeExercise!!.technique.execution + " Rester en endurance ; aucune vitesse ou puissance n'est prescrite sans référence vélo.",
+                    instruction = swimExercise.technique.execution + " Rester à une intensité où la respiration reste contrôlée ; aucune allure n'est prescrite sans repère de natation mesuré.",
+                    purpose = "Phase natation de l'enchaînement, en durée ; aucune allure min/100 m inventée.",
+                )
+                "bike" -> Step(
+                    id = phaseId, exercise = "bike_easy", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
+                    load = Load(LoadKind.BODYWEIGHT),
+                    instruction = bikeExercise.technique.execution + " Rester en endurance ; aucune vitesse ou puissance n'est prescrite sans référence vélo.",
                     purpose = "Phase vélo de l'enchaînement, en endurance ; métriques vélo non extrapolées.",
                 )
                 "run" -> Step(
-                    id = phaseId, exercise = "run", block = Block.MAIN, sets = 1, seconds = runSeconds, rest = 0,
+                    id = phaseId, exercise = "run", block = Block.MAIN, sets = 1, seconds = seconds, rest = 0,
                     load = Load(LoadKind.BODYWEIGHT), paceLow = easy, paceHigh = easy!! + 20,
                     instruction = "Foulée naturelle ; rester dans la plage affichée, aucune accélération imposée.",
                     purpose = "Phase course de l'enchaînement, à l'allure facile déclarée.",
@@ -137,26 +163,23 @@ object BrickPrograms {
             val metrics = MultisportContract.PhaseMetrics(
                 discipline = discipline,
                 paceSecondsPerKm = if (discipline == "run") easy else null,
-                seconds = when (discipline) { "bike" -> bikeSeconds; "run" -> runSeconds; else -> null },
+                seconds = seconds,
             )
             phases += MultisportContract.Phase(phaseId, discipline, index + 1, step, metrics)
         }
 
-        // Pré-fatigue déclarée : une phase course après > 60 min de vélo reste en endurance (déjà le cas) ; le dire.
         val session = MultisportContract.MultisportSession(
             sessionId = "brick-${goal.id}",
             name = "Enchaînement · ${kind.label}",
             phases = phases,
-            transitions = phases.zipWithNext().map { (a, b) ->
-                MultisportContract.TransitionSpec(a.phaseId, b.phaseId, null, null)
-            },
+            transitions = phases.zipWithNext().map { (a, b) -> MultisportContract.TransitionSpec(a.phaseId, b.phaseId, null, null) },
             warmup = listOf(
                 Step("brick-warm-walk", "walk", Block.WARMUP, 1, seconds = 180, rest = 0,
                     instruction = "Marcher tranquillement pour préparer l'enchaînement.", purpose = "Échauffement général."),
                 Step("brick-warm-ankle", "ankle", Block.WARMUP, 1, reps = 8, rest = 15, perSide = true,
                     instruction = "Mobiliser chaque cheville sans décoller le talon.", purpose = "Préparer chevilles et appuis."),
-                Step("brick-warm-hip", "hip90", Block.WARMUP, 1, seconds = 120, rest = 0, perSide = true,
-                    instruction = "Mobilité douce des hanches.", purpose = "Préparer le bassin à l'enchaînement."),
+                Step("brick-warm-shoulder", "wall_slide", Block.WARMUP, 1, reps = 8, rest = 15,
+                    instruction = "Mobiliser les épaules au mur, lentement, sans forcer.", purpose = "Préparer les épaules (natation et vélo)."),
             ),
             cooldown = listOf(
                 Step("brick-cool-hip", "hip90", Block.MOBILITY, 1, seconds = 120, rest = 0, perSide = true,
@@ -167,14 +190,15 @@ object BrickPrograms {
         )
         if (session.cumulativeWorkSeconds > 3600)
             notes += "Pré-fatigue : une phase qui suit plus de 60 minutes cumulées reste prescrite en endurance seule ; aucune intensité extrapolée d'une phase isolée."
+        if (kind == Kind.SWIMRUN)
+            notes += "Swimrun : les phases natation-course se répètent ; chaque répétition garde ses métriques propres."
         notes += session.summaryFr()
 
-        // Le plan publié est un Plan standard (les phases dans l'ordre, puis transitions dites en raisons).
         val steps = session.warmup + session.orderedPhases.map { it.step } + session.cooldown
         val plan = Plan(
             id = "custom-brick-${goal.id}",
             name = session.name,
-            sport = "hyrox", // sport hybride existant du pack (multi-effort) ; aucune invention de sport
+            sport = "hyrox",
             steps = steps,
             reasons = notes.distinct(),
             engine = Versions.ENGINE,

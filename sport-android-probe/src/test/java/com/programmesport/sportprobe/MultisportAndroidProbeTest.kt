@@ -42,13 +42,20 @@ class MultisportAndroidProbeTest {
     }
 
     @Test
-    fun `triathlon incomplet sur Android - natation refusee honnetement, brick velo-course reste possible`() {
-        val swim = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.SWIM_RUN)
-        assertNull(swim.plan)
-        assertTrue(swim.blockers.any { it.contains("natation") })
-        // Le brick sans natation reste prescriptible : le refus est cibl\u00e9, pas global.
-        val brick = BrickPrograms.build(pack, input(), now)
-        assertNotNull(brick.plan)
+    fun `triathlon complet sur Android - natation prescrite en duree, aucune allure inventee`() {
+        // Depuis le pack 1.7.0 (swim_freestyle), le triathlon swim-bike-run est prescrit.
+        val tri = BrickPrograms.build(pack, input(), now, kind = BrickPrograms.Kind.TRIATHLON)
+        val session = requireNotNull(tri.session) { "triathlon attendu, blockers=${tri.blockers}" }
+        assertEquals(listOf("swim", "bike", "run"), session.orderedPhases.map { it.discipline })
+        val swim = session.orderedPhases.first()
+        assertNull("aucune allure natation inventée", swim.metrics.paceSecondsPer100m)
+        // Sans piscine confirmée : refus ciblé, le brick vélo-course reste prescriptible.
+        val noPool = equipment.map { if (it.id == "pool") it.copy(confirmed = false) else it }
+        val refused = BrickPrograms.build(pack, input().copy(equipment = noPool), now, kind = BrickPrograms.Kind.TRIATHLON)
+        assertNull(refused.plan)
+        assertTrue(refused.blockers.any { it.contains("bassin") })
+        val brick = BrickPrograms.build(pack, input().copy(equipment = noPool), now)
+        assertNotNull("le brick sans natation reste prescriptible", brick.plan)
     }
 
     @Test
