@@ -122,4 +122,21 @@ class GradeSectionsTest {
         assertEquals(5.7, res.maxUphillPercent!!, 0.2)
         assertTrue((t2 - t1) / 1e6 < 2_000)
     }
+
+    @Test
+    fun `boucle fermee et profil sous-echantillonne - altitudes des points, distances exactes`() {
+        // Carré fermé de 4 × 500 m, altitude sur chaque point ; profil grossier de 3 points (comme BicycleRoutes.sampled).
+        val side = 101
+        val east = line(45.0, 6.0, side, 5.0) { d -> 1000.0 + d * 0.01 }
+        val north = (1 until side).map { i -> GeoPoint(45.0 + i * 5.0 / 111_195.0, east.last().lon, 1005.0) }
+        val west = (1 until side).map { i -> GeoPoint(north.last().lat, east.last().lon - (east.last().lon - 6.0) * i / (side - 1), 1005.0) }
+        val south = (1 until side).map { i -> GeoPoint(north.last().lat - (north.last().lat - 45.0) * i / (side - 1), 6.0, 1000.0) }
+        val pts = east + north + west + south
+        val r = route(pts).copy(elevationProfile = listOf(pts.first(), pts[200], pts.last()))
+        val profile = RouteProfile(RouteIndex(r))
+        assertEquals(pts.size, profile.legs.single().samples.size)
+        assertEquals(RouteIndex(r).lengthM, profile.legs.single().samples.last().distanceM, 1e-6)
+        val res = GradeSections.analyse(profile)
+        assertTrue(res.gaps.toString(), res.gaps.isEmpty())
+    }
 }

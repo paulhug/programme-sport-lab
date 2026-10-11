@@ -9,5 +9,5 @@ sourceSets.named("main") {
 }
 dependencies {
     api(project(":domain-model")); implementation(project(":engine-core")); api(project(":route-safety-v2")); implementation(project(":map-v2"))
-    testImplementation("junit:junit:4.13.2")
+    testImplementation(project(":route-export-v2")); testImplementation("junit:junit:4.13.2")
 }

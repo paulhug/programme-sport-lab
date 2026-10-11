@@ -1,0 +1,13 @@
+# sha256	octets	chemin	source	licence	date
+19d4e9fff189484412f0d7075bcb793589c66d6585a758149558289dd9594d78	3001	connectors/src/test/resources/run52-public-trek/downloads.json	IGN itinéraire (Work run52)	Licence Ouverte 2.0 (IGN)	2026-10-04
+492c6a956c3bf430e59d4d9304e62de727740f59070d2321b1575b45861dfa0e	66550	connectors/src/test/resources/run52-public-trek/leg-0.json	IGN itinéraire Guillestre→Ceillac	Licence Ouverte 2.0 (IGN)	2026-10-04
+92c56d30cd76e2dab5d5db1dd7e2848e682a43c5298056e47a73918c3d7d6321	30616	connectors/src/test/resources/run52-public-trek/leg-1.json	IGN itinéraire Ceillac→Lac Miroir	Licence Ouverte 2.0 (IGN)	2026-10-04
+e7d7c3014f25b0b4decb726e390a664b9ebff20d5c2a0d80f2185f983a2d0a02	19067	connectors/src/test/resources/run52-public-trek/leg-2.json	IGN itinéraire Lac Miroir→Lac Sainte-Anne	Licence Ouverte 2.0 (IGN)	2026-10-04
+7849417b60d7ae9547383a37f14c7743b457e2193c2f97caf06add49f780cdfc	123193	connectors/src/test/resources/run52-public-trek/leg-3.json	IGN itinéraire Lac Sainte-Anne→Saint-Véran	Licence Ouverte 2.0 (IGN)	2026-10-04
+430086d930f6b653ea0e29bc374c3ef32631b7eb9f2d2686350ee03541251dac	92850	connectors/src/test/resources/run52-public-trek/leg-4.json	IGN itinéraire Saint-Véran→Ceillac	Licence Ouverte 2.0 (IGN)	2026-10-04
+f981df1d2918e8367663d3f1da7eb52460d0fbf56c651bbad18877203a43daec	221	connectors/src/test/resources/run52-public-trek/stops.json	IGN géocodage (étapes)	Licence Ouverte 2.0 (IGN)	2026-10-04
+6ae4156e9879c8a05e9d7ee643491708ba99bb9f29a95dcecd575424c2e1b409	88888	engine-core/src/test/resources/ign-ceillac-circuit-public.json	IGN itinéraire bdtopo-pgr (circuit)	Licence Ouverte 2.0 (IGN)	2026-10-01
+1f86f5626e6cd11beb692571f0835d267c42776026939017821fbb70a631a15b	39953	engine-core/src/test/resources/ign-ceillac-oneway-public.json	IGN itinéraire bdtopo-pgr (aller simple)	Licence Ouverte 2.0 (IGN)	2026-09-26
+58a747c134c434b7dfdd1cab1a40e66b81a2128ad127db03146047b065beecb4	836963	engine-core/src/test/resources/brouter-public-long-loop.json	BRouter 1.7.10 fastbike-verylowtraffic, boucle 210 km depuis Paris (données OSM)	ODbL 1.0 (© contributeurs OSM)	non daté dans le labo
+5a1758e2001f9da29281f1aef88f490dd2c181c6db8e4849a4ebc164aad166d3	5888	map-v2/src/test/resources/rge-alti/run52-legs-1-2-2026-10-11.json	IGN RGE ALTI (Géoplateforme altimétrie) aux sommets run52 leg 1-2	Licence Ouverte 2.0 (IGN)	2026-10-11
+5a963b7d985a77d03898e1d66d597e95dd38153f1895cfa0eab58aba7544a1bb	60146	osm-topology-lab/src/test/resources/osm/ceillac-2026-10-11.json	API OSM 0.6 /map Ceillac (converti)	ODbL 1.0 (© contributeurs OSM)	2026-10-11
