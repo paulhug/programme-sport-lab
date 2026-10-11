@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 39 — d340c13 : levée des blocages Work O prouvée + livraison finale familles 1-5 (ENCHAÎNÉ)
+
+- HEAD réel : d340c13 sur mistral/sport-2027.
+- Revérification blocages Work O sur HEAD : (a) test rouge « seance multisport » reproduit sur le candidat 4fdfc50 via worktree — le rouge venait du périmètre du banc Work (MultisportContractTest sans candidat BrickPrograms, corrigé par Work en O) ; vert sur HEAD et couvert en permanence. (b) 10 violations O : fermées cp33, désormais prouvées par un MIROIR JUNIT EXACT du banc Work (WorkCounterexamplesMirrorTest, fixtures identiques au blob e680d0c7) : 26/26 verts — 15 digest, 4 baseline/evidence, 2 cause/douleur, 1 multisport, 3 progression + test rouge O. (c) 2 controles O ajoutés (annulation = aucune exposition ; repos cible = fait de prescription modifié).
+- Statut exact : corrections candidates livrées et prouvées côté lab ; qualification formelle par Work (banc rejoué sur son checkout) reste à Work — je ne déclare pas « accepté par Work ».
+- Livraison finale : docs/evidence/mistral-sport/LIVRAISON-FINALE-FAMILLES-1-5.md — états par famille, procédure de requalification Work (38 cases attendues vertes + suites), points d'entrée Android, fixtures, dépendances P3 (niveaux HYROX = habillage Claude ; sandbag = décision pack ; barèmes = source officielle requise), limitations honnêtes (natation sans protocole = comportement correct ; cotes = GEO ; instrumentés compilés non exécutés).
+- Non-régression : 1 245 tests engine-core, 0 échec | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Conclusion : SPORT FAMILLES 1-5 TERMINÉ CÔTÉ MISTRAL — EN ATTENTE DE QUALIFICATION WORK (conclusion B).
+
 ### Checkpoint 38 — 19a2306 : WeightedPullups — tractions lestées P3 (ENCHAÎNÉ)
 
 - HEAD réel : 19a2306 sur mistral/sport-2027.
