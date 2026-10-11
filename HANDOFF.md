@@ -16,6 +16,17 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 21 — `db4274ff11e244fcb6bc739908e02f572a8d58ab` : ProgressionStates — le dernier point du contrat Claude exposé (opération prioritaire de la revue ACCEPTANCE, ENCHAÎNÉE dans la même session)
+
+- HEAD réel : `db4274ff11e244fcb6bc739908e02f572a8d58ab` sur `mistral/sport-2027`.
+- Manque démontré (revue ACCEPTANCE question 6) : `ProgressionState` du contrat ENGINES-FOR-EXPERIENCE-2027 (phases de bloc, semaine N/M, stagnation) n'était pas exposé — c'était le seul point du contrat resté absent côté moteur.
+- Code : `ProgressionStates.kt` — phase de bloc dérivée des MÉCANISMES RÉELS (CoachPeriodization, CoachRecovery, statut MAINTAIN) : étalonnage sans exposition, accumulation avec expositions régulières, intensification à l'approche de l'échéance, allégée (taper), test (jour J), reprise (interruption), entretien ; **semaine N sur M uniquement si échéance** (dates civiles création→échéance, N jamais > M, sinon null — aucune durée inventée) ; **stagnation uniquement sur faits comparables** (≥ 3 expositions, ≥ 14 jours depuis le dernier progrès), datée, avec ses témoins (identifiants d'activités), « aucune cause médicale » dit.
+- Découverte par contre-test (documentée) : mes premiers tests sous-estimaient la sagesse de CoachRecovery — une interruption de 16 jours suivie d'UNE exposition est correctement une reprise (0 exposition confirmée) ; les tests reflètent désormais cette réalité honnête.
+- Contre-tests (10 verts) : sans exposition = étalonnage ; avec échéance = semaine 4/6 exacte + intensification ; sans échéance = pas de N/M, accumulation ; taper à 5 jours, test le jour J ; reprise ; entretien ; stagnation datée avec témoins exacts et non-médicale ; pas de stagnation (moins de 3 faits ou < 14 jours) ; en progression = aucune stagnation ; N jamais > M ni < 1.
+- Preuve : JVM **1 150 tests engine-core, 0 échec** (10 nouveaux) | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+- Pour Claude : `ProgressionStates.of` par objectif = les phases de bloc, la position et les stagnations directement affichables (Progrès), avec les faits en témoins.
+- Prochain cycle choisi (commencé immédiatement) : fixtures JSON issues du VRAI moteur pour Claude (remplacer ses fixtures synthétiques par des sorties réelles de SportDecisions/ProgressionStates), puis bench multisport volumineux.
+
 ### Revue ACCEPTANCE §5 — six questions de maturité (répondues honnêtement, `8870f8bc64fbadd4dc0749467c129c25bdbf6685`)
 
 1. **Capacités encore modèles/squelettes ?** Aucun squelette vide. Restent des contrats candidats en attente de décision externe : `MultisportSession` (Work décidera du schéma persistant), `SportDecisions` (Claude branchera son DecisionExplainer), `declaredDistanceM` (Grok fournit la géométrie mesurée). Chaînes complètes démontrées : prescription→réalisation→correction par phase→journal→progression par discipline→nouvelle prescription (checkpoints 13, 17, 18) ; brick/triathlon/swrun/composition (12) ; références vélo fondées (14, 19) ; robustesse annulation/concurrence/péremption (9) ; scénario D complet (20).
