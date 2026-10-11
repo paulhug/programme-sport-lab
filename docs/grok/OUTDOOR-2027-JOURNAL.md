@@ -61,5 +61,43 @@ Suite complète (7 modules, dont le nouveau `osm-topology-lab`), `--dependency-v
 - Tests `RouteFreshnessTest` (5).
 - **Portage Work** : appeler `publishable` dans `RouteController.results` avant publication, et `check` avant l'export / l'affichage d'un tracé sauvegardé. Texte `noticeFr` à valider par Claude.
 
-## 7. Point de reprise
-Exploiter `sidewalk`/`maxspeed` dans les règles (décision Claude) ; relief réel licite (RGE ALTI) pour valider `GradeSections` ; corpus Queyras/vélo 200 km ; branchement IGN↔OSM (identité jamais par proximité).
+## 7. Jalon 3 (11/10/2026, ~13 h 10–13 h 40 Paris)
+Suite complète (7 modules), strict, `cleanTest` : **1212 tests, 0 échec**.
+
+### 7.1 Relief réel — IGN RGE ALTI (Licence Ouverte 2.0)
+- Fixture `map-v2/src/test/resources/rge-alti/` : altitudes du service Géoplateforme (`ign_rge_alti_wld`) aux 350 + 271 sommets réels de run52 leg 1–2 (Ceillac → Lac Miroir → Lac Sainte-Anne), 13 requêtes, SHA-256 et README.
+- `GradeSectionsRealTerrainTest` (3) : couverture limitée aux tronçons mesurés, autres tronçons inconnus ; 4 sections raides situées ; l'ancien `slopes` n'utilise que 76/349 paires du tronçon 1.
+- **Constat à vérifier sur le terrain** : une fenêtre de 100 m atteint 58 % sur le tronçon 1 (~3,1 km après Ceillac). C'est une pente *de géométrie* (altitude du modèle aux sommets IGN) : si le tracé coupe des lacets, elle surestime la pente du sentier. Ni confirmé ni infirmé ici.
+
+### 7.2 Correctifs `map-v2/RouteProfile` révélés par le corpus
+- Les altitudes portées par **tous** les points d'un tronçon sont désormais préférées à `elevationProfile` (sous-échantillon de 180 points chez `BicycleRoutes` : ~1,2 km d'écart → couverture de pente 0 % sur 210 km). Couverture passée à 92 %.
+- Pour ces points, la distance est la distance cumulée exacte (avant : recherche spatiale, qui plaçait l'arrivée d'une boucle fermée au départ). Profil 210 km : 92 ms → 1 ms. Test de non-régression (boucle fermée).
+- **Changement de comportement pour Claude** (ordre des sources de `RouteProfile`).
+
+### 7.3 Corpus Outdoor vérifiable + banc vélo
+- `docs/grok/corpus/corpus.tsv` : 12 fichiers publics (IGN run52, IGN bdtopo-pgr Ceillac, BRouter 210 km, RGE ALTI, OSM Ceillac), taille, SHA-256, source, licence, date — vérifiés par test.
+- `OutdoorCorpusTest` (4) : manifeste ; Ceillac → Lac Sainte-Anne avec relief réel de bout en bout (7 956 m, D+ 863 m, marche Naismith 205 min via `RouteDuration` existant, trail à 6 min/km → **aucune durée**, GPX→import : 2 tronçons, altitudes conservées, aucun `<time>`) ; itinéraire IGN placé (`positional`), routes **ni bannies ni vertes par principe** (5 302 m `LIKELY_SUITABLE` sur données IGN, 2 100 m incertains) ; banc vélo.
+- **Banc vélo 210 km réel** (BRouter public, 6 555 points, JVM hôte, mesure unique, non Galaxy) : parse ≈ 80 ms, index ≈ 8 ms, profil ≈ 1 ms, pentes ≈ 5 ms, preuves BRouter ≈ 20 ms, praticabilité ≈ 440 ms (718 segments), export GPX ≈ 30 ms (431 Kio), import GPX ≈ 45 ms, tas ≈ 90–120 Mio. 8 % sans pente : arêtes > 250 m sans sommet, déclarées trous.
+- Limite : la boucle BRouter part de Paris (pas du Queyras) ; sa date de collecte n'est pas documentée dans le labo.
+
+### 7.4 Rapprochement IGN ↔ OSM — `osm-topology-lab/IgnOsmMatcher`
+- Identité **uniquement** par référence explicite (un tag OSM portant le `cleabs`). Sinon : candidate géométrique (écart **maximal** ≤ 8 m sur l'étape densifiée à 5 m), ambiguïté, aucune candidate, hors emprise de l'extrait, ou étape dégénérée. Désaccord de catégorie IGN `nature` / OSM `highway` signalé, jamais résolu.
+- Données réelles (IGN Ceillac aller simple × OSM Ceillac) : 55 étapes → 46 hors emprise, 4 dégénérées (longueur nulle), 4 candidates, 1 ambiguë, **0 identité**.
+- 3 tests.
+
+### 7.5 Couverture hors ligne — `engine-core/OfflineCoverage`
+- Pour un `OfflineMapManifest` existant et le tracé courant : couvert pour ce tracé / couvert mais préparé pour un autre tracé / partiel (portions situées par tronçon et distance) / non couvert. Seule l'emprise est vérifiée, et c'est écrit dans la notice.
+- Antiméridien : aucune couverture annoncée au-delà de 180°. **Constat** : `OfflineMapGeometry.area` refuse une zone près de 180° (« zone trop étendue ») au lieu de dire que l'antiméridien n'est pas pris en charge.
+- 4 tests.
+
+### 7.6 Commit externe sur la branche
+`b176c31` (`SunlightWindows`, auteur « Vibe Nuage Agent <vibe@mistral.ai> », co-auteur paulhug, 11:06 UTC) a été poussé sur `grok/outdoor-2027` par un autre agent. Intégré par rebase sans réécriture (pas de force-push) ; ses 9 tests passent. **Non relu en détail par Grok** ; risque de doublon avec `OutdoorPreparation` de Claude (coucher du soleil déjà présent selon OUTDOOR-2027).
+
+## 8. Reste pour Claude / Work
+- **Claude** : seuils/affichage de `GradeSections` ; règle `osm_road` vs `sidewalk=no` ; libellé `EvidenceSource.OSM` ; ordre des sources de `RouteProfile` (7.2) ; textes `noticeFr` (fraîcheur, hors ligne) ; doublon éventuel `SunlightWindows`/`OutdoorPreparation`.
+- **Work** : porter `GpxImport` (wpt), `RouteFreshness.publishable` dans `RouteController.results`, `OfflineCoverage` avant départ, `OsmTopologyEvidence` + `OsmEvidencePlacement` via `OutdoorConfidence.scene(extra)` ; validation Galaxy (temps, mémoire, GPS, MapLibre) ; `OfflineMapGeometry.area` près de 180°.
+- **Terrain** : pente de géométrie vs pente réelle du sentier Ceillac → Lac Miroir ; aucune conclusion de sécurité.
+- **Non fait** (hors des données disponibles ou des droits) : comparaison de variantes d'itinéraire avec explication du choix (requiert de nouveaux appels de calcul d'itinéraire IGN/BRouter, non autorisés comme connecteurs), corpus Queyras routier fréquenté (pas de données de trafic licites), vérification au sol.
+
+## 9. Point de reprise
+Corpus élargi (Saint-Véran, Col Agnel) avec RGE ALTI à plus haute densité le long du tracé ; exploitation du `sidewalk` après décision Claude ; références IGN dans OSM si elles existent (`ref:FR:*`).
