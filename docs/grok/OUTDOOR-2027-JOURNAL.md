@@ -140,5 +140,46 @@ Suite complète (7 modules), strict, `cleanTest` : **1235 tests, 0 échec**.
 - **Work** : portage de `GpxImport` (wpt), `RouteFreshness`, `OfflineCoverage`, `OsmTopologyEvidence`+`OsmEvidencePlacement`+`OsmTagChecks`, `RouteComparison` ; champ temps GPX dans le modèle ; `MapBounds` franchissant 180° ; validation Galaxy (temps, mémoire, GPS, MapLibre).
 - **Terrain / données** : pente de géométrie vs réelle ; données de trafic licites inexistantes ; relief au-delà de 60° N (SRTM absent) à trouver sous licence.
 
-## 12. Point de reprise
-Aucune tâche du mandat restante réalisable sans nouvelle décision : la suite dépend des arbitrages Claude/Work ci-dessus.
+## 12. Jalon 6 (11/10/2026, ~14 h–14 h 30 Paris) — contre-épreuves et matrice des exigences
+Suite complète, strict, `cleanTest` : **1246 tests, 0 échec**.
+
+- **Fausse identité IGN↔OSM (priorité coordinateur, commentaire PR #3 6108800434) — REPRODUITE puis corrigée.** Avant : toute valeur de tag (`name`, `note`, `ref`…) égale au `cleabs` donnait `identityProven = true`, et deux voies portant la même référence donnaient la première sans ambiguïté. Après : seule la clé `ref:FR:BDTOPO` (taginfo 11/10/2026 : 172 objets, valeurs au format cleabs ; `ref:FR:IGN` 0 usage, `ref:IGN` = repères géodésiques) avec un cleabs bien formé (`[A-Z]{8}[0-9]{16}`) ; référence sur plusieurs voies → `AMBIGUOUS_REFERENCE`, aucune identité. 3 contre-épreuves (7 clés, 7 identifiants mal formés, doublon).
+- **`RouteDuration` (candidat, engine-core)** : en course trail/côtes, relief INCONNU → durée à l'allure plate (29 160 s) ; désormais non calculée avec la raison. Course facile inchangée.
+- **`TrackAnomalies`** (nouveau, labo) : sauts, doublons, pointes aller-retour, altitudes aberrantes, écarts entre tronçons — situés, jamais réparés ; IGN run52 réel : aucun constat ; antiméridien sans faux saut ; 20 000 points (plafond `GpxImport`) importés et contrôlés en ~180 ms.
+- **GPX hostile** (19 cas + DTD/entités) : refus propres ou résultats valides, aucune autre exception. Constats épinglés : nom de 100 000 caractères → fichier refusé entier ; `wpt` imbriqué ignoré ; caractère bidi U+202E conservé dans le nom (affichage : Claude) ; `" 44.0 "` refusé alors que xsd:decimal tolère les espaces (sévère mais sûr).
+- **Banc `IgnOsmMatcher`** : 300 étapes × 6 000 voies en ~0,9 s (hôte), résultats exacts.
+
+## 13. Matrice des exigences du mandat (état jalon 6)
+Niveaux : JVM = tests hôte exécutés ; aucun test Android/Galaxy n'a été fait par Grok.
+
+| Exigence (mandat) | État | Preuve |
+|---|---|---|
+| §1 Snapshot exécutable, modules et tests | Fait, JVM | 7 modules, 1246 tests, vérification stricte des dépendances |
+| §3.A Proximité ≠ identité ; IGN ≠ OSM | Fait, JVM + données réelles | `IgnOsmMatcher` (+ contre-épreuves jalon 6), `OsmTopologyEvidence` compilé tel quel |
+| §3.A Connexions non prouvées, gaps | Fait, JVM | `OsmTopologyEvidenceLabTest`, `OsmEvidencePlacement`, 13 zones |
+| §3.A Points disparates | Fait, JVM | `TrackAnomalies` |
+| §3.A Sens, pont/tunnel, mode, tags contradictoires, âge | Fait (signalement), JVM | `OsmTagChecks` ; intégration au verdict = Claude |
+| §3.A Alignement avec ROUTE-SAFETY-V2 | Fait, JVM | positionnel seulement si topologie prouvée ; aucun nouveau verdict |
+| §3.B Distance, dénivelé, portions raides, lacunes | Fait, JVM + RGE ALTI/SRTM | `GradeSections`, `RouteProfile` (correction densité) |
+| §3.B Durées selon mode / relief inconnu | Fait (candidat), JVM | `RouteDuration` corrigé ; vélo hors relief = dit dans la note |
+| §3.B Lumière du jour | Revu, à arbitrer | `SunlightWindows` (Mistral) conservé ; défaut nuit documenté ; Claude/Work |
+| §3.B Variantes expliquées | Fait, JVM + données réelles | `RouteComparison` ; calcul de nouvelles variantes = connecteurs non autorisés |
+| §3.C Offline couvrant / périmé / partiel | Fait (pur), JVM | `OfflineCoverage` ; appareil = Work |
+| §3.C Recomposition après édition, géométrie périmée | Fait, JVM | `RouteFreshness` ; branchement dans `RouteController` = Work |
+| §3.C Cancellation | Non testable ici | `RouteController` (Work) ; garde `publishable` fournie |
+| §3.C Décimales xsd, noms XML sûrs | Fait, JVM | tests export, Greenwich, noms non latins + empreinte de fichier |
+| §3.C wpt/étapes sans liaison fictive | Fait, JVM | `GpxWaypointImportTest`, aller-retour |
+| §3.C Temps reçus préservés | **Partiel** | `GpxImport` ignore `<time>` ; champ absent du modèle → Work/Claude |
+| §3.C Aucun faux horodatage à l'export | Fait (existant), JVM | `RouteExportTest` |
+| §3.C TCX/FIT/Garmin/Samsung | Non activé (exigé) | décision/licence propriétaire |
+| §3.D 20 000 points, 200 km+ | Fait, JVM | bancs 210 km vélo, 20 000 points GPX, 6 000 voies |
+| §3.D Greenwich, antiméridien, pôles | Fait / limites prouvées | `WorldFixturesTest`, corrections jalon 5 ; `MapBounds` 180° et `GeoPoint` ±85° = Work |
+| §3.D Unités, frontières de source | Fait, JVM | mètres partout ; IGN hors France = `OUT_OF_COVERAGE` ; SRTM > 60° N = inconnu |
+| §3.D Mémoire | Partiel | bancs hôte en temps ; mémoire Galaxy = Work |
+| §3 Phase 3 Corpus sourcé (licence, date, empreinte) | Fait | `corpus.tsv` 27 entrées vérifiées par test |
+| §2 Route fréquentée (trafic) | Inaccessible | aucune donnée de trafic licite |
+| §6 Instructions de portage Work | Fait | journal §8/§11, PR #3 |
+| Validation terrain / Galaxy | Inaccessible à Grok | Work, propriétaire |
+
+## 14. Point de reprise
+Plus aucune exigence réalisable dans le labo sans décision Claude/Work/propriétaire (§11, §13). Reprise éventuelle : intégrer `OsmTagChecks` au verdict si Claude le décide ; champ temps GPX si Work l'ajoute au modèle.
