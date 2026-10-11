@@ -92,4 +92,30 @@ class CoachTrajectoryFamiliesTest {
         val t = Coach.build(pack, input(emptyList(), emptyList(), listOf(activity("run"))), emptyList(), now)
         assertTrue(t.sessions.none { it.plan.id.startsWith("custom-hyrox-") || it.plan.id.startsWith("custom-grip-") })
     }
+
+    /** Cycle B : l'enchaînement (brick) entre dans la même trajectoire que la course. */
+    @Test
+    fun `objectif course - le brick velo-course entre dans la trajectoire commune`() {
+        val goals = listOf(runGoal())
+        val t = Coach.build(pack, input(goals, emptyList(), listOf(activity("run"))), emptyList(), now)
+        assertTrue(
+            "l'enchaînement est proposé dans la trajectoire",
+            t.sessions.any { it.plan.id.startsWith("custom-brick-") },
+        )
+        // Aucun objectif silencieusement ignoré ; aucune dette.
+        assertTrue(t.sessions.isNotEmpty())
+    }
+
+    @Test
+    fun `sans velo confirme - notice lisible, la course reste disponible`() {
+        val unconfirmed = pack.equipment.map { if (it.id == "bike") it.copy(confirmed = false) else it }
+        val goals = listOf(runGoal())
+        val t = Coach.build(pack, Input(listOf(activity("run")), goals, emptyList(), unconfirmed, easy), emptyList(), now)
+        assertTrue("pas de brick sans vélo confirmé", t.sessions.none { it.plan.id.startsWith("custom-brick-") })
+        assertTrue(
+            "le motif est dit dans les notices",
+            t.notices.any { it.contains("Course") && it.contains("Vélo") },
+        )
+        assertTrue("la course pure reste proposée", t.sessions.any { it.plan.id.startsWith("custom-running-") })
+    }
 }

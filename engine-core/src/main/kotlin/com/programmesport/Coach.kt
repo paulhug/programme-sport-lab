@@ -85,6 +85,12 @@ object Coach {
         }
         val grip = gripGoals.map { GripPrograms.build(pack, input, tests, now, it.id) }
         grip.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Préhension"} : $it" } }
+        // Enchaînements (brick) : un objectif course actif peut être servi par une séance
+        // enchaînée vélo→course en plus des propositions course pures ; les blocages deviennent
+        // des notices, aucune séance inventée pour couvrir.
+        val brick = goals.filter { RunningGoals.protocol(pack, it) != null }
+            .map { BrickPrograms.build(pack, input, now, it.id) }
+        brick.forEach { r -> notices += r.blockers.map { "${r.goal?.name ?: "Enchaînement"} : $it" } }
         // All recorded sessions relevant to an exercise goal participate, not just the last three.
         // Their original warmup and work remain together; no independent doses are stacked.
         val relevant = input.sessions.filter { s -> s.finished?.let { it <= now } == true && goals.any { g ->
@@ -94,7 +100,7 @@ object Coach {
         }
         val extra = if (relevant.isEmpty()) emptyList() else Engine(pack.copy(templates=relevant),clock).recommend(input).plans
         val runningActive = running.isNotEmpty()
-        val all = (rec.plans.filterNot { runningActive && it.id == "easy_run" } + extra + running.flatMap { it.plans } + hyrox.mapNotNull { it.plan } + grip.mapNotNull { it.plan })
+        val all = (rec.plans.filterNot { runningActive && it.id == "easy_run" } + extra + running.flatMap { it.plans } + hyrox.mapNotNull { it.plan } + grip.mapNotNull { it.plan } + brick.mapNotNull { it.plan })
             .mapNotNull { plan ->
                 val extraBlocks = listOf(Block.CORE,Block.MOBILITY).filter { block -> plan.steps.none { it.block==block } }
                     .flatMap { block -> pack.templates.first { it.id=="foundation" }.steps.filter { it.block==block } }
