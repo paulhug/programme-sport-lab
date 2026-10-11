@@ -19,7 +19,10 @@ import org.xml.sax.helpers.DefaultHandler
  * Les autres applications ignoreront probablement `<type>` : à l'import d'un GPX quelconque, la discipline reste à choisir.
  */
 object MultisportGpx {
-    data class Written(val bytes: ByteArray, val omittedSegments: List<String>, val omittedTransitions: List<String>, val noticesFr: List<String>)
+    data class Written(val bytes: ByteArray, val omittedSegments: List<String>, val omittedTransitions: List<String>, val noticesFr: List<String>) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(noticesFr)
+    }
 
     private fun d(v: Double, s: Int) = BigDecimal(v).setScale(s, RoundingMode.HALF_EVEN).stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
     private fun esc(s: String) = buildString { s.forEach { c -> when (c) { '<' -> append("&lt;"); '>' -> append("&gt;"); '&' -> append("&amp;"); '"' -> append("&quot;"); '\'' -> append("&apos;")
@@ -70,7 +73,10 @@ object MultisportGpx {
     }
 
     data class Read(val itinerary: Itinerary, val disciplineFromFile: List<Boolean>, val noticesFr: List<String>,
-                    val part: Part? = null, val trailing: Transition? = null)
+                    val part: Part? = null, val trailing: Transition? = null) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(noticesFr)
+    }
 
     /**
      * Relecture : géométrie par [GpxImport] (garde-fous inchangés), puis `<trk>/<type>` et `<wpt type=transition>` par une

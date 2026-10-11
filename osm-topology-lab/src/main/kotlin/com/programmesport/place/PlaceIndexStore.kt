@@ -29,10 +29,16 @@ class PlaceIndexStore(private val root: File, private val clock: () -> Instant =
                         val sourceSha256: String, val licence: String, val attributionFr: String)
     data class Entry(val active: PackMeta, val previous: PackMeta?)
     enum class Health { OK, MISSING, CORRUPT, UNREADABLE }
-    data class Opened(val indexes: Map<String, GeoNamesIndex>, val health: Map<String, Health>, val attributionsFr: List<String>, val notesFr: List<String>)
+    data class Opened(val indexes: Map<String, GeoNamesIndex>, val health: Map<String, Health>, val attributionsFr: List<String>, val notesFr: List<String>) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(notesFr)
+    }
     sealed interface Install {
         data class Installed(val meta: PackMeta, val replaced: PackMeta?) : Install
-        data class Rejected(val reasonFr: String) : Install
+        data class Rejected(val reasonFr: String) : Install {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(listOf(reasonFr))
+    }
     }
     enum class Freshness { CURRENT, UPDATE_AVAILABLE, STALE, NOT_INSTALLED }
 

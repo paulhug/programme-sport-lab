@@ -1,6 +1,6 @@
 # Contrat de messages Outdoor → Claude (candidat, 11/10/2026)
 
-Claude décide du ton, de la hiérarchie, des couleurs et de l'emplacement. Grok garantit **quand** chaque message apparaît, **ce qu'il affirme** et **ce qu'il n'affirme jamais**. Aujourd'hui les messages sont des chaînes françaises (`noticesFr`/`notesFr`/`reasonFr`). Les **codes stables** ci-dessous sont proposés pour la traduction et le style : le test `MessagesContractTest` vérifie que chaque texte de référence existe encore dans le code (sinon, mettre à jour ce document).
+Claude décide du ton, de la hiérarchie, des couleurs et de l'emplacement. Grok garantit **quand** chaque message apparaît, **ce qu'il affirme** et **ce qu'il n'affirme jamais**. Aujourd'hui les messages sont des chaînes françaises (`noticesFr`/`notesFr`/`reasonFr`). Les **codes stables** ci-dessous sont portés dans le code par l'enum `com.programmesport.messages.OutdoorMessage`, exposée en propriété calculée `codes` sur les sorties (`WorldPlaceSearch.Response`, `PlaceIndexStore.Opened` / `Install.Rejected`, `MultisportGpx.Written` / `Read`, `GpxFormatAdapt.Rejoined`, `OutdoorPipeline.Report`). Les textes restent inchangés. `MessagesContractTest` vérifie que le document et l'enum sont identiques et que chaque texte est réellement émis.
 
 | Code proposé | Texte actuel (début exact) | Déclencheur | N'affirme jamais | Type suggéré |
 |---|---|---|---|---|

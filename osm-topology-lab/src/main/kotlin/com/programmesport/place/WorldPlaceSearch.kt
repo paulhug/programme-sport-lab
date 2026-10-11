@@ -25,7 +25,10 @@ class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private va
         val possibleDuplicates: List<PlaceMerge.PossibleDuplicate>, val notesFr: List<String>, val attributionsFr: List<String>,
         /** Toujours vrai : la personne peut placer le point à la main. */
         val manualPlacementOffered: Boolean = true,
-    )
+    ) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(notesFr)
+    }
 
     private var latest = 0L
 

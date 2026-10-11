@@ -85,7 +85,10 @@ object GpxFormatAdapt {
         }
     }
 
-    data class Rejoined(val itinerary: Itinerary?, val noticesFr: List<String>)
+    data class Rejoined(val itinerary: Itinerary?, val noticesFr: List<String>) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(noticesFr)
+    }
 
     /** Relecture d'un export découpé : toutes les parties, même total, sans trou ; sinon rien n'est assemblé. */
     fun readParts(files: List<ByteArray>, at: Long, id: String = "importé"): Rejoined {

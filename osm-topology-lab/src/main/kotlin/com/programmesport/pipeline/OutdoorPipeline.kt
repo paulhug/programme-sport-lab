@@ -57,7 +57,10 @@ object OutdoorPipeline {
         val exportAdaptation: ExportAdaptation?,
         val offline: OfflineCoverage.Result?,
         val noticesFr: List<String>,
-    )
+    ) {
+        /** Codes stables (contrat Claude) des messages ci-dessus. */
+        val codes: List<com.programmesport.messages.OutdoorMessage> get() = com.programmesport.messages.OutdoorMessage.codes(noticesFr)
+    }
     data class ExportAdaptation(val pointsBefore: Int, val pointsAfter: Int, val maxDeviationM: Double, val rereadable: Boolean, val noteFr: String,
                                 val ascentBeforeM: Double?, val ascentAfterM: Double?)
     data class SlopeZone(val leg: Int, val fromM: Double, val toM: Double, val up: Boolean, val steepestPercent: Double, val probableArtefact: Boolean)
