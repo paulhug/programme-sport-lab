@@ -53,9 +53,13 @@ object OutdoorPipeline {
         val anomalies: List<TrackAnomalies.Finding>,
         val receivedTimeFlags: Set<GpxReceivedTimes.Flag>,
         val exportRoundTripStable: Boolean,
+        /** Non nul si l'export brut ne se relit pas : version allégée proposée (Work/Claude décident de l'offrir). */
+        val exportAdaptation: ExportAdaptation?,
         val offline: OfflineCoverage.Result?,
         val noticesFr: List<String>,
     )
+    data class ExportAdaptation(val pointsBefore: Int, val pointsAfter: Int, val maxDeviationM: Double, val rereadable: Boolean, val noteFr: String,
+                                val ascentBeforeM: Double?, val ascentAfterM: Double?)
     data class SlopeZone(val leg: Int, val fromM: Double, val toM: Double, val up: Boolean, val steepestPercent: Double, val probableArtefact: Boolean)
     data class Portion(val leg: Int, val fromM: Double, val toM: Double, val reason: String)
     data class PracticabilityZone(val fromM: Double, val toM: Double, val verdict: SegmentVerdict, val reasonCodes: List<String>)
@@ -76,11 +80,18 @@ object OutdoorPipeline {
         val assessment = if (placed.isEmpty()) null else SegmentConfidence().assess(SegmentConfidence.Input(route, SafetyMode(route.travel), placed))
         // Export puis réimport : la géométrie et les altitudes doivent revenir identiques.
         val exported = RouteExport.export(route, ExportOptions())
-        val back = GpxImport.parse(exported.bytes, input.importedAt.toEpochMilli())
+        val back = try { GpxImport.parse(exported.bytes, input.importedAt.toEpochMilli()) } catch (e: IllegalArgumentException) { emptyList() }
+        // Relecture refusée (limites GpxImport) : proposer un export allégé MESURÉ, jamais substitué en silence.
+        val adapted = if (back.isEmpty() && route.points.size > com.programmesport.multisport.GpxFormatAdapt.MAX_POINTS) {
+            val (light, sim) = com.programmesport.multisport.GpxFormatAdapt.simplifyRoute(route)
+            val ok = runCatching { GpxImport.parse(RouteExport.export(light, ExportOptions()).bytes, 0) }.isSuccess
+            ExportAdaptation(sim.pointsBefore, sim.pointsAfter, sim.maxDeviationM, ok, sim.noteFr!!, sim.ascentBefore["s1"], sim.ascentAfter["s1"])
+        } else null
         val stable = back.size == 1 && OfflineCoverage.geometryKey(back.single()) == OfflineCoverage.geometryKey(route) &&
             back.single().points.map { it.elevation } == route.points.map { it.elevation }
         val notices = quality.noticesFr.toMutableList()
         if (!stable) notices += "L'export GPX ne restitue pas exactement ce tracé : ne pas l'utiliser comme référence."
+        adapted?.let { notices += "Export proposé en version allégée : " + it.noteFr }
         if (assessment == null) notices += "Praticabilité non évaluée : aucune source d'attributs de voie fournie."
         return Report(
             name = route.name, lengthM = index.lengthM, legs = index.legs.size,
@@ -96,6 +107,7 @@ object OutdoorPipeline {
             anomalies = TrackAnomalies.check(route),
             receivedTimeFlags = timeFlags,
             exportRoundTripStable = stable,
+            exportAdaptation = adapted,
             offline = input.offline?.let { OfflineCoverage.check(it, route) },
             noticesFr = notices,
         )

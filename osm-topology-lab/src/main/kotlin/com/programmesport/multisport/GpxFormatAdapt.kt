@@ -43,7 +43,7 @@ object GpxFormatAdapt {
         fun asc(i: Itinerary) = i.segments.associate { s -> s.id to s.geometry.mapNotNull { g -> RouteMath.ascent(g) }.takeIf { a -> a.size == s.geometry.size && a.isNotEmpty() }?.sum() }
         if (before <= maxPoints) return Simplified(it, before, before, 0.0, asc(it), asc(it), null)
         var lo = 0.0; var hi = 2000.0; var best: Itinerary? = null
-        repeat(40) { _ ->
+        repeat(24) { _ ->
             val eps = (lo + hi) / 2
             val c = it.copy(segments = it.segments.map { s -> s.copy(geometry = s.geometry.map { g -> dp(g, eps) }) })
             if (c.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } } <= maxPoints) { best = c; hi = eps } else lo = eps
@@ -53,6 +53,14 @@ object GpxFormatAdapt {
         val after = out.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } }
         return Simplified(out, before, after, dev, asc(it), asc(out),
             "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(dev)} m, dénivelé recalculé à vérifier.")
+    }
+
+    /** Même allègement pour un itinéraire simple (tronçons conservés) ; renvoie la route allégée et le constat. */
+    fun simplifyRoute(r: com.programmesport.RunningRoute, maxPoints: Int = MAX_POINTS): Pair<com.programmesport.RunningRoute, Simplified> {
+        val parts = r.segments.ifEmpty { listOf(r.points) }
+        val sim = simplify(Itinerary(r.id, r.name, listOf(Segment("s1", Discipline.CUSTOM, parts, GeometryOrigin.IMPORTED)), emptyList()), maxPoints)
+        val g = sim.itinerary.segments.single().geometry
+        return r.copy(points = g.flatten(), segments = if (r.segments.isEmpty()) emptyList() else g) to sim
     }
 
     /** Export découpé en fichiers relisibles (≤ 50 traces, ≤ 20 000 points chacun), transitions frontière conservées. */
@@ -94,7 +102,11 @@ object GpxFormatAdapt {
         val stack = ArrayDeque<Pair<Int, Int>>().apply { add(0 to g.lastIndex) }
         while (stack.isNotEmpty()) {
             val (a, b) = stack.removeLast(); var idx = -1; var md = 0.0
-            for (i in a + 1 until b) { val d = segDist(g[i], g[a], g[b]); if (d > md) { md = d; idx = i } }
+            for (i in a + 1 until b) {
+                // Écart plan ET vertical (altitude interpolée linéairement par rang) : le relief ne disparaît pas sous l'allègement.
+                val ea = g[a].elevation; val eb = g[b].elevation; val ei = g[i].elevation
+                val dz = if (ea != null && eb != null && ei != null) kotlin.math.abs(ei - (ea + (eb - ea) * (i - a).toDouble() / (b - a))) else 0.0
+                val d = maxOf(segDist(g[i], g[a], g[b]), dz); if (d > md) { md = d; idx = i } }
             if (idx >= 0 && md > eps) { keep[idx] = true; stack.add(a to idx); stack.add(idx to b) }
         }
         return g.filterIndexed { i, _ -> keep[i] }

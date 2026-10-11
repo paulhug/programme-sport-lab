@@ -31,7 +31,12 @@ interface RouteComputationHost {
     val published: List<String>
 }
 
-class ReferenceHost : RouteComputationHost {
+class ReferenceHost(
+    /** Emprises hors ligne déjà téléchargées (Work) ; null = pas de suivi hors ligne. */
+    private val offlineBoxes: List<com.programmesport.MapBounds>? = null, private val marginM: Int = 500,
+) : RouteComputationHost {
+    /** Plan de mise à jour hors ligne publié AVEC le rapport, pour la même empreinte seulement. */
+    val offlineUpdates = java.util.concurrent.ConcurrentHashMap<String, com.programmesport.offline.OfflineCorridor.Update>()
     private val exec = Executors.newSingleThreadExecutor()
     private val current = AtomicReference<String?>(null)
     private var cancelFlag = AtomicBoolean(false)
@@ -42,7 +47,11 @@ class ReferenceHost : RouteComputationHost {
         current.set(fingerprint)
         exec.execute {
             when (val r = CancellablePipeline.run(input, fingerprint, { mine.get() }, { current.get() })) {
-                is CancellablePipeline.Result.Done -> if (!mine.get() && current.get() == fingerprint) out += fingerprint
+                is CancellablePipeline.Result.Done -> {
+                    // Calcul hors ligne sur la géométrie du rapport, puis re-vérification : jamais publié pour une demande périmée.
+                    val upd = offlineBoxes?.let { b -> com.programmesport.GpxImport.parse(input.gpx, 0).firstOrNull()?.let { rt -> com.programmesport.offline.OfflineCorridor.update(rt, b, marginM) } }
+                    if (!mine.get() && current.get() == fingerprint) { upd?.let { offlineUpdates[fingerprint] = it }; out += fingerprint }
+                }
                 else -> Unit
             }
         }
@@ -72,4 +81,17 @@ class RouteHostContractTest {
     }
 
     @Test fun annulation_rien_publie_apres() { val h = ReferenceHost(); h.submit(input, fp); h.cancelAll(); h.drain(); assertTrue(h.published.size <= 1) }
+
+    @Test fun suivi_hors_ligne_publie_avec_le_rapport_et_jamais_perime() {
+        val parsed = com.programmesport.GpxImport.parse(input.gpx, 0).single()
+        val own = com.programmesport.offline.OfflineCorridor.plan(parsed, 500).parts.map { it.bounds }
+        val h0 = ReferenceHost(own); h0.submit(input, fp); h0.drain()
+        assertTrue("emprises déjà adaptées : rien à ajouter", h0.offlineUpdates.getValue(fp).added.parts.isEmpty())
+        val boxes = com.programmesport.offline.OfflineCorridor.plan(parsed.copy(points = parsed.points.map { it.copy(lat = it.lat + 1.0) }), 500).parts.map { it.bounds }
+        val h = ReferenceHost(boxes); h.submit(input, fp); h.drain()
+        val u = h.offlineUpdates.getValue(fp)
+        assertTrue("emprises d'un autre tracé : paquets à ajouter, anciens inutiles", u.added.parts.isNotEmpty() && u.obsolete.size == boxes.size)
+        val h2 = ReferenceHost(boxes); h2.submit(input, fp); h2.edit("autre-demande"); h2.drain()
+        assertTrue(h2.offlineUpdates.isEmpty() && h2.published.isEmpty())
+    }
 }

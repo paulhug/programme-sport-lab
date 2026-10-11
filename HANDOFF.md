@@ -102,3 +102,12 @@ Si interruption, fichiers locaux préservés et commandes de reprise :
 1. `git fetch && git status` sur `grok/outdoor-2027` (HEAD attendu = commit « cycle G4 »).
 2. Prochain lot autonome : étude du pack d'adresses OSM régional (Geofabrik, ODbL, part-alike pour une base dérivée ; mesurer la taille d'un département, sans téléchargement massif), puis appliquer `GpxFormatAdapt` dans `OutdoorPipeline` (option d'export) et relier `OfflineCorridor.update` à `RouteHostContractTest` (séquence édition → paquets à ajouter).
 3. Avant chaque rapport : `gradle --dependency-verification=strict cleanTest test` (JDK 17) puis `:outdoor-android-probe:cleanTestDebugUnitTest :outdoor-android-probe:testDebugUnitTest` (JDK 21, SDK `/home/box/android-sdk`), et comptage XML.
+
+## Checkpoint Grok — cycle G5 « adresses OSM, export allégé dans la chaîne, hors ligne dans le cycle de vie » (11/10/2026, ~18:15 Paris)
+- **HEAD de départ vérifié :** `ae7c2c3` = origin.
+- **Adresses hors France :** un seul téléchargement (Geofabrik Monaco, 692 Ko) ; `OsmAddressPack` + `docs/grok/STUDY-OSM-ADDRESS-PACK.md` (ODbL, complétude mesurée : 13 % des bâtiments numérotés). Fixture ODbL `osm-topology-lab/src/test/resources/osm-address/`.
+- **Export dans `OutdoorPipeline` :** pour un tracé au-delà de la limite de relecture, `Report.exportAdaptation` propose un export allégé, mesuré et relisible, jamais substitué. **Défaut trouvé et corrigé :** l'allègement G3 était seulement planaire ; il devient aussi vertical (25 000 → 20 000 points, D+ 1 639 → 1 628 m). Coût : ~1-3 min de tests sur cette box.
+- **Cycle de vie :** `ReferenceHost(offlineBoxes)` publie le plan `OfflineCorridor.Update` avec le rapport, pour la même empreinte seulement ; une édition pendant le calcul → rien publié (Robolectric).
+- **Suite complète relancée à neuf :** JVM **1 349** (0 échec, 0 ignoré, 5 min 31 s) ; Robolectric **40** (0 échec, résultats horodatés 18:11).
+- **Matrice :** A passe de partiel à « démontré lab pour villes monde + IGN FR + adresses OSM régionales, complétude OSM limitée et mesurée ». Hébergement/catalogue des packs = décision propriétaire/Work.
+- **Prochain acte autonome :** exposer l'écart VERTICAL max dans `Simplified` (actuellement seul l'écart plan est rapporté) ; tests Robolectric `OsmAddressPack` et adaptation d'export ; puis revue contradictoire globale ACCEPTANCE §5 et contrats Claude (messages d'allègement/adresses).
