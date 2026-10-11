@@ -186,7 +186,18 @@ object SportDecisions {
                 plan.calibration -> { cause = DoseCause.CALIBRATION; limitedBy += "Rep\u00e8res \u00e0 construire : cette proposition ne prouve aucune capacit\u00e9 actuelle." }
                 adjustment != null -> {
                     val gaps = adjustment.gapDays
-                    when (adjustment.kind) {
+                    // Une transformation causée par une douleur active sur les zones de CET
+                    // exercice est une PROTECTION (le fait causal existe : douleur + adaptation) ;
+                    // sans douleur causale, la cause reste celle de l'ajustement (réduction,
+                    // progression…). Jamais les deux à la fois pour une même dose.
+                    val causalPainHere = input.pain.filter { p ->
+                        p.status != "resolved" && (p.until == null || p.until!! > now) &&
+                            (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
+                    }
+                    if (causalPainHere.isNotEmpty()) {
+                        cause = DoseCause.PAIN_PROTECTION
+                        percent = adjustment.percent
+                    } else when (adjustment.kind) {
                         "increase" -> { cause = DoseCause.PROGRESSION; percent = adjustment.percent }
                         "decrease" -> { cause = DoseCause.REDUCTION; percent = adjustment.percent }
                         "return" -> { cause = DoseCause.RETURN_AFTER_GAP; percent = adjustment.percent; stepN = adjustment.phase; gapDays = gaps }
@@ -196,24 +207,41 @@ object SportDecisions {
                     if (gaps != null) gapDays = gaps
                     val citedDates = input.activities.associate { it.id to it.at }
                     adjustment.evidence.forEach { id -> evidence += EvidenceRef(EvidenceKind.ACTIVITY, id, citedDates[id] ?: 0L) }
+                    if (cause == DoseCause.PAIN_PROTECTION) {
+                        causalPainHere.forEach { p -> evidence += EvidenceRef(EvidenceKind.PAIN, p.id, p.at) }
+                    }
                 }
                 else -> {
-                    // Une protection n'est décrite QUE si le mécanisme l'applique RÉELLEMENT à CETTE
-                    // étape (le moteur refuserait l'effort inchangé sous ce red flag / cette restriction
-                    // de zone active et non expirée). Le fait décide ; si le moteur refuse, la cause
-                    // PAIN_PROTECTION ne peut pas être attribuée à un step inchangé (revue Work J).
+                    // Un REFUS de sécurité de l'étape INCHANGÉE n'est PAS une protection déjà
+                    // appliquée : c'est un refus (Work, requalification du e8cc230). PAIN_PROTECTION
+                    // n'est affirmé QUE lorsque le plan a réellement TRANSFORMÉ l'étape — c'est-à-dire
+                    // lorsque la prescription de CETTE étape porte la marque du mécanisme protecteur
+                    // (substitution effective, adaptation d'ajustement) ET qu'une douleur active
+                    // cause sur les zones de l'exercice. Sans ces deux faits, la cause reste
+                    // UNKNOWN avec la limite dite ; jamais une protection inventée.
                     val active = input.pain.filter { p ->
                         p.status != "resolved" && (p.until == null || p.until!! > now)
                     }
-                    val appliedToThis = Engine(pack, Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC))
-                        .stepSafetyErrors(step, input.copy(pain = active), plan.calibration).isNotEmpty()
-                    if (appliedToThis) {
+                    val causalPain = active.filter { p ->
+                        (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
+                    }
+                    // Le mécanisme protecteur effectivement appliqué à CETTE étape : la prescription
+                    // a été modifiée relativement au plan d'origine. Pour un plan tel quel, aucune
+                    // transformation n'est prouvée — le moteur ne peut pas dire « protégé ».
+                    val transformedHere = plan.steps.firstOrNull { it.id == step.id }?.adjustment != null
+                    if (causalPain.isNotEmpty() && transformedHere) {
                         cause = DoseCause.PAIN_PROTECTION
-                        active.filter { p ->
-                            (("zone" in p.rules && exercise?.let { e -> BodyLocation.affects(p.zone, e.zones) } == true) || p.redFlag)
-                        }.forEach { p -> evidence += EvidenceRef(EvidenceKind.PAIN, p.id, p.at) }
+                        causalPain.forEach { p -> evidence += EvidenceRef(EvidenceKind.PAIN, p.id, p.at) }
                     } else {
                         cause = DoseCause.UNKNOWN
+                        if (causalPain.isNotEmpty()) {
+                            limitedBy += "Douleur active sur les zones de cet exercice ; le moteur n'a pas transformé cette étape : aucune protection n'est affirmée à sa place."
+                        }
+                        val refusedByEngine = Engine(pack, Clock.fixed(Instant.ofEpochMilli(now), ZoneOffset.UTC))
+                            .stepSafetyErrors(step, input.copy(pain = active), plan.calibration).isNotEmpty()
+                        if (refusedByEngine) {
+                            limitedBy += "Le moteur refuserait cette étape inchangée en l'état actuel ; une protection effectivement appliquée n'est pas prouvée par cette seule décision."
+                        }
                     }
                 }
             }

@@ -62,16 +62,34 @@ class SportDecisionsTest {
     }
 
     @Test
-    fun `restriction active - cause PAIN_PROTECTION avec les faits de douleur cites`() {
+    fun `restriction active sur etape NON transformee - UNKNOWN avec limite dite, jamais PAIN_PROTECTION inventee`() {
+        // Work (requalification du e8cc230) : un refus de sécurité d'une étape INCHANGÉE
+        // n'est pas une protection déjà appliquée. La cause reste UNKNOWN, la limite est dite.
         val plan = pack.templates.first { it.id == "push" }
         val pain = listOf(Pain("p1", "epaule", "left", 3, now - day, "effort", setOf("zone")))
         val decision = SportDecisions.of(pack, input(pain = pain), emptyList(), plan, now)
-        val bench = decision.doses.firstOrNull { it.exerciseId == "bench" } ?: decision.doses.first()
-        // Une dose sur un exercice dont la zone est affect\u00e9e porte la cause (ou UNKNOWN ailleurs).
-        val anyPain = decision.doses.any { it.cause == SportDecisions.DoseCause.PAIN_PROTECTION }
-        val anyEvidence = decision.doses.any { d -> d.evidence.any { it.kind == SportDecisions.EvidenceKind.PAIN } }
-        if (anyPain) assertTrue(anyEvidence)
-        // Aucune cause PAIN_PROTECTION fabriqu\u00e9e sans douleur : le test suivant le v\u00e9rifie.
+        assertTrue("aucune protection affirmée sur un plan non transformé",
+            decision.doses.none { it.cause == SportDecisions.DoseCause.PAIN_PROTECTION })
+        val limited = decision.doses.filter { it.confidenceLimitedBy.any { l -> l.contains("Douleur active") } }
+        assertTrue("la douleur causale est dite en limite", limited.isNotEmpty())
+        assertTrue("aucune preuve PAIN pour une protection non affirmée",
+            decision.doses.none { d -> d.evidence.any { it.kind == SportDecisions.EvidenceKind.PAIN } })
+    }
+
+    @Test
+    fun `etape transformee avec douleur causale - PAIN_PROTECTION prouve par transformation et preuve datee`() {
+        val template = pack.templates.first { it.id == "push" }
+        val step = template.steps.first { it.block == Block.MAIN && it.reps != null }
+        val transformed = step.copy(
+            adjustment = PrescriptionAdjustment("decrease", "Adapté pour douleur épaule.", listOf("e1"),
+                DoseReference(step.sets, step.reps, null, null, step.load, step.rest, step.tempo, step.rir), percent = 60),
+        )
+        val plan = template.copy(steps = template.steps.map { if (it.id == step.id) transformed else it })
+        val pain = listOf(Pain("p1", "epaule", "left", 3, now - day, "effort", setOf("zone")))
+        val decision = SportDecisions.of(pack, input(pain = pain), emptyList(), plan, now)
+        val dose = decision.doses.first { it.exerciseId == step.exercise }
+        assertEquals(SportDecisions.DoseCause.PAIN_PROTECTION, dose.cause)
+        assertTrue(dose.evidence.any { it.kind == SportDecisions.EvidenceKind.PAIN && it.at == pain.first().at })
     }
 
     @Test
