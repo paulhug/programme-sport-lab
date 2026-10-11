@@ -16,6 +16,17 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 31 — `245f3cd5fd48a64c5d257f438feb92f4d567d111` : défaut Work prioritaire corrigé — PAIN_PROTECTION = transformation causée, pas refus (ENCHAÎNÉ)
+
+- HEAD réel : `245f3cd5fd48a64c5d257f438feb92f4d567d111` sur `mistral/sport-2027`.
+- Défaut signalé par Work (commentaire PR #4 sur le correctif `e8cc230`) : `appliedToThis = stepSafetyErrors(step).isNotEmpty()` puis `cause = PAIN_PROTECTION` décrivait un REFUS de sécurité d'une étape inchangée comme une protection déjà appliquée — le contraire du comportement. Valide, reproduit, corrigé à la racine :
+  1. **Étape inchangée + douleur causale** : cause **UNKNOWN**, la douleur est DITE en limite (« aucune protection n'est affirmée à sa place ») ; si le moteur refuserait l'étape, le refus est dit en limite aussi — jamais une protection.
+  2. **Étape transformée (ajustement) + douleur causale active sur les zones de CET exercice** : **PAIN_PROTECTION** avec preuve PAIN datée (le fait causal existe : douleur + adaptation).
+  3. **Étape transformée SANS douleur causale** : la cause reste celle de l'ajustement (REDUCTION, PROGRESSION, RETURN_AFTER_GAP, RESTORE) — jamais confondue avec une protection.
+- Contre-tests (2 nouveaux, `SportDecisionsTest` à 10, tous verts) : plan non transformé avec douleur → UNKNOWN + limite dite + aucune preuve PAIN ; adaptation avec douleur causale → PAIN_PROTECTION avec preuve datée.
+- Note pour Work sur les JSON : le champ `violations` et les cases individuelles restent la lecture de référence (le collecteur rend toujours exit 0) ; confirmé de notre côté — la correction se vérifie dans `groups.sport.fixture.violations` du banc `SportCounterexamples.kt` (inchangé dans `tools/lab-compatibility/`).
+- Non-régression : **1 185 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM).
+
 ### Checkpoint 30 — `5d4b09b7faa026c2fdbbcb288049986047517ff4` : ScenarioSimulation — P1 famille 1 (ENCHAÎNÉ)
 
 - HEAD réel : `5d4b09b7faa026c2fdbbcb288049986047517ff4` sur `mistral/sport-2027`.
