@@ -16,6 +16,16 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 22 — `624a175e2ddaabad3d795c6a6c5688110c610409` : fixtures JSON issues du vrai moteur pour Claude (première moitié du cycle inscrit, ENCHAÎNÉE)
+
+- HEAD réel : `624a175e2ddaabad3d795c6a6c5688110c610409` sur `mistral/sport-2027`.
+- Manque démontré (revue ACCEPTANCE question 4) : les trois fixtures de Claude sont synthétiques ; rien ne garantissait qu'une sortie du VRAI moteur satisfasse son contrat.
+- Code : `SportDecisionJson.kt` — miroirs sérialisables de `SessionDecision` (+ `phaseDiscipline`/`phaseOrder` pour les séances multisport), `ProgressionState` et `DisciplineSeries` ; encode via `Codec.json` ; aller simple documenté (le retour se fait par les types du moteur, jamais par re-parse).
+- Contre-tests (7 verts) : les trois scénarios du contrat Claude produits par les MÉCANISMES RÉELS — progression (cause PROGRESSION, percent en nombre, baseline datée, charge « au total, barre comprise »), reprise après interruption (RETURN_AFTER_GAP, 80 %, étape 2/3, 18 jours), protection douleur (PAIN_PROTECTION avec faits PAIN datés, UNKNOWN sans invention) ; multisport (phases 1..3 avec disciplines, aller-retour sans perte) ; progression (semaine 4/6) ; discipline (faits tous de leur discipline) ; stabilité des champs du contrat (aucun champ fantôme).
+- Preuve : JVM **1 157 tests engine-core, 0 échec** (7 nouveaux) | Robolectric 17 verts.
+- Pour Claude : remplacer ses fixtures synthétiques par `SportDecisionJson.of/ofMultisport` — mêmes champs, valeurs issues du moteur. Pour Work : types `@Serializable` prêts pour le transport.
+- Prochain sous-cycle (commencé immédiatement) : banc multisport volumineux (2 000 activités multisport, coût et déterminisme).
+
 ### Checkpoint 21 — `db4274ff11e244fcb6bc739908e02f572a8d58ab` : ProgressionStates — le dernier point du contrat Claude exposé (opération prioritaire de la revue ACCEPTANCE, ENCHAÎNÉE dans la même session)
 
 - HEAD réel : `db4274ff11e244fcb6bc739908e02f572a8d58ab` sur `mistral/sport-2027`.
