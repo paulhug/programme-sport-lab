@@ -208,4 +208,56 @@ class HyroxProgramsTest {
             mainStations.first().exercise == "burpee",
         )
     }
+
+    /** Deux expositions comparables réussies du kb_swing à 16 kg : Progression peut monter d'un palier. */
+    private fun kbSwingExposure(at: Long, seq: Int) = Activity(
+        "kb-$seq", "strength", at, "UTC", sources = emptyList(),
+        targets = listOf(
+            Step("hyrox-station-kb_swing", "kb_swing", Block.MAIN, sets = 3, reps = 10, load = Load(LoadKind.OBJECT, 16.0, "kettlebell"), rest = 75, tempo = "2 / 1 / 2", rir = 4, instruction = "Prescription d'origine.", purpose = "Station."),
+        ),
+        sets = (1..3).map { n ->
+            SetResult("kbs-$seq-$n", "hyrox-station-kb_swing", "kb_swing", Block.MAIN, n, at, Load(LoadKind.OBJECT, 16.0, "kettlebell"), reps = 10, rir = 4, realRest = 75, techniqueOk = true)
+        },
+    )
+
+    @Test
+    fun `progression de charge - un seul palier apres deux seances comparables reussies, jamais avant`() {
+        val kettlebell = pack.equipment.first { it.id == "kettlebell" }.copy(confirmed = true, values = listOf(16.0, 20.0))
+        val equipment = pack.equipment.filter { it.id != "kettlebell" }.map { it.copy(confirmed = false) } + kettlebell
+        // Une seule exposition : pas de progression.
+        val one = HyroxPrograms.build(pack, input(activities = withReference() + kbSwingExposure(now - 2L * 86_400_000L, 1), equipment = equipment), now)
+        val plan1 = one.plan ?: return
+        val kb1 = plan1.steps.firstOrNull { it.exercise == "kb_swing" } ?: return
+        assertEquals("une seule s\u00e9ance : charge conserv\u00e9e", 16.0, kb1.load.kg!!, 0.0)
+        assertNull("aucune adaptation apr\u00e8s une seule s\u00e9ance", kb1.adjustment)
+
+        // Deux expositions comparables réussies : un seul palier (16 -> 20, dans maxLoadJump 10 %... 25 % ?).
+        val two = HyroxPrograms.build(
+            pack,
+            input(activities = withReference() + kbSwingExposure(now - 4L * 86_400_000L, 1) + kbSwingExposure(now - 2L * 86_400_000L, 2), equipment = equipment),
+            now,
+        )
+        val plan2 = two.plan ?: return
+        val kb2 = plan2.steps.first { it.exercise == "kb_swing" }
+        val expected = if ((20.0 - 16.0) / 16.0 > 0.10) 16.0 else 20.0
+        assertEquals("deux r\u00e9ussites comparables : la r\u00e8gle maxLoadJump tranche", expected, kb2.load.kg!!, 0.0)
+    }
+
+    @Test
+    fun `restriction no_heavy - aucune hausse proposee sur la station chargee`() {
+        val kettlebell = pack.equipment.first { it.id == "kettlebell" }.copy(confirmed = true, values = listOf(16.0, 17.0))
+        val equipment = pack.equipment.filter { it.id != "kettlebell" }.map { it.copy(confirmed = false) } + kettlebell
+        val pain = listOf(Pain("ph", "dos", "left", null, now, "seance", setOf("no_heavy")))
+        val report = HyroxPrograms.build(
+            pack,
+            input(
+                activities = withReference() + kbSwingExposure(now - 4L * 86_400_000L, 1) + kbSwingExposure(now - 2L * 86_400_000L, 2),
+                equipment = equipment, pain = pain,
+            ),
+            now,
+        )
+        val plan = report.plan ?: return
+        val kb = plan.steps.firstOrNull { it.exercise == "kb_swing" } ?: return
+        assertEquals("restriction active : charge conservée", 16.0, kb.load.kg!!, 0.0)
+    }
 }

@@ -154,11 +154,41 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
                 purpose = "Station de force hybride ${exercise.fr} ; dose facile (RIR au moins 4), pas un test.",
                 hard = false,
             )
-            val errors = engine.stepSafetyErrors(step, input, false) + validator.stepErrors(step, input.equipment)
+            var station = step
+            val errors = engine.stepSafetyErrors(station, input, false) + validator.stepErrors(station, input.equipment)
             if (errors.isEmpty()) {
-                stations += step
+                // Progression de charge : UN seul palier, uniquement depuis deux séances comparables
+                // réussies (Progression.advise — la même règle que le reste du moteur), jamais depuis
+                // une exposition isolée ; au poids du corps, la charge ne change pas (les répétitions
+                // se suivent séparément, dit par la règle elle-même).
+                if (station.load.kind !in setOf(LoadKind.BODYWEIGHT, LoadKind.BODYWEIGHT_PLUS, LoadKind.BAND)) {
+                    val inventory = input.equipment.firstOrNull { it.id == station.load.equipment }
+                    val restricted = input.pain.any { pain ->
+                        pain.status != "resolved" && (pain.until == null || pain.until!! > now) && (
+                            pain.redFlag ||
+                                BodyLocation.affects(pain.zone, exercise.zones) ||
+                                "no_heavy" in pain.rules ||
+                                ("no_overhead" in pain.rules && exercise.overhead)
+                            )
+                    }
+                    val advice = Progression.advise(station, input.activities, inventory, now, restricted, pack.policy)
+                    if (advice.changed) {
+                        val kind = if (advice.load.kg!! > station.load.kg!!) "increase" else "decrease"
+                        station = station.copy(
+                            load = advice.load,
+                            adjustment = PrescriptionAdjustment(
+                                kind,
+                                "${station.load.label()} → ${advice.load.label()}. ${advice.reason}",
+                                advice.evidence,
+                                PrescriptionPlanning.dose(station),
+                            ),
+                        )
+                        notes += "${exercise.fr} : ${station.load.label()} — ${advice.reason}"
+                    }
+                }
+                stations += station
                 notes += if (proven && exposure != null)
-                    "${exercise.fr} : dose reprise de la dernière exposition complète du ${dayLabel(exposure.at)} (${load2.label()})."
+                    "${exercise.fr} : dose reprise de la dernière exposition complète du ${dayLabel(exposure.at)} (${station.load.label()})."
                 else
                     "${exercise.fr} : dose facile par défaut, aucune référence de travail complète récente à cette charge."
             }
