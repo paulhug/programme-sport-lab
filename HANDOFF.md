@@ -16,6 +16,20 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 33 — `d6b98c7` : défauts Work campagne O corrigés en priorité — digest SHA-256 complet, stagnation sur plateau réel, PAIN_PROTECTION protectrice (ENCHAÎNÉ)
+
+- HEAD réel : `d6b98c7...` sur `mistral/sport-2027`.
+- Défauts signalés par Work (campagne O, candidat `4fdfc50` antérieur à mon `e8cc230` ; commentaire PR #4) : 8 nouvelles violations du contre-exemple `SportAdditionalCounterexamples.kt` + 1 ancienne (`progress.filtered_date_identity`) + point d'inspection (augmentation + douleur ≠ protection). Reproduits en 3 tests de reproduction AVANT correction (rouges vérifiés), puis corrigés à la racine :
+- **Digest incomplet** (`SportDecisions.inputsDigest`) : ajoutés `Activity.state` (PLANNED/COMPLETED/CANCELLED), `Activity.rpe`, champs cibles `rest`/`tempo`/`rir`/`perSide`/`paceLow`/`paceHigh`/`hard`/`distanceM`, champs objectif `name`/`quality`/`metric`/`unit`/`baseline`/`baselineAt`/`created`/`lowerIsBetter`, et `Settings.coachMaxMinutes`.
+- **Collision d'identité** (`digest.distinct_goal_identity_must_not_collide`) : `String.hashCode` possède des collisions triviales (`"Aa".hashCode() == "BB".hashCode() == 2112`) — deux objectifs distincts produisaient la MÊME empreinte. Le digest est désormais **SHA-256** (16 hex) sur la chaîne canonique ; ordre canonique inchangé, déterminisme conservé.
+- **Outlier masquant le plateau** (`progress.first_distance_outlier_keeps_comparable_plateau`) : la distance dominante était calculée sur une liste `distinct()` (chaque distance comptée une fois) — un 20 km isolé pouvait l'emporter sur trois 10 km. Corrigé : fréquences sur les occurrences réelles.
+- **Date de stagnation** (`progress.filtered_date_identity`) : `lastProgressAt` identifiait le dernier FAIT DE PROGRÈS ; Work attend le premier fait du PLATEAU (première exposition sans progrès). Corrigé : `comparable[lastProgressIndex + 1].at`. Test historique mis à jour en conséquence (la sémantique documentée change, pas la mécanique de détection).
+- **PAIN_PROTECTION sur augmentation** (point d'inspection Work) : une augmentation (progression) avec douleur causale ne prouve pas une protection — la cause reste PROGRESSION. PAIN_PROTECTION n'est plus affirmé que pour les transformations protectrices (`decrease`/`return`/`restore`).
+- Contre-tests : 3 tests de reproduction Work O (rouges avant correction, verts après) + mise à jour du test de stagnation historique (r5 = premier fait du plateau).
+- Non-régression : **1 193 tests engine-core, 0 échec** | Robolectric 17 verts | instrumentés 4 compilés non exécutés (KVM). Fixtures JSON resynchronisées par `FixtureGenerationTest` (digests SHA-256 nouveaux : `fcc4e632…` → SHA).
+- Contre-exemple Work `SportAdditionalCounterexamples.kt` conservé dans `tools/lab-compatibility/`.
+- Prochain cycle (commencé immédiatement) : P2 famille 3 — déchargement sur plateau + substitution d'exercice par douleur ; puis calibrage longue distance Ironman (famille 5).
+
 ### Checkpoint 32 — `a8e493dc4a6d5593a248cf2e843997612af0d310` : StructuredAvailability — P2 famille 1 (ENCHAÎNÉ)
 
 - HEAD réel : `a8e493dc4a6d5593a248cf2e843997612af0d310` sur `mistral/sport-2027`.
