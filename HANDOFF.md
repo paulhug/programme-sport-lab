@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 18 — `8138d258501dc0331439ebeb7b4adf8e739d3d74` : banc pluriannuel multisport 30 mois (cycle annoncé au checkpoint 17, ENCHAÎNÉ dans la même session)
+
+- HEAD réel : `8138d258501dc0331439ebeb7b4adf8e739d3d74` sur `mistral/sport-2027`.
+- Manque démontré : le banc longitudinal existant (18 mois) ne couvrait que la course ; aucune épreuve ne traversait à la fois triathlon + objectifs concurrents + correction de PHASE + import tardif multisport + suspension d'objectif.
+- Code/tests : nouveau scénario 30 mois dans `LongitudinalRobustnessTest` — semaines triathlon (3 phases réalisées par phaseId) + sortie course + grip avec test hang ; interruption de 3 mois à mi-parcours ; **correction de la phase vélo d'un brick** (3000 s) **lisible dans la progression bike** ; **import tardif** d'un brick réalisé 100 jours plus tôt (date de réalisation conservée) ; grip suspendu les 6 derniers mois (plus aucune séance grip, objectif visible) ; reprise honnête pendant l'interruption ; déterminisme final sur le journal corrigé.
+- Preuve : JVM **1 134 tests engine-core, 0 échec** (1 nouveau scénario) | Robolectric 17 verts.
+- Prochain cycle choisi (commencé immédiatement) : `SportDecisions` branché sur les séances multisport (les phases doivent porter leurs causes/doses dans les faits exposés à Claude) et passe des métriques vélo fondées dans `Coach.build`.
+
 ### Checkpoint 17 — `df4837951e2fe5acd2c712e747f60a5548b0ec1a` : objectifs triathlon dédiés — progression par discipline + raccord Coach (cycle annoncé au checkpoint 16, ENCHAÎNÉ dans la même session)
 
 - HEAD réel : `df4837951e2fe5acd2c712e747f60a5548b0ec1a` sur `mistral/sport-2027`. Règle d'enchaînement adoptée : le cycle annoncé est commencé et livré dans CETTE session.
