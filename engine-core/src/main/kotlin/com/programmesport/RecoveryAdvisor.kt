@@ -87,9 +87,13 @@ object RecoveryAdvisor {
         val minutes7dBefore: Long,
     )
 
-    /** Charge récente et cumulée à partir des seules activités comptées (jamais les annulées). */
+    /**
+     * Charge récente et cumulée à partir des seules activités RÉALISÉES (correction
+     * pré-audit : une séance PLANNED ne compte pas dans la charge physique ; annulées,
+     * planifiées et futures exclues).
+     */
     fun loadSnapshot(input: Input, now: Long): TrainingLoadSnapshot {
-        val done = SportHistory.countedActivities(input, now)
+        val done = SportHistory.realizedActivities(input, now)
         val last7 = done.filter { it.at > now - 7L * DAY }
         val prev7 = done.filter { it.at > now - 14L * DAY && it.at <= now - 7L * DAY }
         val last28 = done.filter { it.at > now - 28L * DAY }

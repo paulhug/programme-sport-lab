@@ -128,6 +128,14 @@ object SportHistory {
             .sortedWith(compareBy<Activity> { it.at }.thenBy { it.id })
             .toList()
 
+    /**
+     * Activités RÉALISÉES uniquement : les volumes, records, progressions et semaines de
+     * l'historique ne comptent JAMAIS une séance planifiée non réalisée (correction
+     * pré-audit : une PLANNED ne doit gonfler aucun « réalisé »).
+     */
+    fun realizedActivities(input: Input, now: Long): List<Activity> =
+        countedActivities(input, now).filter { it.state == ActivityState.COMPLETED }
+
     private fun tonnage(a: Activity): Double? {
         val rows = a.sets.filter { it.block == Block.MAIN && it.load.valid() }
         val perSet = rows.mapNotNull { r ->
@@ -354,7 +362,9 @@ object SportHistory {
         periodDays: Int = 28,
         modifiedCount: (Long, Long) -> Int = { _, _ -> 0 },
     ): SportHistoryReport {
-        val counted = countedActivities(input, now)
+        // Les volumes et statistiques ne portent QUE sur le réalisé : une séance PLANNED
+        // (passée ou future) ne gonfle aucun total — elle reste visible dans plannedVsActual.
+        val counted = realizedActivities(input, now)
         val imported = counted.count { a -> a.sources.any { it.origin == Origin.IMPORTED } }
         // Fusion CANONIQUE sur TOUTES les observations (imports ET saisies locales) :
         // un import Samsung Health correspondant à une séance déjà enregistrée est fusionné,
@@ -391,7 +401,13 @@ object SportHistory {
             records = records(counted, now),
             disciplineProgress = exerciseProgress(counted, now),
             comparison = comparePeriods(counted, now, periodDays),
-            plannedVsActual = plannedVsActual(counted, now),
+            // Le suivi prévu/réalisé voit TOUTES les séances (réalisées, planifiées à venir
+            // ou en retard, annulées = constat) ; les volumes restent sur le réalisé seul.
+            plannedVsActual = plannedVsActual(
+                input.activities.asSequence().distinctBy { it.id }
+                    .sortedWith(compareBy<Activity> { it.at }.thenBy { it.id }).toList(),
+                now,
+            ),
             anomalies = anomalies,
             weeks = weeklyVolumes(counted, zone, now, weeks, modifiedCount),
         )

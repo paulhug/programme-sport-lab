@@ -91,11 +91,15 @@ class SportHistoryTest {
             ),
             now, zone,
         )
-        assertEquals(2, r.entries)
-        assertTrue(r.plannedVsActual.any { it.status == "Annulée" && it.explanation.contains("aucune dette") })
-        assertTrue(r.plannedVsActual.any { it.status == "En retard sur la planification" })
-        assertTrue(r.plannedVsActual.none { it.status == "Réalisée" && it.activityId == "cancelled" })
+        // Correction pré-audit : les volumes ne comptent QUE le réalisé (entries = 1) ;
+        // le suivi prévu/réalisé voit TOUJOURS planifiées et annulées (constat, pas volume).
+        assertEquals("seule la séance réalisée alimente les volumes", 1, r.entries)
         assertEquals(1, r.global.sessions)
+        assertEquals(4, r.plannedVsActual.size)
+        assertTrue(r.plannedVsActual.any { it.status == "À venir" && it.activityId == "plannedFuture" })
+        assertTrue(r.plannedVsActual.any { it.status == "En retard sur la planification" })
+        assertTrue(r.plannedVsActual.any { it.status == "Annulée" && it.explanation.contains("aucune dette") })
+        assertTrue(r.plannedVsActual.none { it.status == "Réalisée" && it.activityId == "cancelled" })
     }
 
     @Test
