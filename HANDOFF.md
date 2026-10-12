@@ -15,18 +15,18 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
-`AGENTS.md` et `MISSION.md` désignent encore `grok/outdoor-2027` comme seule branche d'écriture. Cette divergence est signalée au propriétaire. Elle n'est pas corrigée dans ces fichiers.
+`AGENTS.md`, `MISSION.md` et `ACCEPTANCE.md` ont été synchronisés avec la branche de finalisation et la chaîne Mistral Audit → Cursor, sur autorisation explicite du propriétaire. Les branches historiques restent intactes.
 
 ## HEAD
 
-Vérifié le 12 octobre 2026 : local et `origin/grok/outdoor-finalisation-2027` sont `50c70cfc9356d6cb0dbfdbf63db278a602cf1721`.
+Vérifié par Grok le 12 octobre 2026 avant nettoyage : code métier `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` ; nettoyage documentaire Grok au commit `af25645e736ea747dab255bb6ccfed6dc4ee22b6`. **Ne jamais traiter ces SHA comme le HEAD actuel sans nouveau fetch.**
 
 | SHA | Rôle |
 | --- | --- |
 | `0a588e9df14ab3cabaedb0c4d843ce137796f4f9` | Base, branche `grok/outdoor-2027`, non réécrite |
 | `31be421d049dd0f527a3abfaf40bff9ddabfff41` | Dernier SHA lu par Mistral Audit |
 | `bb26a0716a1f987a8c41f5cfddb6d3a90fb73c04` | MA4-01 et MA4-03, non réaudité |
-| `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | HEAD. GEO-S-01 dans le code, non réaudité |
+| `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | Dernier SHA métier de ce bilan ; GEO-S-01 dans le code, non réaudité |
 
 Un descendant n'hérite pas du verdict de son ancêtre.
 
@@ -91,4 +91,4 @@ git status
 git rev-parse HEAD
 ```
 
-HEAD attendu : `50c70cfc9356d6cb0dbfdbf63db278a602cf1721`. Ne pas effacer les fichiers locaux non suivis. Ne pas réécrire l'historique.
+Le HEAD courant peut être plus récent que le dernier SHA métier cité ci-dessus : vérifier `origin` avant d'agir. Ne pas effacer les fichiers locaux non suivis ni réécrire l'historique.
