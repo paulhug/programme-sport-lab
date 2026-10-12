@@ -32,8 +32,8 @@ import java.time.Instant
  * - limites : GPX ≤ [GpxImport.MAX_BYTES] octets, ≤ 50 traces, ≤ 20 000 points (mêmes bornes que `GpxImport` produit).
  */
 object OutdoorFacade {
-    /** v2 : salvageGpx, alignTrack, explainDistance. v3 : Health.INVALID_ENTRY + PlaceIndexStore.readManifest (GEO-STORE), TrackAlignment.Kind.SIGNAL_GAP + heures facultatives. */
-    const val CONTRACT_VERSION = 8
+    /** v8 : activités. v9 : un point de parcours ne sort que d'une confirmation ([placeAsWaypoint]). */
+    const val CONTRACT_VERSION = 9
 
     sealed interface Outcome<out T> {
         data class Ok<T>(val value: T) : Outcome<T>
@@ -86,6 +86,15 @@ object OutdoorFacade {
         val opened = PlaceIndexStore(storeRoot).open(verify = true, mapped = mapped)
         return WorldPlaceSearch(opened.indexes.values.toList(), ign, addressPacks) to opened
     }
+
+    /**
+     * v9 — Étape de parcours depuis une confirmation seulement. Refus si la phase n'est pas CONFIRMED,
+     * si le point est invalide, ou si un résultat approché a été marqué précis. N'ajoute aucune géométrie.
+     */
+    fun placeAsWaypoint(state: com.programmesport.place.PlacementFlow.State, id: String,
+                        into: List<com.programmesport.RouteWaypoint> = emptyList(), at: Int = into.size,
+                        cancel: Cancellation = NEVER) =
+        guarded(cancel) { com.programmesport.place.PlaceRoutePoint.insert(into, at, state, id) }
 
     /**
      * v2 — Récupération proposée d'un GPX refusé par [importGpx] : points valides seulement, tronçon coupé à chaque point

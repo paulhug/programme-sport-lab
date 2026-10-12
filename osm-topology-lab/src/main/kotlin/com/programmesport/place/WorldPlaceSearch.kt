@@ -37,6 +37,15 @@ class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private va
     @Synchronized fun isCurrent(token: Long) = token == latest
 
     fun search(query: String, token: Long = begin(), around: GeoPoint? = null, limit: Int = 15): Response {
+        if (query.isBlank()) {
+            val mode = when {
+                ign == null && offline == null -> Mode.NO_SOURCE
+                offline != null && ign == null -> Mode.OFFLINE_ONLY
+                else -> Mode.ONLINE_FR_AND_OFFLINE
+            }
+            return Response(token, query, mode, emptyList(), emptyList(),
+                listOf("Recherche vide : aucun lieu n'est proposé. Placez le point sur la carte."), emptyList())
+        }
         val notes = mutableListOf<String>()
         val geo = addressPacks.flatMap { it.find(query, limit) } + offline.orEmpty().flatMap { it.find(query, limit * 2) }.distinctBy { it.sourceId ?: "${it.name}@${it.point}" }
         val ignText = ign?.let { t -> try { t(query) } catch (e: Exception) { null } }
@@ -57,6 +66,7 @@ class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private va
         fun pop(g: PlaceSearch.Group) = g.members.mapNotNull { it.population }.maxOrNull() ?: -1
         val exactCommunes = merged.groups.filter { it.match == PlaceSearch.Match.EXACT && it.representative.category == Category.COMMUNE }.sortedByDescending(::pop)
         val ordered = if (around == null) exactCommunes + merged.groups.filter { it !in exactCommunes } else merged.groups
+        if (exactCommunes.size > 1) notes += "Plusieurs communes portent exactement ce nom : choisissez une ligne. Aucune n'est retenue."
         if (ordered.isEmpty()) notes += "Aucun résultat : placez le point directement sur la carte."
         else if (ordered.none { it.match == PlaceSearch.Match.EXACT }) PlaceSearch.noExactNoteFr(query, ordered)?.let { notes += it }
         if (ignCands != null && geoShown.isEmpty() && ordered.isNotEmpty()) notes += "Résultats limités à la France (IGN)."

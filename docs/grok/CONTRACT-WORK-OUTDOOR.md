@@ -169,3 +169,13 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 3. **Historique.** Aucun historique de positions en dehors des activités enregistrées volontairement. Les instantanés de reprise sont purgés à l'arrivée ou après 7 jours ; cette purge ne touche jamais une activité ni un GPX importé.
 - **Reste à Work :** déclarations du manifeste, permissions d'exécution, notification du service et suppression depuis l'interface. **Reste à Claude :** écrans d'explication.
 - Preuves : `OwnerDecisionV8Test` (4 tests).
+
+## 16. v9 (12/10/2026) — confirmation puis étape de parcours
+
+`OutdoorFacade.placeAsWaypoint(state, id, into, at)` → `PlaceRoutePoint.Inserted`.
+
+- Entrée : l'état de `PlacementFlow` **après** `Confirm`. Toute autre phase (`RESULTS`, `LOCATED`, `ADJUSTING`) est refusée, même si une confirmation plus ancienne est encore en mémoire ou si la carte a été déplacée.
+- Un résultat `AREA` (commune, plan d'eau, cours d'eau), `LOCALITY` ou `STREET` ne peut pas être marqué précis. Seuls `ADDRESS` et `FEATURE` (site, sommet, source) donnent `PRECISE_RESULT`. Le placement par la personne donne `USER_PLACED`, y compris sans aucun résultat.
+- La `RouteWaypoint` reçue a le point confirmé, sans altitude inventée. La provenance (`basis`, précision, groupe) est dans `Inserted.stop`, pas dans le modèle partagé `RouteWaypoint`.
+- Aucune ligne n'est tracée entre les étapes. Le routage, MapLibre et le stockage restent à Cursor. Ne pas lire `role=provisional` ni le centre de la carte comme départ.
+

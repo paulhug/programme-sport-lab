@@ -35,7 +35,8 @@ object OsmGeocoding {
         key == "place" && value in setOf("state", "region", "province", "county", "country", "district") -> Category.ADMIN_AREA to Precision.AREA
         key == "place" && value in setOf("suburb", "quarter", "neighbourhood", "city_block", "borough") -> Category.QUARTER to Precision.LOCALITY
         key == "place" && value in setOf("island", "islet", "locality", "isolated_dwelling", "farm", "square") -> Category.LOCALITY to Precision.LOCALITY
-        key == "natural" && value in setOf("water", "bay", "spring") || key == "water" || key == "waterway" -> Category.WATER to Precision.FEATURE
+        key == "natural" && value == "spring" -> Category.WATER to Precision.FEATURE
+        key == "natural" && value in setOf("water", "bay") || key == "water" || key == "waterway" -> Category.WATER to Precision.AREA
         key == "natural" -> Category.NATURAL to Precision.FEATURE
         key == "mountain_pass" || key == "highway" && value == "mountain_pass" -> Category.NATURAL to Precision.FEATURE
         key == "leisure" && value in setOf("sports_centre", "stadium", "pitch", "swimming_pool", "track", "fitness_station") || key == "sport" -> Category.SPORT_SITE to Precision.FEATURE

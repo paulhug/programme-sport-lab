@@ -76,13 +76,15 @@ class PlaceSearchTest {
         assertEquals(2, p.count { it.representative.communeName == "Saint-Léon" })
     }
 
-    @Test fun `lac - point precis confirmable, commune - placement exige`() {
+    @Test fun `lac - plan d eau non confirmable, commune - placement exige`() {
         val lake = search("Lac Sainte-Anne Ceillac", "search-lac-sainte-anne").first()
         assertEquals(Category.WATER, lake.representative.category)
+        assertEquals(PlaceSearch.Precision.AREA, lake.representative.precision)
         var s = PlacementFlow.reduce(PlacementFlow.State(), Event.Results("Lac Sainte-Anne", listOf(lake))).state
         s = PlacementFlow.reduce(s, Event.Select(lake.id)).state
-        val ok = PlacementFlow.reduce(s, Event.Confirm)
-        assertNull(ok.refusalFr); assertEquals(PlacementFlow.Basis.PRECISE_RESULT, ok.state.confirmed!!.basis)
+        val lakeRefused = PlacementFlow.reduce(s, Event.Confirm)
+        assertNotNull("un plan d'eau n'est pas une position précise", lakeRefused.refusalFr)
+        assertNull(lakeRefused.state.confirmed)
 
         val g = search("Ceillac", "search-ceillac")
         var t = PlacementFlow.reduce(PlacementFlow.State(), Event.Results("Ceillac", g)).state

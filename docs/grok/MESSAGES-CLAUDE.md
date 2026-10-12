@@ -22,9 +22,11 @@ Claude décide du ton, de la hiérarchie, des couleurs et de l'emplacement. Grok
 | EXPORT_UNSTABLE | `L'export GPX ne restitue pas exactement ce tracé` | aller-retour non identique | — | avertissement |
 | EXPORT_LIGHTENED | `Export proposé en version allégée : ` | tracé > 20 000 points | que le D+ recalculé fait foi (afficher le D+ d'ORIGINE) | choix utilisateur |
 | PRACTICABILITY_NONE | `Praticabilité non évaluée : aucune source d'attributs de voie fournie.` | aucune preuve fournie | que la voie est praticable | information |
+| PLACE_EMPTY_QUERY | `Recherche vide : aucun lieu n'est proposé.` | saisie vide ou blanche | un lieu par défaut | action (saisir ou placer) |
+| PLACE_HOMONYM_COMMUNES | `Plusieurs communes portent exactement ce nom :` | au moins deux communes au nom exact | qu'une ligne est déjà choisie | action (choisir une ligne) |
 
 ## Données associées (pas de texte)
 - `WorldPlaceSearch.Response.mode` (ONLINE_FR_AND_OFFLINE / OFFLINE_ONLY / NO_SOURCE), `manualPlacementOffered` (toujours vrai), `attributionsFr` (à afficher avec les résultats : IGN, GeoNames CC BY 4.0, © contributeurs OpenStreetMap ODbL).
 - `OfflineCorridor.Update` : nombre de paquets gardés / inutiles / à ajouter, à présenter comme une proposition de téléchargement (Work fait le téléchargement).
 - `OutdoorPipeline.ExportAdaptation` : points avant/après, écart plan, `rereadable`, D+ avant/après (montrer l'ORIGINAL).
-- Précision d'un résultat (`Precision.ADDRESS` confirmable ; STREET/LOCALITY/AREA = aiguille provisoire, placement manuel exigé).
+- Précision d'un résultat (`Precision.ADDRESS` ou `FEATURE` ponctuel confirmable ; un plan d'eau ou un cours d'eau est `AREA`, comme une commune, un lieu-dit ou une voie : aiguille provisoire, placement manuel exigé).

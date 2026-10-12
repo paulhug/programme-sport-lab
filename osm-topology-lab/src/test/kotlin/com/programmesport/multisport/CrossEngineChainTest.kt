@@ -36,13 +36,18 @@ class CrossEngineChainTest {
     private val at = Instant.parse("2026-10-11T12:00:00Z")
 
     @Test fun `chaine complete et reconstruction`() {
-        // 1. Recherche réelle → résultat précis (lac) → confirmation explicite → emplacement de T1.
+        // 1. Recherche réelle → le lac est un repère, pas un point précis → la personne place l'aiguille → T1.
         val lakeGroup = PlaceSearch.group("Lac Sainte-Anne Ceillac", PlaceSearch.fromIgnSearch(fx("search-lac-sainte-anne"))).first()
         var ps = PlacementFlow.reduce(PlacementFlow.State(), PlacementFlow.Event.Results("Lac Sainte-Anne", listOf(lakeGroup))).state
         ps = PlacementFlow.reduce(ps, PlacementFlow.Event.Select(lakeGroup.id)).state
+        assertNotNull(PlacementFlow.reduce(ps, PlacementFlow.Event.Confirm).refusalFr)
+        val pin = lakeGroup.representative.point
+        ps = PlacementFlow.reduce(ps, PlacementFlow.Event.Place(pin)).state
         ps = PlacementFlow.reduce(ps, PlacementFlow.Event.Confirm).state
-        val t1 = ps.confirmed!!.point
-        println("CHAINE T1 confirmé (point IGN du lac) : $t1, à ${RouteMath.distance(t1, lake).toInt()} m de la sortie d'eau")
+        val stop = com.programmesport.place.PlaceRoutePoint.adopt(ps, "t1")
+        assertEquals(PlacementFlow.Basis.USER_PLACED, stop.basis)
+        val t1 = stop.waypoint.point
+        println("CHAINE T1 placé explicitement (point IGN du lac, pas une promotion silencieuse) : $t1, à ${RouteMath.distance(t1, lake).toInt()} m de la sortie d'eau")
         // 2-3. Disciplines + géométrie par moteur ; nage manuelle.
         var it = Multisport.template(Multisport.Format.SWIM_BIKE_RUN, "tri")
         it = Multisport.replaceGeometry(it, "s1", listOf(swim), GeometryOrigin.MANUAL, "tracé à la main (synthétique)")

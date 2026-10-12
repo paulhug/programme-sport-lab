@@ -80,7 +80,8 @@ object PlaceSearch {
             "quartier" in c -> Category.QUARTER to Precision.LOCALITY
             "lieu-dit habité" in c || "lieu-dit non habité" in c || type == "locality" -> Category.LOCALITY to Precision.LOCALITY
             c.any { it in SPORT } -> Category.SPORT_SITE to Precision.FEATURE
-            c.any { it in setOf("lac", "plan d'eau", "hydrographie", "cours d'eau", "étang", "réservoir") } -> Category.WATER to Precision.FEATURE
+            // Un lac, un étang ou un cours d'eau est une étendue : le point IGN est un repère, pas une position précise.
+            c.any { it in setOf("lac", "plan d'eau", "hydrographie", "cours d'eau", "étang", "réservoir") } -> Category.WATER to Precision.AREA
             c.any { it in setOf("sommet", "pic", "col", "détail orographique", "élément topographique ou forestier") } -> Category.NATURAL to Precision.FEATURE
             type == "street" -> Category.STREET to Precision.STREET
             type == "housenumber" -> Category.ADDRESS to Precision.ADDRESS
