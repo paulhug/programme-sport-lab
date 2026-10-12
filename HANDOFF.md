@@ -33,9 +33,9 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `e1ab2accc566605290271c686446b7a14a5996b5` | Recherche → confirmation → étape. Un plan d'eau n'est pas un point précis. `placeAsWaypoint` refuse tout ce qui n'est pas confirmé. Non audité. N'hérite pas du cycle 5 |
 | `5bafb27f366c2f9781a5a2c29fde27311bb986c1` | Préférence de réseau. Sentier et chemin demandés pour la marche et le trail, routes non interdites. `RouteNetworkRank` ne substitue pas. `FootCorridor` ne crée pas d'itinéraire. JVM ciblée 40/40. Non audité. N'hérite pas du cycle 5. Ne crée pas de géométrie alternative |
 | `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
-| `FOLLOW_SHA` | Suivi sur parcours qui se recoupe. Un long détour ne fait plus sauter un tour. `coveredFraction` ignore l'avance non observée. Demi-tour cumulé signalé. JVM `TrackAlignmentTest` 12/12, `LiveGuidanceTest` 14/14, `DistanceExplainTest` 4/4. 210 km : 8 400 points, 162 ms. Non audité. N'hérite pas du cycle 5 |
+| `1adc3c2aa96b3f04214f045880395d229e101b98` | Suivi sur parcours qui se recoupe. Un long détour ne fait plus sauter un tour. `coveredFraction` ignore l'avance non observée. Demi-tour cumulé signalé. JVM `TrackAlignmentTest` 12/12, `LiveGuidanceTest` 14/14, `DistanceExplainTest` 4/4. 210 km : 8 400 points, 162 ms. Non audité. N'hérite pas du cycle 5 |
 
-Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `FOLLOW_SHA` non plus.
+Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `1adc3c2aa96b3f04214f045880395d229e101b98` non plus.
 
 ## Fonctions disponibles
 

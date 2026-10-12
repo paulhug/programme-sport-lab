@@ -1,6 +1,6 @@
 # Raccord Cursor — suivi d'une trace sur un parcours qui se recoupe
 
-12 octobre 2026. Branche labo `grok/outdoor-finalisation-2027`. Ne pas modifier cette branche. Ne pas créer un second moteur.
+12 octobre 2026. Branche labo `grok/outdoor-finalisation-2027`, code `1adc3c2aa96b3f04214f045880395d229e101b98`. Ne pas modifier cette branche. Ne pas créer un second moteur.
 
 ## Quelle fonction
 
