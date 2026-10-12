@@ -32,7 +32,7 @@ object AssistantSportBridges {
         facts += "Journal sportif : ${report.entries} activité(s) comptée(s) — annulées et futures exclues, doublons d'identité fusionnés."
         report.totalsBySport.forEach { v ->
             val sportLabel = ContextLabels.sport(v.sport).replaceFirstChar { it.uppercase(java.util.Locale.FRANCE) }
-            facts += "$sportLabel : ${v.sessions} séance(s)" +
+            facts += "$sportLabel : ${v.sessions} séance(s) terminée(s)" + (if (v.partialSessions > 0) ", ${v.partialSessions} partielle(s) (faits conservés, non comptées comme terminées)" else "") +
                 (v.durationMinutes?.let { ", ${it} min" } ?: ", durée inconnue (jamais zéro)") +
                 (v.distanceKm?.let { ", ${number(it)} km" } ?: "") +
                 (v.tonnageKg?.let { ", ${number(it)} kg soulevés (séries de travail chargées)" } ?: "")

@@ -36,7 +36,10 @@ object SportHistory {
 
     data class Volume(
         val sport: String,
+        /** Séances TERMINÉES uniquement (COMPLETED) — une PARTIAL n'est jamais une séance réussie (L-ML-11). */
         val sessions: Int,
+        /** Séances PARTIAL (séries réelles avant abandon) : observations qui alimentent les volumes sans compter comme terminées. */
+        val partialSessions: Int = 0,
         val durationMinutes: Long?,
         val distanceKm: Double?,
         val tonnageKg: Double?,
@@ -112,7 +115,10 @@ object SportHistory {
 
     data class WeekVolume(
         val start: Long,
+        /** Séances terminées (COMPLETED) uniquement (L-ML-11). */
         val sessions: Int,
+        /** Séances partielles de la semaine : observations réelles, jamais des séances réussies. */
+        val partialSessions: Int = 0,
         val minutes: Long,
         val distanceKm: Double,
         val sports: List<String>,
@@ -174,6 +180,12 @@ object SportHistory {
 
     fun volume(sport: String?, activities: List<Activity>): Volume {
         val rows = if (sport == null) activities else activities.filter { it.sport == sport }
+        // L-ML-11 : seul un état COMPLETED est une séance terminée ; les volumes (durées,
+        // distances, séries, tonnages) restent calculés sur TOUTES les observations
+        // (COMPLETED + PARTIAL) — les faits réellement effectués d'une séance partielle
+        // ne sont jamais perdus, mais elle ne gonfle jamais le compteur de séances.
+        val completed = rows.count { ActivityFacts.isCompleted(it) }
+        val partial = rows.count { it.state == ActivityState.PARTIAL }
         val durations = rows.mapNotNull { it.duration }
         val distances = rows.mapNotNull { it.distanceM }
         val tonnages = rows.mapNotNull(::tonnage)
@@ -181,7 +193,8 @@ object SportHistory {
         val mainReps = rows.sumOf { a -> a.sets.filter { it.block == Block.MAIN && it.reps != null }.sumOf { it.reps!! } }
         return Volume(
             sport = sport ?: "global",
-            sessions = rows.size,
+            sessions = completed,
+            partialSessions = partial,
             durationMinutes = durations.takeIf { it.isNotEmpty() }?.sum()?.div(60),
             distanceKm = distances.takeIf { it.isNotEmpty() }?.sum()?.div(1000.0),
             tonnageKg = tonnages.takeIf { it.isNotEmpty() }?.sum(),
@@ -285,7 +298,8 @@ object SportHistory {
             val rows = activities.filter { it.at >= start && it.at < end }
             WeekVolume(
                 start = start,
-                sessions = rows.size,
+                sessions = rows.count { ActivityFacts.isCompleted(it) },
+                partialSessions = rows.count { it.state == ActivityState.PARTIAL },
                 minutes = rows.mapNotNull { it.duration }.sum() / 60,
                 distanceKm = rows.mapNotNull { it.distanceM }.sum() / 1000.0,
                 sports = rows.map { it.sport }.distinct().sorted(),
@@ -313,8 +327,8 @@ object SportHistory {
             else -> "Fenêtres de $days jours consécutives, calculées uniquement sur les activités complètes ou en cours (annulées exclues)."
         }
         return PeriodComparison(
-            currentSessions = current.size,
-            previousSessions = previous.size,
+            currentSessions = current.count { ActivityFacts.isCompleted(it) },
+            previousSessions = previous.count { ActivityFacts.isCompleted(it) },
             currentMinutes = curMin,
             previousMinutes = oldMin,
             currentDistanceKm = curKm,

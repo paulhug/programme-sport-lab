@@ -127,8 +127,14 @@ object JournalScenes {
             )
         }
         val headline = mutableListOf<String>().apply {
+            // L-ML-11 : « réalisée » = terminée (COMPLETED). Une PARTIAL est un fait
+            // réel mais jamais une séance réussie : elle est dite séparément.
             val done = report.totalsBySport.sumOf { it.sessions }
+            val partial = report.totalsBySport.sumOf { it.partialSessions }
             add("$done activité${if (done > 1) "s" else ""} réalisée${if (done > 1) "s" else ""} sur la période.")
+            if (partial > 0) {
+                add("$partial séance${if (partial > 1) "s" else ""} partiellement réalisée${if (partial > 1) "s" else ""} : faits conservés (séries, volumes), non comptée${if (partial > 1) "s" else ""} comme terminée${if (partial > 1) "s" else ""}.")
+            }
             report.global.durationMinutes?.let { add("${it} minutes d'entraînement au total.") }
                 ?: add("Durée totale inconnue : certaines activités n'ont pas de durée renseignée.")
             report.global.distanceKm?.let { add("${number(it)} km cumulés.") }
