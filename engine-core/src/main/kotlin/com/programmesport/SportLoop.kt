@@ -154,7 +154,12 @@ object SportLoop {
                         // reste distincte (stage ABORTED transporté, aucune comptée comme
                         // séance réussie). Aucune réalisation fictive : seules les séries
                         // émises par le réducteur sont enregistrées.
-                        state = ActivityState.COMPLETED,
+                        state = when {
+                            s.stage == Stage.ABORTED && s.actual.isNotEmpty() -> ActivityState.PARTIAL
+                            s.stage == Stage.ABORTED -> ActivityState.ABANDONED
+                            else -> ActivityState.COMPLETED
+                        },
+                        corrected = s.corrections.isNotEmpty(),
                     )
                     newActivities = newActivities + activity
                     executed = Turn.Executed(

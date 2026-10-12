@@ -95,7 +95,7 @@ object ProgressionStates {
         }
         // Stagnation : sur les expositions pertinentes de l'objectif, uniquement si comparables.
         val relevant = input.activities
-            .filter { it.at <= now && it.state == ActivityState.COMPLETED }
+            .filter { it.at <= now && ActivityFacts.setsAreFacts(it) }
             .filter { activity -> relevantToGoal(pack, activity, goal) }
             .sortedBy { it.at }
         val stagnation = detectStagnation(pack, relevant, goal, now)

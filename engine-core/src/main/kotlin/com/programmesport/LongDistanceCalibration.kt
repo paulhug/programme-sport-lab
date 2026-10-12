@@ -68,7 +68,7 @@ object LongDistanceCalibration {
         val calibrations = mutableListOf<DisciplineCalibration>()
         for ((discipline, sport) in DISCIPLINE_SPORT) {
             val relevant = input.activities
-                .filter { it.state == ActivityState.COMPLETED && it.at <= now && it.sport == sport && it.duration != null && it.duration!! > 0 }
+                .filter { ActivityFacts.setsAreFacts(it) && it.at <= now && it.sport == sport && it.duration != null && it.duration!! > 0 }
                 .sortedBy { it.at }
             if (relevant.isEmpty()) {
                 calibrations += DisciplineCalibration(

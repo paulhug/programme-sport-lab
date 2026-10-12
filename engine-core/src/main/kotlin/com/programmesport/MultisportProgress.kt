@@ -58,7 +58,7 @@ object MultisportProgress {
             "La progression par discipline s'applique aux objectifs multisport (qualité hybride/aerobic)."
         }
         val facts = mutableListOf<DisciplineFact>()
-        activities.filter { it.at <= now && it.state == ActivityState.COMPLETED }.forEach { activity ->
+        activities.filter { it.at <= now && ActivityFacts.setsAreFacts(it) }.forEach { activity ->
             if (activity.targets.size >= 2) {
                 // Activité multisport : chaque phase réalisée alimente SA discipline.
                 val realized = try {

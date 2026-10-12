@@ -131,10 +131,12 @@ object SportHistory {
     /**
      * Activités RÉALISÉES uniquement : les volumes, records, progressions et semaines de
      * l'historique ne comptent JAMAIS une séance planifiée non réalisée (correction
-     * pré-audit : une PLANNED ne doit gonfler aucun « réalisé »).
+     * pré-audit : une PLANNED ne doit gonfler aucun « réalisé »). Une PARTIAL
+     * (abandonnée AVEC séries réelles) reste une observation : ses séries et volumes
+     * sont des faits, mais elle ne compte pas comme séance réussie (L-ML-09).
      */
     fun realizedActivities(input: Input, now: Long): List<Activity> =
-        countedActivities(input, now).filter { it.state == ActivityState.COMPLETED }
+        countedActivities(input, now).filter { ActivityFacts.isObserved(it) }
 
     private fun tonnage(a: Activity): Double? {
         val rows = a.sets.filter { it.block == Block.MAIN && it.load.valid() }
@@ -336,12 +338,16 @@ object SportHistory {
             val status = when (a.state) {
                 ActivityState.CANCELLED -> "Annulée"
                 ActivityState.PLANNED -> if (a.at > now) "À venir" else "En retard sur la planification"
+                ActivityState.PROPOSED -> "Proposée"
+                ActivityState.STARTED -> "Commencée"
                 ActivityState.COMPLETED -> "Réalisée"
+                ActivityState.PARTIAL -> "Partiellement réalisée"
+                ActivityState.ABANDONED -> "Abandonnée"
             }
             PlannedVsActual(
                 activityId = a.id,
                 plannedAt = a.at,
-                actualAt = if (a.state == ActivityState.COMPLETED) a.at else null,
+                actualAt = if (ActivityFacts.isObserved(a)) a.at else null,
                 plannedSets = plannedSets,
                 actualSets = actualSets,
                 plannedReps = plannedReps,
@@ -351,6 +357,10 @@ object SportHistory {
                     "Annulée" -> "Séance annulée : elle ne contribue à aucun total, aucune dette n'est créée."
                     "À venir" -> "Séance planifiée à venir : comptée dans le calendrier, jamais dans les volumes réalisés."
                     "En retard sur la planification" -> "Séance planifiée dont la date est passée sans réalisation constatée — constat seul, aucun rattrapage inventé."
+                    "Proposée" -> "Séance proposée par le moteur : une proposition n'est pas une réalisation."
+                    "Commencée" -> "Séance commencée sans terme enregistré : aucun volume inventé au-delà du réalisé."
+                    "Partiellement réalisée" -> "Séance abandonnée avec du réalisé : les séries effectuées comptent dans les volumes, la séance ne compte pas comme réussie."
+                    "Abandonnée" -> "Séance abandonnée sans réalisation : aucun volume, aucune dette, aucun rattrapage."
                     else -> "Séance réalisée : les totaux réalisés sont calculés sur ses séries de travail."
                 },
             )
@@ -392,10 +402,10 @@ object SportHistory {
         }
         val anomalies = mutableListOf<String>()
         val incomplete = mutableListOf<String>()
-        counted.filter { it.state == ActivityState.COMPLETED && it.duration == null }.forEach {
+        counted.filter { ActivityFacts.isObserved(it) && it.duration == null }.forEach {
             incomplete += "Activité ${it.id} (${it.sport}) sans durée : la durée n'est ni inventée ni comptée comme zéro."
         }
-        counted.filter { it.state == ActivityState.COMPLETED && it.distanceM == null && it.sets.isEmpty() && it.sport in setOf("run", "bike", "swim") }.forEach {
+        counted.filter { ActivityFacts.isObserved(it) && it.distanceM == null && it.sets.isEmpty() && it.sport in setOf("run", "bike", "swim") }.forEach {
             anomalies += "Activité ${it.id} (${it.sport}) sans distance ni aucune série : donnée incomplète, signalée, jamais complétée."
         }
         val visibleGoals = input.goals.filter { it.status !in setOf(GoalStatus.ARCHIVED, GoalStatus.ABANDONED) }

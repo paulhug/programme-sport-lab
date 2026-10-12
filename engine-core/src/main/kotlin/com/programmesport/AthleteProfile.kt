@@ -107,7 +107,7 @@ object AthleteProfile {
         val week = 7L * 86_400_000L
         return profile.disciplines.map { d ->
             val observed = input.activities.count { a ->
-                a.state == ActivityState.COMPLETED && a.at <= now && now - a.at <= week && a.sport == d.discipline
+                ActivityFacts.isObserved(a) && a.at <= now && now - a.at <= week && a.sport == d.discipline
             }
             val target = d.targetSessionsPerWeek
             when {

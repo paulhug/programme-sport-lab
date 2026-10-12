@@ -76,6 +76,10 @@ object JournalScenes {
     fun stateFr(state: ActivityState): String = when (state) {
         ActivityState.COMPLETED -> "réalisée"
         ActivityState.PLANNED -> "planifiée"
+        ActivityState.PROPOSED -> "proposée"
+        ActivityState.STARTED -> "commencée"
+        ActivityState.PARTIAL -> "partiellement réalisée"
+        ActivityState.ABANDONED -> "abandonnée"
         ActivityState.CANCELLED -> "annulée"
     }
 
@@ -95,9 +99,10 @@ object JournalScenes {
             val origin = a.sources.maxByOrNull { it.origin.ordinal }?.origin
             val badges = buildList {
                 add(PROVENANCE_LABEL.getValue(SportHistory.Provenance.valueOf(
-                    if (a.state == ActivityState.PLANNED) "PLANNED" else "OBSERVED")))
+                    if (ActivityFacts.isIntent(a)) "PLANNED" else "OBSERVED")))
                 origin?.let { add(provenanceFr(it)) }
                 if (a.reviewState == ReviewState.VERIFIED && a.state == ActivityState.COMPLETED) add("confirmé")
+                if (a.corrected) add("corrigée")
             }.distinct()
             JournalRowFr(
                 activityId = a.id,
