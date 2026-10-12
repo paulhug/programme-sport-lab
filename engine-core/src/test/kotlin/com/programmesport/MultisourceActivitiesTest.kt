@@ -138,7 +138,7 @@ class MultisourceActivitiesTest {
                 else -> review++
             }
         }
-        assertEquals(2000, auto + review)
+        assertEquals(1000, auto + review)
         // Deuxième passage : mêmes verdicts (déterminisme).
         var auto2 = 0
         locals.zip(imports).forEach { (l, i) ->

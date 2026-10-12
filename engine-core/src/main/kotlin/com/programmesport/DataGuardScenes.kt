@@ -71,15 +71,16 @@ object DataGuardScenes {
         zone: ZoneId,
     ): BackupStatusFr {
         val last = lastBackupAt?.let { dateFr(it, zone) }
+        val verified = lastVerify?.valid
         return BackupStatusFr(
             lastVerifiedFr = when {
-                lastVerify == null && last == null ->
+                verified == null && last == null ->
                     "Aucune sauvegarde pour l'instant. Vos données restent sur cet appareil."
-                lastVerify == null && last != null ->
+                verified == null && last != null ->
                     "Dernière sauvegarde : $last. Intégrité non vérifiée depuis : lancez une vérification avant toute restauration."
-                lastVerify.valid && last != null ->
+                verified == true && last != null ->
                     "Dernière sauvegarde : $last — structure et intégrité vérifiées."
-                lastVerify.valid ->
+                verified == true ->
                     "Sauvegarde vérifiée (structure et intégrité). Aucune date de création transportée."
                 else -> null
             },

@@ -232,21 +232,27 @@ object SportHistory {
     fun exerciseProgress(activities: List<Activity>, now: Long): List<DisciplineProgress> {
         val bySport = activities.groupBy { it.sport }
         return bySport.map { (sport, rows) ->
-            val byEx = rows.flatMap { a -> a.sets.filter { it.at <= now && it.block == Block.MAIN } }
-                .groupBy { it.exercise }
-            val points = byEx.map { (exercise, sets) ->
-                val sorted = sets.sortedWith(compareBy<SetResult> { it.at }.thenBy { it.id })
-                val bestE1rm = sorted.mapNotNull { Analytics.e1rm(it) }.maxOrNull()
-                val topLoad = sets.mapNotNull { it.load.kg }.filter { it -> it > 0 }.maxOrNull()
-                ExerciseProgressPoint(
-                    at = sorted.last().at,
-                    exercise = exercise,
-                    bestE1rm = bestE1rm,
-                    topLoadKg = topLoad,
-                    topReps = sets.mapNotNull { it.reps }.maxOrNull(),
-                    provenance = Provenance.OBSERVED,
-                )
-            }.sortedWith(compareBy<ExerciseProgressPoint> { it.exercise }.thenBy { it.at })
+            // Un point par (exercice, exposition) : la tendance se lit sur la SÉRIE
+            // chronologique des E1RM prudents d'un même exercice ; un seul point par
+            // exercice ne permettait aucune tendance (défaut démontré par exécution).
+            val points = rows.sortedWith(compareBy<Activity> { it.at }.thenBy { it.id })
+                .flatMap { a ->
+                    a.sets.filter { it.at <= now && it.block == Block.MAIN }
+                        .groupBy { it.exercise }
+                        .map { (exercise, sets) ->
+                            val bestE1rm = sets.mapNotNull { Analytics.e1rm(it) }.maxOrNull()
+                            val topLoad = sets.mapNotNull { it.load.kg }.filter { it -> it > 0 }.maxOrNull()
+                            ExerciseProgressPoint(
+                                at = a.at,
+                                exercise = exercise,
+                                bestE1rm = bestE1rm,
+                                topLoadKg = topLoad,
+                                topReps = sets.mapNotNull { it.reps }.maxOrNull(),
+                                provenance = Provenance.OBSERVED,
+                            )
+                        }
+                }
+                .sortedWith(compareBy<ExerciseProgressPoint> { it.exercise }.thenBy { it.at })
             val trend = points.mapNotNull { it.bestE1rm }.let { series ->
                 when {
                     series.size < 3 -> "Tendance non établie"

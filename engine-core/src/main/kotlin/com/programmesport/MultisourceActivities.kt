@@ -94,13 +94,13 @@ object MultisourceActivities {
 
         add("duration_s", activity.duration?.toDouble(), null)
         add("distance_m", activity.distanceM, null)
-        add("hr_mean_bpm", latest(observations, activity, setOf("heart_rate", "hr_mean")), null)
-        add("hr_max_bpm", latest(observations, activity, setOf("hr_max", "heart_rate_max")), null)
-        add("calories_kcal", latest(observations, activity, setOf("calories", "energy")), null)
-        add("speed_mps", latest(observations, activity, setOf("speed")), null)
-        add("cadence_spm", latest(observations, activity, setOf("cadence", "steps_per_minute")), null)
-        add("power_w", latest(observations, activity, setOf("power")), null)
-        add("elevation_m", latest(observations, activity, setOf("elevation", "elevation_gain")), null)
+        latest(observations, activity, setOf("heart_rate", "hr_mean"))?.let { add("hr_mean_bpm", it.first, it.second) } ?: add("hr_mean_bpm", null, null)
+        latest(observations, activity, setOf("hr_max", "heart_rate_max"))?.let { add("hr_max_bpm", it.first, it.second) } ?: add("hr_max_bpm", null, null)
+        latest(observations, activity, setOf("calories", "energy"))?.let { add("calories_kcal", it.first, it.second) } ?: add("calories_kcal", null, null)
+        latest(observations, activity, setOf("speed"))?.let { add("speed_mps", it.first, it.second) } ?: add("speed_mps", null, null)
+        latest(observations, activity, setOf("cadence", "steps_per_minute"))?.let { add("cadence_spm", it.first, it.second) } ?: add("cadence_spm", null, null)
+        latest(observations, activity, setOf("power"))?.let { add("power_w", it.first, it.second) } ?: add("power_w", null, null)
+        latest(observations, activity, setOf("elevation", "elevation_gain"))?.let { add("elevation_m", it.first, it.second) } ?: add("elevation_m", null, null)
         // Pace : CALCULÉE depuis distance et durée — dite comme calculée, jamais mesurée.
         val distance = activity.distanceM
         val duration = activity.duration
@@ -117,10 +117,10 @@ object MultisourceActivities {
         return SportActivityMetrics(activity.id, activity.sport, activity.at, readings = readings)
     }
 
-    private fun latest(observations: List<Observation>, activity: Activity, metricNames: Set<String>): Double? =
+    private fun latest(observations: List<Observation>, activity: Activity, metricNames: Set<String>): Pair<Double, Source>? =
         observations.asSequence()
-            .filter { it.metric in metricNames && it.at <= activity.at + (activity.duration ?: 0) && it.at >= activity.at - 3_600_000 }
-            .maxByOrNull { it.at }?.value
+            .filter { it.metric in metricNames && it.at <= activity.at + (activity.duration ?: 0) * 1000 && it.at >= activity.at - 3_600_000 }
+            .maxByOrNull { it.at }?.let { it.value to it.source }
 
     private fun fieldName(metric: String) = when (metric) {
         "duration_s" -> "duration"
@@ -228,9 +228,9 @@ object MultisourceActivities {
                 // La valeur canonique choisie par ActivityFusion est identifiée par sa valeur
                 // et sa source de champ ; le journal cite la source retenue et les écarts.
                 val canonicalSource = canonical.fieldSources[field]
-                val chosen = candidates.firstOrNull {
-                    (canonicalSource?.let { s -> it.third?.origin == s.origin && it.third?.name == s.name } ?: false)
-                } ?: candidates.maxByOrNull { it.third?.origin.ordinal ?: -1 }
+                val chosen = candidates.firstOrNull { c ->
+                    canonicalSource?.let { s -> c.third?.origin == s.origin && c.third?.name == s.name } ?: false
+                } ?: candidates.maxByOrNull { it.third?.origin?.ordinal ?: -1 }
                 corrections += MergeCorrection(
                     field, value ?: "inconnu", chosen?.third?.origin, chosen?.third?.name,
                     candidates.filter { it.first != chosen?.first }.map { "${it.first}=${it.second}" },

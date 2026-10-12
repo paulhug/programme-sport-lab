@@ -19,7 +19,7 @@ class RunTestScenesTest {
     @Test
     fun `protocole - fiche du pack - conditions et comparabilite dites avant le chrono`() {
         val scene = RunTestScenes.protocol(pack, "leger_20m")
-        val nnscene = assertNotNull(scene)
+        assertNotNull(scene); val nnscene = scene!!
         assertEquals("Test Luc Léger · navettes de 20 m", nnscene.titleFr)
         assertTrue(nnscene.audioRequiredFr.contains("audio"))
         assertTrue(nnscene.comparabilityFr.contains("n'est comparable qu'à un test identique"))
@@ -42,7 +42,7 @@ class RunTestScenesTest {
             distanceM = 2750.0,
         )
         val scene = RunTestScenes.result(pack, test, zone)
-        val nnscene = assertNotNull(scene)
+        assertNotNull(scene); val nnscene = scene!!
         assertEquals("2,75 km", nnscene.valueFr)
         assertTrue(nnscene.statusFr.contains("Repère établi"))
     }

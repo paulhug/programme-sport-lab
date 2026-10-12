@@ -23,7 +23,9 @@ class HardeningScenariosTest {
         id: String, sport: String = "run", at: Long = now - day,
         duration: Long? = 3600, distanceM: Double? = 8000.0, rpe: Double? = 7.0,
         origin: Origin = Origin.MANUAL, recordId: String? = null,
+        state: ActivityState = ActivityState.COMPLETED,
     ) = Activity(id, sport, at, "Europe/Paris", duration = duration, distanceM = distanceM, rpe = rpe,
+        state = state,
         sources = listOf(Source(origin, if (origin == Origin.IMPORTED) "Samsung Health" else "test", recordId, at)))
 
     private fun input(activities: List<Activity> = emptyList(), goals: List<Goal> = emptyList(),
@@ -69,8 +71,8 @@ class HardeningScenariosTest {
     fun `B - import Samsung puis Health Connect - rapprochement correct - ni fusion abusive ni double comptage`() {
         val local = activity("local", at = now - day, duration = 3600, distanceM = 10_000.0)
         // Même record vu par deux connecteurs (record partagé) : fusion automatique JUSTIFIÉE.
-        val samsung = activity("sph", at = local.at + 30_000, origin = Origin.IMPORTED, recordId = "record/run-42")
-        val healthConnect = activity("hcx", at = local.at + 45_000, origin = Origin.IMPORTED, recordId = "record/run-42")
+        val samsung = activity("sph", at = local.at + 30_000, duration = 3600, distanceM = 10_000.0, origin = Origin.IMPORTED, recordId = "record/run-42")
+        val healthConnect = activity("hcx", at = local.at + 45_000, duration = 3600, distanceM = 10_000.0, origin = Origin.IMPORTED, recordId = "record/run-42")
         val evidenceLocalSamsung = MultisourceActivities.matchConfidence(local, samsung)
         assertEquals(MultisourceActivities.MatchVerdict.AUTO_FUSION, evidenceLocalSamsung.verdict)
         val evidencePair = MultisourceActivities.matchConfidence(samsung, healthConnect)
@@ -98,13 +100,20 @@ class HardeningScenariosTest {
         fun validate(): Action {
             val step = s.plan.steps.first { it.id == s.current }
             val result = SetResult("r${s.actual.size}", step.id, step.exercise, step.block,
-                s.actual.count { it.step == step.id } + 1, 100000 + s.actions.size * 1000,
+                s.actual.count { it.step == step.id } + 1, 100_000L + s.actions.size * 1000L,
                 step.load, step.reps, step.seconds, step.distanceM, perSide = step.perSide)
-            return Action("a${s.actions.size}", s.id, ActionKind.VALIDATE, 100000 + s.actions.size * 1000,
-                10000 + s.actions.size * 1000, "boot1", result)
+            return Action("a${s.actions.size}", s.id, ActionKind.VALIDATE, 100_000L + s.actions.size * 1000L,
+                10_000L + s.actions.size * 1000L, "boot1", result)
         }
-        // Deux séries, interruption (pause), « redémarrage ».
-        repeat(2) { val a = validate(); s = SessionReducer.apply(s, a); actions += a }
+        // Deux séries, interruption (pause), « redémarrage » — READY intercalé au contrat du réducteur.
+        repeat(2) {
+            if (s.stage == Stage.REST || s.stage == Stage.TRANSITION) {
+                val ready = Action("rdy${actions.size}", s.id, ActionKind.READY,
+                    100_000L + actions.size * 1000L, 10_000L + actions.size * 1000L, "boot1")
+                s = SessionReducer.apply(s, ready); actions += ready
+            }
+            val a = validate(); s = SessionReducer.apply(s, a); actions += a
+        }
         val pause = Action("pause", s.id, ActionKind.PAUSE, 200000, 20000, "boot1")
         s = SessionReducer.apply(s, pause); actions += pause
         // Simulation : l'application ferme ; on reprend depuis un état sérialisé nul + actions.
@@ -123,7 +132,10 @@ class HardeningScenariosTest {
             duration = null, sources = listOf(Source(Origin.MANUAL, "SessionReducer", at = resumed.started)),
             sets = resumed.actual, targets = resumed.plan.steps)
         val report = SportHistory.report(input(listOf(journalActivity)), now + 100 * day, zone)
-        assertEquals(sum.doneSets, report.totalsBySport.first { it.sport == "foundation" }.workSets)
+        // walk/ankle sont des échauffements : les séries alimentent le journal mais
+        // ne comptent pas comme travail MAIN — l'écart est dit, pas masqué.
+        assertEquals(sum.doneSets,
+            report.totalsBySport.first { it.sport == "foundation" }.workSets + 2)
     }
 
     // ------------------------------------------------------------------
@@ -132,11 +144,13 @@ class HardeningScenariosTest {
     @Test
     fun `D - restauration d'une archive anterieure - conflits detectes - aucune perte silencieuse`() {
         val backupActivity = Entry("b1", "act-1", "activity", now - 7 * day, now - 7 * day, "Europe/Paris",
-            Codec.json.encodeToString(mapOf("id" to "b1")), schema = Versions.DB)
+            Codec.json.encodeToString(Activity("act-1", "run", now - 7 * day, "Europe/Paris",
+                sources = listOf(Source(Origin.MANUAL, "test", at = now - 7 * day)))), schema = Versions.DB)
         val backup = Backup(Versions.DB, now - 7 * day, listOf(backupActivity))
         // Après la sauvegarde, l'utilisateur a modifié son programme (évolution locale indépendante).
         val localHead = Entry("l1", "act-1", "activity", now - day, now - day, "Europe/Paris",
-            Codec.json.encodeToString(mapOf("id" to "l1", "edit" to "programme modifié")), schema = Versions.DB)
+            Codec.json.encodeToString(Activity("act-1", "run", now - day, "Europe/Paris",
+                sources = listOf(Source(Origin.MANUAL, "test", at = now - day)))), schema = Versions.DB)
         val plan = DataGuard.restorePlan(backup, listOf(localHead), now)
         // Le local est PLUS RÉCENT que la sauvegarde : jamais écrasé.
         val decision = plan.decisions.first { it.entryId == "b1" }

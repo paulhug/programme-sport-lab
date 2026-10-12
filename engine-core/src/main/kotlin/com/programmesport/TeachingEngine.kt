@@ -319,7 +319,7 @@ object SessionBriefing {
                 step.label(), step.load.label(), isBodyweight,
                 step.rest.takeIf { it > 0 }, step.tempo, paceLabel,
                 techniqueOf(step.exercise),
-                listOfNotNull(step.technique?.let { "Tempo indiqué : $it" }),
+                cautions = listOfNotNull(step.tempo?.let { "Tempo indiqué : $it" }),
             )
         }
 
@@ -378,7 +378,7 @@ object SessionBriefing {
             bodyweightNote = if (ex.equipment.isEmpty()) "Aucun support requis : exercice au poids du corps."
             else "Support requis (${ex.equipment.joinToString()}) : exercice au poids du corps sur support, pas une charge externe.",
             equipment = ex.equipment,
-            primaryMuscles = ex.zones,
+            primaryMuscles = ex.zones.toList(),
             technique = listOf(
                 "Position initiale : ${ex.technique.setup}",
                 "Exécution : ${ex.technique.execution}",

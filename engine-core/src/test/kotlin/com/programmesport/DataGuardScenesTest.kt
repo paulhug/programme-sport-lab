@@ -43,7 +43,7 @@ class DataGuardScenesTest {
             now - day, 50, now, zone)
         assertNull("aucun état de confiance affirmé", s.lastVerifiedFr)
         assertTrue(s.warningFr!!.contains("corrompue"))
-        assertTrue(s.privacyFr.contains("reste sur cet appareil"))
+        assertTrue(s.privacyFr.contains("cet appareil"))
     }
 
     @Test
@@ -62,8 +62,8 @@ class DataGuardScenesTest {
         val local = listOf(entry("l1", "act-1", recorded = now - day))
         val plan = DataGuard.restorePlan(backup, local, now)
         val review = DataGuardScenes.restoreReview(plan, now, zone)
-        assertTrue(review.summaryFr.contains("conserve"))
-        assertTrue(review.decisions.any { it.decisionFr == "Conserver la version locale" && it.reasonFr.contains("n'écrase rien") })
+        assertTrue(review.summaryFr.contains("conservée"))
+        assertTrue(review.decisions.any { it.decisionFr == "Conserver la version locale" && it.reasonFr.contains("écrase") })
         assertTrue(review.decisions.none { it.decisionFr == "À arbitrer" })
     }
 

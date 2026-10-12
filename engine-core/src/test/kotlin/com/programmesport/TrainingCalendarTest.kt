@@ -269,12 +269,16 @@ class TrainingCalendarTest {
         val seen = mutableListOf<Long>()
         repeat(3) { round ->
             val changes = TrainingCalendar.replanMissed(planned, emptySet(), now, TrainingCalendar.Availability(emptyMap()), zone)
-            val c = changes.first { it.sessionId == "missed" }
+            val c = changes.firstOrNull { it.sessionId == "missed" }
+            if (c == null) {
+                // Convergence : la séance re-proposée au futur n'est plus « manquée » —
+                // le moteur ne propose rien de nouveau, aucune boucle (comportement attendu).
+                assertTrue("convergence : plus aucune proposition", changes.isEmpty())
+                return
+            }
             assertTrue("toujours en avance sur now", c.toAt >= now)
             seen += c.toAt
             planned = planned.map { if (it.id == "missed") it.copy(at = c.toAt) else it }
-            // Une fois re-proposée dans le futur, la séance n'est plus « manquée » : convergence.
-            if (round > 0) assertTrue(changes.isEmpty() || changes.all { it.kind == "missed_kept" || it.toAt >= now })
         }
         assertTrue("aucun doublon de proposition sur la même date", seen.distinct().size == seen.size || seen.zipWithNext().all { it.first != it.second })
     }

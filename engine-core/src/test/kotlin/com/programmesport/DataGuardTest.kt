@@ -20,8 +20,9 @@ class DataGuardTest {
         recorded: Long = now,
         schema: Int = Versions.DB,
         deleted: Boolean = false,
-        payload: String = """{"id":"$id"}""",
-    ) = Entry(id, entity, kind, at, recorded, "Europe/Paris", payload, schema = schema, deleted = deleted)
+        supersedes: String? = null,
+        payload: String = """{"id":"$id","sport":"run","at":$at,"zone":"Europe/Paris","sources":[{"origin":"MANUAL","name":"test","at":$at}]}""",
+    ) = Entry(id, entity, kind, at, recorded, "Europe/Paris", payload, supersedes, schema = schema, deleted = deleted)
 
     private fun backup(entries: List<Entry>) = Backup(Versions.DB, now, entries)
 
@@ -44,7 +45,7 @@ class DataGuardTest {
         val bad = DataGuard.verify(truncated)
         assertFalse(bad.valid)
         assertTrue(bad.errors.any { it.contains("corrompue") || it.contains("illisible") })
-        val futureSchema = Codec.json.encodeToString(backup(listOf(entry("a1", schema = Versions.DB + 5)))).toByteArray()
+        val futureSchema = Codec.json.encodeToString(Backup(Versions.DB + 5, now, listOf(entry("a1")))).toByteArray()
         val unsupported = DataGuard.verify(futureSchema)
         assertFalse(unsupported.schemaSupported)
         assertTrue(unsupported.errors.any { it.contains("non pris en charge") })
@@ -89,7 +90,7 @@ class DataGuardTest {
         val (complete, rejected) = DataGuard.filterComplete(entries)
         assertEquals(1, complete.size)
         assertEquals(2, rejected.size)
-        assertTrue(rejected.any { it.contains("écarter") })
+        assertTrue(rejected.any { it.contains("écartée") })
     }
 
     @Test
@@ -115,7 +116,7 @@ class DataGuardTest {
 
     @Test
     fun `migration - journal invalide avant migration = aucun changement`() {
-        val dup = listOf(entry("same", id = "x"), entry("same", id = "y"))
+        val dup = listOf(entry("x"), entry("x"))
         val result = DataGuard.migrate(dup, fromSchema = Versions.DB - 1, toSchema = Versions.DB)
         assertFalse(result.success)
         assertTrue(result.steps.any { it.contains("refusée") })

@@ -153,8 +153,12 @@ class SportHistoryTest {
             SetResult("r$i", "s1", "squat", Block.MAIN, 1, now - (5 - i) * day,
                 Load(LoadKind.BAR_TOTAL, 60.0 + i * 5.0, "bar", 20.0), reps = 5, rir = 2, techniqueOk = true)
         }
-        val acts = listOf(activity("a1", "strength", at = now - 5 * day, sets = rows.take(2)),
-            activity("a2", "strength", at = now - 2 * day, sets = rows.drop(2)))
+        val acts = listOf(
+            activity("a1", "strength", at = now - 5 * day, sets = rows.take(1)),
+            activity("a2", "strength", at = now - 4 * day, sets = rows.drop(1).take(1)),
+            activity("a3", "strength", at = now - 3 * day, sets = rows.drop(2).take(1)),
+            activity("a4", "strength", at = now - 2 * day, sets = rows.drop(3).take(1)),
+        )
         val progress = SportHistory.exerciseProgress(acts, now)
         val squat = progress.first { it.sport == "strength" }.points.first { it.exercise == "squat" }
         assertNotNull(squat.bestE1rm)
@@ -173,7 +177,7 @@ class SportHistoryTest {
 
     @Test
     fun `comparaison de periodes - fenetres consecutives - null sans fait`() {
-        val acts = (1..6).map { i -> activity("a$i", "run", at = now - i * day) }
+        val acts = (1..12).map { i -> activity("a$i", "run", at = now - i * day) }
         val c = SportHistory.comparePeriods(acts, now, 7)
         assertTrue(c.previousSessions > 0)
         assertNotNull(c.deltaSessionsPercent)
@@ -196,7 +200,7 @@ class SportHistoryTest {
 
     @Test
     fun `historique volumineux - calcul deterministe et borne`() {
-        val acts = (1..2000).map { i -> activity("big$i", "run", at = now - (i % 400 + 1) * day, duration = 3600 + (i % 5) * 60, distanceM = 5000.0 + i.toDouble()) }
+        val acts = (1..2000).map { i -> activity("big$i", "run", at = now - (i % 400 + 1) * day, duration = 3600L + (i % 5) * 60L, distanceM = 5000.0 + i.toDouble()) }
         val r1 = SportHistory.report(input(*acts.toTypedArray()), now, zone)
         val r2 = SportHistory.report(input(*acts.toTypedArray()), now, zone)
         assertEquals(r1.global.durationMinutes, r2.global.durationMinutes)

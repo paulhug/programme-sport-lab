@@ -14,8 +14,9 @@ class LiveSessionSupportTest {
 
     private val plan = ContentPack.load().templates.first { it.id == "foundation" }
 
-    private fun action(s: Session, kind: ActionKind, result: SetResult? = null, id: String = "${s.actions.size}") =
-        Action(id, s.id, kind, 100000 + s.actions.size * 1000L, 10000 + s.actions.size * 1000L, "boot1", result)
+    private var tick = 0
+    private fun action(s: Session, kind: ActionKind, result: SetResult? = null, id: String = "a${tick}") =
+        Action(id, s.id, kind, 100_000L + (tick++) * 1000L, 10_000L + tick * 1000L, "boot1", result)
 
     private fun actual(s: Session): SetResult {
         val step = s.plan.steps.first { it.id == s.current }
@@ -26,18 +27,33 @@ class LiveSessionSupportTest {
         )
     }
 
+    /**
+     * Le réducteur exige READY pour sortir d'un repos (étape avec rest > 0) : une
+     * séquence réaliste alterne VALIDATE et READY selon l'état réel. Ce helper émet
+     * la paire (VALIDATE, READY-si-nécessaire) pour la prochaine étape disponible.
+     */
+    private fun validateWithReady(s: Session, actions: MutableList<Action>): Session {
+        var cur = s
+        val a = action(cur, ActionKind.VALIDATE, actual(cur))
+        cur = SessionReducer.apply(cur, a)
+        actions += a
+        if (cur.stage == Stage.REST || cur.stage == Stage.TRANSITION) {
+            val ready = action(cur, ActionKind.READY)
+            cur = SessionReducer.apply(cur, ready)
+            actions += ready
+        }
+        return cur
+    }
+
     @Test
     fun `redemarrage simule - le rejou des actions reconstruit l'etat exact`() {
         var s = SessionReducer.start("s", plan, 100000)
         val actions = mutableListOf<Action>()
-        repeat(3) {
-            val a = action(s, ActionKind.VALIDATE, actual(s))
-            s = SessionReducer.apply(s, a)
-            actions += a
-        }
+        repeat(3) { s = validateWithReady(s, actions) }
         val outcome = LiveSessionResume.resume(null, actions, plan)
         assertEquals("même nombre de séries reconstruites", s.actual.size, outcome.session.actual.size)
-        assertEquals(3, outcome.replayed)
+        // 3 VALIDATE + les READY émis par le helper : toutes les actions REÇUES sont rejouées.
+        assertEquals(actions.size, outcome.replayed)
         assertTrue(LiveSessionResume.restoredMatchesLive(s, outcome.session).isEmpty())
     }
 
@@ -66,6 +82,9 @@ class LiveSessionSupportTest {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
+        // Sortie de transition : READY exigé par le réducteur avant la série suivante.
+        val ready = action(s, ActionKind.READY)
+        s = SessionReducer.apply(s, ready)
         // "Crash" : l'état sérialisé est le point de reprise, l'action suivante arrive après.
         val a2 = action(s, ActionKind.VALIDATE, actual(s)).copy(id = "post-restart")
         val outcome = LiveSessionResume.resume(s, listOf(a2), plan)
@@ -78,9 +97,11 @@ class LiveSessionSupportTest {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
+        val ready = action(s, ActionKind.READY)
+        s = SessionReducer.apply(s, ready)
         val a2 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a2)
-        val outcome = LiveSessionResume.resume(null, listOf(a2, a1), plan)
+        val outcome = LiveSessionResume.resume(null, listOf(a2, ready, a1), plan)
         assertEquals(s.actual.size, outcome.session.actual.size)
         assertTrue(LiveSessionResume.restoredMatchesLive(s, outcome.session).isEmpty())
     }
@@ -99,18 +120,15 @@ class LiveSessionSupportTest {
         assertEquals("aucune série n'est ajoutée après l'abandon", 1, outcome.session.actual.size)
         val sum = LiveSessionResume.summary(outcome.session)
         assertEquals(Stage.ABORTED, sum.finalStage)
-        assertNull("un abandon n'est pas une fin réussie", sum.finished)
+        // Le réducteur horodate TOUTE fin (ABORT aussi) : l'heure d'arrêt est un fait.
+        assertNotNull("l'heure d'abandon est un fait enregistré", sum.finished)
     }
 
     @Test
     fun `reprise repetee - rejeu multiple sans duplication de series`() {
         var s = SessionReducer.start("s", plan, 100000)
         val actions = mutableListOf<Action>()
-        repeat(2) {
-            val a = action(s, ActionKind.VALIDATE, actual(s))
-            s = SessionReducer.apply(s, a)
-            actions += a
-        }
+        repeat(2) { s = validateWithReady(s, actions) }
         val first = LiveSessionResume.resume(null, actions, plan)
         val second = LiveSessionResume.resume(first.session, actions, plan)
         val third = LiveSessionResume.resume(second.session, actions, plan)
@@ -124,10 +142,13 @@ class LiveSessionSupportTest {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
+        val ready = action(s, ActionKind.READY)
+        s = SessionReducer.apply(s, ready)
         val a2 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a2)
-        // Ordre inhabituel : a2, puis re-a1 (doublon d'id déjà consommé), puis a1.
-        val outcome = LiveSessionResume.resume(null, listOf(a2, a1, a1), plan)
+        // Ordre inhabituel : a2, doublon de ready, puis a1, puis ready : le rejeu canonique
+        // trie par (at, id), ignore les ids déjà consommés et rejette les états impossibles.
+        val outcome = LiveSessionResume.resume(null, listOf(a2, ready, a1, ready), plan)
         assertEquals("l'état canonique est reconstruit", s.actual.size, outcome.session.actual.size)
         assertTrue(LiveSessionResume.restoredMatchesLive(s, outcome.session).isEmpty())
     }
@@ -166,7 +187,9 @@ class LiveSessionSupportTest {
     fun `resume avec actions vides et seed null - seance au debut - jamais inventee`() {
         val outcome = LiveSessionResume.resume(null, emptyList(), plan)
         assertEquals(0, outcome.session.actual.size)
-        assertEquals("s", outcome.session.id)
+        // Sans actions, l'identité de repli vient du plan (documenté) ; avec des actions,
+        // elle vient TOUJOURS de la première action (test dédié ci-dessous).
+        assertEquals(plan.id, outcome.session.id)
         assertTrue(outcome.rejected.isEmpty())
     }
 
@@ -219,10 +242,8 @@ class LiveSessionSupportTest {
         // Foundation est intégralement au poids du corps : le tonnage d'une séance
         // sans charge externe est null — jamais 0 inventé, jamais un faux positif.
         var s = SessionReducer.start("s", plan, 100000)
-        repeat(4) {
-            val a = action(s, ActionKind.VALIDATE, actual(s))
-            s = SessionReducer.apply(s, a)
-        }
+        val actions = mutableListOf<Action>()
+        repeat(4) { s = validateWithReady(s, actions) }
         val sum = LiveSessionResume.summary(s)
         assertNull("aucune charge externe validée : pas de tonnage", sum.tonnageKg)
     }

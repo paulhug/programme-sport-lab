@@ -31,7 +31,8 @@ object AssistantSportBridges {
         val facts = mutableListOf<String>()
         facts += "Journal sportif : ${report.entries} activité(s) comptée(s) — annulées et futures exclues, doublons d'identité fusionnés."
         report.totalsBySport.forEach { v ->
-            facts += "${ContextLabels.sport(v.sport)} : ${v.sessions} séance(s)" +
+            val sportLabel = ContextLabels.sport(v.sport).replaceFirstChar { it.uppercase(java.util.Locale.FRANCE) }
+            facts += "$sportLabel : ${v.sessions} séance(s)" +
                 (v.durationMinutes?.let { ", ${it} min" } ?: ", durée inconnue (jamais zéro)") +
                 (v.distanceKm?.let { ", ${number(it)} km" } ?: "") +
                 (v.tonnageKg?.let { ", ${number(it)} kg soulevés (séries de travail chargées)" } ?: "")
@@ -50,9 +51,11 @@ object AssistantSportBridges {
         val report = RecoveryAdvisor.review(world.input, null, world.observations, world.now, world.zone)
         val facts = mutableListOf<String>()
         facts += "Charge 7 jours : ${report.recentLoad.sessions7d} séance(s), ${report.recentLoad.minutes7d} min dont ${report.recentLoad.hard7d} difficile(s)."
-        report.recentLoad.acuteChronicRatio?.let {
-            facts += "Rapport de charge aigu/chronique : ${"%.2f".format(it)} — indicateur calculé, pas un état physiologique mesuré."
-        } ?: facts += "Rapport de charge aigu/chronique non affirme : historique insuffisant (moins de 60 minutes sur 28 jours)."
+        val ratio = report.recentLoad.acuteChronicRatio
+        facts += if (ratio != null)
+            "Rapport de charge aigu/chronique : ${"%.2f".format(ratio)} — indicateur calculé, pas un état physiologique mesuré."
+        else
+            "Rapport de charge aigu/chronique non affirme : historique insuffisant (moins de 60 minutes sur 28 jours)."
         report.signals.forEach { s -> facts += s.statement }
         report.perceived?.let { facts += it.statement }
         report.recommendations.forEach { r ->

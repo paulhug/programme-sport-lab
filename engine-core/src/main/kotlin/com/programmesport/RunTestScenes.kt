@@ -62,9 +62,12 @@ object RunTestScenes {
 
     fun result(pack: Pack, test: TestResult, zone: java.time.ZoneId): TestResultSceneFr? {
         val protocol = pack.tests.firstOrNull { it.id == test.protocol } ?: return null
+        // Smart cast impossible sur une propriété publique d'un autre module : capture locale.
+        val distanceM = test.distanceM
+        val seconds = test.seconds
         val value = when {
-            test.distanceM != null -> "${number(test.distanceM / 1000.0)} km"
-            test.seconds != null -> HumanDuration.seconds(test.seconds.toLong(), HumanDuration.Precision.EXACT)
+            distanceM != null -> "${number(distanceM / 1000.0)} km"
+            seconds != null -> HumanDuration.seconds(seconds.toLong(), HumanDuration.Precision.EXACT)
             else -> "${number(test.value)} ${protocol.unit}"
         }
         // Comparabilité : échauffement fait, protocole respecté, contexte standardisé

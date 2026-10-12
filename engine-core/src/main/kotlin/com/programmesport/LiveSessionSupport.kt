@@ -44,7 +44,16 @@ object LiveSessionResume {
                 return@forEach
             }
             val before = s.actions
-            val next = SessionReducer.apply(s, a)
+            // Robustesse de reprise (défaut démontré par l'exécution) : une action
+            // rejetée par le réducteur (étape inactive, séance terminée, horloge
+            // invalide…) est ÉCARTÉE AVEC SA RAISON — jamais un crash de la reprise,
+            // jamais une perte silencieuse : l'action reste listée comme rejetée.
+            val next = try {
+                SessionReducer.apply(s, a)
+            } catch (e: IllegalArgumentException) {
+                rejected += "Action ${a.id} (${a.kind}) : ${e.message} — écartée, l'état n'est pas modifié."
+                return@forEach
+            }
             if (next.actions == before) {
                 ignored++
             } else {

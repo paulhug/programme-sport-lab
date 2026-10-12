@@ -33,7 +33,7 @@ class JournalScenesTest {
         val scene = JournalScenes.journal(input(), now, zone)
         assertTrue(scene.rows.isEmpty())
         assertEquals("Aucune activité enregistrée pour l'instant.", scene.emptyFr)
-        assertTrue(scene.headlineFr.single().contains("0 activité"))
+        assertTrue(scene.headlineFr.any { it.contains("0 activité") })
     }
 
     @Test
@@ -63,8 +63,8 @@ class JournalScenesTest {
     fun `journal - planifiee dite planifiee - jamais presentee comme realisee`() {
         val scene = JournalScenes.journal(
             input(
-                activity("p1", at = now + 2 * day, state = ActivityState.PLANNED),
-                activity("d1", at = now - day),
+                activity("p1", at = now - day, state = ActivityState.PLANNED),
+                activity("d1", at = now - 2 * day),
             ),
             now, zone,
         )

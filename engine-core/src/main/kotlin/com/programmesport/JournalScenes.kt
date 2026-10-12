@@ -121,7 +121,7 @@ object JournalScenes {
                 provenanceFr = PROVENANCE_LABEL.getValue(r.provenance),
             )
         }
-        val headline = buildList {
+        val headline = mutableListOf<String>().apply {
             val done = report.totalsBySport.sumOf { it.sessions }
             add("$done activité${if (done > 1) "s" else ""} réalisée${if (done > 1) "s" else ""} sur la période.")
             report.global.durationMinutes?.let { add("${it} minutes d'entraînement au total.") }

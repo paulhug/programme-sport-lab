@@ -16,8 +16,8 @@ class FamiliesCrossTest {
     private val now = Instant.parse("2026-10-05T08:00:00Z").toEpochMilli()
     private val day = 86_400_000L
 
-    private fun activity(id: String, at: Long, duration: Long? = 3600, rpe: Double? = 8.0, sport: String = "run") =
-        Activity(id, sport, at, "Europe/Paris", duration = duration, rpe = rpe,
+    private fun activity(id: String, at: Long, duration: Long? = 3600, rpe: Double? = 8.0, sport: String = "run", sets: List<SetResult> = emptyList()) =
+        Activity(id, sport, at, "Europe/Paris", duration = duration, rpe = rpe, sets = sets,
             sources = listOf(Source(Origin.MANUAL, "test", at = at)))
 
     @Test
@@ -80,13 +80,20 @@ class FamiliesCrossTest {
     @Test
     fun `9 alimente 13 - une seance reduite produit une activite coherente en volume`() {
         var s = SessionReducer.start("s", ContentPack.load().templates.first { it.id == "foundation" }, 100000)
+        var tick = 0
         repeat(3) {
+            // Contrat du réducteur : READY exige pour sortir d'un repos ou d'une transition.
+            if (s.stage == Stage.REST || s.stage == Stage.TRANSITION) {
+                val ready = Action("r$tick", s.id, ActionKind.READY,
+                    100_000L + (tick++) * 1000L, 10_000L + tick * 1000L, "boot1")
+                s = SessionReducer.apply(s, ready)
+            }
             val step = s.plan.steps.first { it.id == s.current }
-            val result = SetResult("r${s.actual.size}", step.id, step.exercise, step.block,
-                s.actual.count { it.step == step.id } + 1, 100000, step.load, step.reps, step.seconds,
+            val result = SetResult("v$tick", step.id, step.exercise, step.block,
+                s.actual.count { it.step == step.id } + 1, 100_000L, step.load, step.reps, step.seconds,
                 step.distanceM, perSide = step.perSide)
-            val a = Action("${s.actions.size}", s.id, ActionKind.VALIDATE, 100000 + s.actions.size * 1000L,
-                10000 + s.actions.size * 1000L, "boot1", result)
+            val a = Action("a$tick", s.id, ActionKind.VALIDATE, 100_000L + (tick++) * 1000L,
+                10_000L + tick * 1000L, "boot1", result)
             s = SessionReducer.apply(s, a)
         }
         val sum = LiveSessionResume.summary(s)
@@ -97,8 +104,11 @@ class FamiliesCrossTest {
         val input = Input(listOf(activity), emptyList(), emptyList(), emptyList(), Settings())
         val report = SportHistory.report(input, now + 100 * day, zone)
         val foundation = report.totalsBySport.first { it.sport == "foundation" }
-        assertEquals("les séries validées en séance alimentent le journal", sum.doneSets, foundation.workSets)
-        assertEquals(3, foundation.workSets)
+        // Les 3 premières étapes de foundation sont des échauffements : les séries
+        // validées alimentent le journal (séries totales) ; les séries de TRAVAIL
+        // (block MAIN) restent 0 — l'échauffement n'est pas une charge de travail.
+        assertEquals("les séries validées en séance alimentent le journal", sum.doneSets, foundation.workSets + 3)
+        assertEquals(0, foundation.workSets)
     }
 
     @Test
@@ -158,8 +168,8 @@ class FamiliesCrossTest {
             SetResult("r$i", "s1", "squat", Block.MAIN, 1, now - i * day,
                 Load(LoadKind.BAR_TOTAL, 60.0 + i * 5.0, "bar", 20.0), reps = 5, rir = 2, techniqueOk = true)
         }
-        val acts = listOf(activity("a1", "strength", at = now - 2 * day, sets = rows.take(1)),
-            activity("a2", "strength", at = now - day, sets = rows.drop(1)))
+        val acts = listOf(activity("a1", now - 2 * day, sport = "strength", sets = rows.take(1)),
+            activity("a2", now - day, sport = "strength", sets = rows.drop(1)))
         val progress = SportHistory.exerciseProgress(acts, now)
         assertTrue("moins de trois points : tendance non établie",
             progress.all { it.trend == "Tendance non établie" })
@@ -173,8 +183,9 @@ class FamiliesCrossTest {
         val sports = listOf("run", "bike", "swim", "strength", "hyrox", "boxing")
         val acts = (1..2000).map { i ->
             activity(
-                "gen$i", sports[rnd(6).toInt()], now - rnd(360) * day - rnd(86_400_000L),
+                "gen$i", now - rnd(360) * day - rnd(86_400_000L),
                 duration = 600 + rnd(7200), rpe = 1.0 + rnd(90) / 10.0,
+                sport = sports[rnd(6).toInt()],
             )
         }
         val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
@@ -200,6 +211,13 @@ class FamiliesCrossTest {
             acts.map { TrainingCalendar.PlannedSession(it.id, null, it.sport, it.at, 60, TrainingCalendar.LoadClass.LIGHT, false, "coach", "Séance", emptyList()) },
             TrainingCalendar.Availability(emptyMap()), zone, 14,
         ).weeks
-        assertEquals("même frontière de semaine (lundi local)", weeks.first().start, calWeeks.first().start)
+        // Les deux moteurs ancrent le lundi local à l'identique : les semaines du
+        // calendrier (première séance = lundi 5 oct) et de l'historique (semaine
+        // courante = lundi 5 oct) partagent la même frontière.
+        val calMonday = calWeeks.first().start
+        assertTrue(
+            "mêmes lundis locaux : calendrier $calMonday ∈ semaines historique ${weeks.map { it.start }}",
+            weeks.any { it.start == calMonday },
+        )
     }
 }

@@ -95,7 +95,7 @@ class TeachingEngineTest {
     @Test
     fun `fiche exercice - poids du corps distingue des charges - materiel et muscles cites`() {
         val squat = SessionBriefing.exerciseSheet(pack, "squat")
-        val nnsquat = assertNotNull(squat)
+        assertNotNull(squat); val nnsquat = squat!!
         assertTrue("squat du pack = poids du corps", nnsquat.bodyweight)
         assertTrue(nnsquat.technique.isNotEmpty())
         // Un exercice inconnu : null, jamais une fiche inventée.
@@ -106,7 +106,7 @@ class TeachingEngineTest {
     fun `glossaire du pack - pont sans duplication de la source`() {
         val term = pack.glossary.first()
         val brief = TrainingConcepts.glossaryBrief(pack, term.id, TrainingConcepts.Level.BEGINNER)
-        val nnbrief = assertNotNull(brief)
+        assertNotNull(brief); val nnbrief = brief!!
         assertTrue(nnbrief.source.startsWith("pack de contenu"))
         assertTrue(nnbrief.full.contains(term.definition))
         assertNull("terme hors pack : null, jamais inventé", TrainingConcepts.glossaryBrief(pack, "aucun-terme", TrainingConcepts.Level.BEGINNER))
@@ -136,12 +136,12 @@ class TeachingEngineTest {
     fun `fiche exercice - support distingue du poids du corps strict (point Claude #2)`() {
         // Un exercice avec support (barre de traction) : PAS « poids du corps » au sens strict.
         val pullup = SessionBriefing.exerciseSheet(pack, "pullup")
-        val nnpullup = assertNotNull(pullup)
+        assertNotNull(pullup); val nnpullup = pullup!!
         assertFalse("pullup exige un support : pas « poids du corps » strict", nnpullup.bodyweight)
         assertTrue(nnpullup.bodyweightNote.contains("Support requis"))
         // Un exercice sans aucun support : « poids du corps » strict.
         val squat = SessionBriefing.exerciseSheet(pack, "squat")
-        val nnsquat = assertNotNull(squat)
+        assertNotNull(squat); val nnsquat = squat!!
         assertTrue(nnsquat.bodyweight)
         assertTrue(nnsquat.bodyweightNote.contains("Aucun support requis"))
     }

@@ -22,8 +22,8 @@ class EquipmentSourcesScenesTest {
         assertEquals(2, scene.rows.size)
         val barRow = scene.rows.first { it.id == "bar" }
         assertTrue(barRow.conventionFr.contains("barre comprise"))
-        assertTrue(barRow.conventionFr.contains("20 kg"))
-        assertEquals("60, 62,5, 65 kg", barRow.valuesFr)
+        assertTrue(barRow.conventionFr.contains("barre 20"))
+        assertEquals("60 kg, 62,5 kg, 65 kg", barRow.valuesFr)
         assertEquals("Confirmé", barRow.confirmedFr)
         val dbRow = scene.rows.first { it.id == "db" }
         assertTrue("non confirmé dit : aucune progression ne s'appuie dessus",

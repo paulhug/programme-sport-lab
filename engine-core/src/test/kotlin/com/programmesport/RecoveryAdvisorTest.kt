@@ -41,8 +41,10 @@ class RecoveryAdvisorTest {
 
     @Test
     fun `fatigue declaree elevee avec historique insuffisant - intensite reduite proposee`() {
+        // 30 minutes cumulées sur 28 jours : le rapport aigu/chronique n'est PAS affirmé
+        // (seuil moteur : 60 min) — la déclaration seule guide la recommandation.
         val r = RecoveryAdvisor.review(
-            input(activity("a1", now - day)),
+            input(activity("a1", now - day, duration = 1800)),
             RecoveryAdvisor.PerceivedState(fatigue1to10 = 9, at = now - 3_600_000),
             emptyList(), now, zone,
         )
@@ -110,7 +112,8 @@ class RecoveryAdvisorTest {
 
     @Test
     fun `charge normale - poursuivre - mais l'absence de preuve de fraicheur est dite`() {
-        val acts = (1..4).map { activity("a$it", now - it * 2 * day, rpe = 5.0, duration = 3600) }
+        // Charge stable (acr <= 1,3) : 6 séances/semaine régulières, sans déclaration de fatigue.
+        val acts = (1..24).map { activity("a$it", now - it * day - day, rpe = 5.0, duration = 3600) }
         val r = RecoveryAdvisor.review(input(*acts.toTypedArray()), null, emptyList(), now, zone)
         val keep = r.recommendations.first { it.kind == RecoveryAdvisor.RecommendationKind.KEEP }
         assertTrue(keep.confidence.contains("pas une preuve de fraîcheur"))

@@ -70,11 +70,13 @@ class UnblockedScenesTest {
             GoalStatus.ACTIVE, now, now)
         val input = Input(emptyList(), listOf(goal), emptyList(), pack.equipment.map { it.copy(confirmed = true) }, Settings(easyPace = 390))
         val report = HyroxPrograms.build(pack, input, now, goal.id)
-        val chain = ChainedPlanAdapters.fromHyrox(report, pack) ?: fail("le rapport HYROX doit produire une chaîne")
-        assertTrue("au moins une phase de travail", chain.phases.isNotEmpty())
+        val chain = ChainedPlanAdapters.fromHyrox(report, pack)
+        assertNotNull("le rapport HYROX doit produire une chaîne", chain)
+        val chainNn = chain!!
+        assertTrue("au moins une phase de travail", chainNn.phases.isNotEmpty())
         assertTrue("aucune durée de transition HYROX inventée",
-            chain.transitions.all { it.plannedSeconds == null })
-        assertTrue(chain.transitions.all { it.basisFr!!.contains("aucune n'est inventée") })
+            chainNn.transitions.all { it.plannedSeconds == null })
+        assertTrue(chainNn.transitions.all { it.basisFr!!.contains("aucune n'est inventée") })
         // Sans plan : null, jamais une chaîne vide fabriquée.
         val empty = HyroxPrograms.Report(null, null, emptyList(), emptyList())
         assertNull(ChainedPlanAdapters.fromHyrox(empty, pack))
@@ -153,13 +155,14 @@ class UnblockedScenesTest {
 
     @Test
     fun `D5 semaine - passee non faite sans marque ni reproche - future prevue - faite pleine`() {
-        val weekStart = now // lundi
+        val weekStart = now // lundi de la semaine affichée
+        val nowMidWeek = now + 2 * day // mardi : la semaine est en cours
         val planned = listOf(
-            session("done", now + 2 * day),
-            session("past-unrealized", now - day),
+            session("done", now + day),
+            session("past-unrealized", now + day - 3_600_000), // lundi : passée sans réalisation
             session("future", now + 3 * day),
         )
-        val week = CalendarScenes.week(planned, setOf("done"), emptySet(), emptySet(), weekStart, now, zone)
+        val week = CalendarScenes.week(planned, setOf("done"), emptySet(), emptyList(), weekStart, nowMidWeek, zone)
         assertEquals(7, week.days.size)
         val future = week.days.first { d -> d.entries.any { it.id == "future" } }
         val futureEntry = future.entries.single()
@@ -177,7 +180,7 @@ class UnblockedScenesTest {
     fun `D5 semaine - repos declare dit comme repos choisi - verdict moteur en phrase pas jauge`() {
         val weekStart = now
         val week = CalendarScenes.week(
-            listOf(session("s1", now + day)), emptySet(), setOf(3), emptySet(), weekStart, now, zone,
+            listOf(session("s1", now + day)), emptySet(), setOf(3), emptyList(), weekStart, now, zone,
         )
         val wednesday = week.days[2]
         assertTrue(wednesday.unavailableDeclaredFr!!.contains("repos choisi"))
