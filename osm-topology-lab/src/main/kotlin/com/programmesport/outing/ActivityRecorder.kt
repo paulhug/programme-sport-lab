@@ -12,7 +12,9 @@ data class GpsSample(
     val accuracyM: Double?,
     val elevationM: Double?,
     val use: SampleUse,
-)
+) {
+    override fun toString() = "GpsSample(timeMs=$timeMs, accuracyM=$accuracyM, use=$use, position=<masquée>)"
+}
 
 data class RecordingSummary(
     val id: String,

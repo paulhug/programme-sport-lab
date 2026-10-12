@@ -227,3 +227,11 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Ajout `com.programmesport.outing` : parcours à boucles explicites, enregistrement volontaire, journal sans purge, suivi séparé du plan, GPX sans altitude inventée, lien calendrier/statistique.
 - JVM exécuté : `OutingTest` 15/15. Suite complète, Robolectric, instrumentés : non exécutés.
 - Contrats : `docs/grok/outing/CONTRACT.md`, `HANDOFF-MISTRAL.md`, `HANDOFF-CURSOR.md`.
+
+## SEC-01 — journal et positions (12/10/2026)
+
+- Aucun P0/P1 Mistral Audit trouvé.
+- Corrigé sur cette branche : journal coupé, lien symbolique, positions dans `toString`.
+- Sonde DTD sur `MultisportGpx.read` : marqueur non ressorti, non retenu comme faille.
+- JVM : `OutingTest` 15, `HostileInputTest` 4, 0 échec. Suite complète, Robolectric, instrumentés : non exécutés.
+- Fiche : `docs/grok/audit/LOT-SEC-01.md`.

@@ -2,7 +2,11 @@ package com.programmesport.outing
 
 import com.programmesport.GeoPoint
 import java.io.File
+import java.nio.channels.FileChannel
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.serialization.json.Json
@@ -36,13 +40,29 @@ class OutingStore(private val root: File) {
         val file = File(dir("journals"), name(id))
         file.parentFile.mkdirs()
         check(!Files.isSymbolicLink(file.parentFile.toPath()))
-        file.appendText(sampleJson(sample) + "\n")
+        check(!Files.isSymbolicLink(file.toPath())) { "Journal non sûr" }
+        val line = (sampleJson(sample) + "\n").toByteArray(StandardCharsets.UTF_8)
+        FileChannel.open(
+            file.toPath(),
+            setOf(
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+                StandardOpenOption.APPEND,
+                LinkOption.NOFOLLOW_LINKS,
+            ),
+        ).use { channel -> channel.write(java.nio.ByteBuffer.wrap(line)) }
     }
 
     fun readJournal(id: String): List<GpsSample> {
         val file = File(dir("journals"), name(id))
         if (!file.isFile || Files.isSymbolicLink(file.toPath())) return emptyList()
-        return file.readLines().filter { it.isNotBlank() }.map { parseSample(it) }
+        val kept = ArrayList<GpsSample>()
+        for (line in file.readLines()) {
+            if (line.isBlank()) continue
+            val sample = runCatching { parseSample(line) }.getOrNull() ?: break
+            kept += sample
+        }
+        return kept
     }
 
     fun deleteRecording(id: String): Boolean {
