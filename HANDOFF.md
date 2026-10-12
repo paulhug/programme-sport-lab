@@ -30,10 +30,9 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `e13251bece83f581194561bd9e08662f4961be92` | Admission `LocationIntake`, sonde de test, protocole Cursor. JVM 5/5. Instrumentation compilée, non lancée. Non audité. N'hérite pas du cycle 5 |
 | `715d2cc1edf459b238c733d576a7c454c16447c6` | Nomme le SHA d'admission. Non audité. Le rejeu Android de L-GK-11 reste à faire |
 | `070a9a0571ed1d0b30142581f857629d72ff4a9d` | Emprises hors ligne autour de ±180°. `area()` refuse une boîte unique fausse. `areas()` rend plusieurs emprises. Non audité. N'hérite pas du cycle 5 |
+| `e1ab2accc566605290271c686446b7a14a5996b5` | Recherche → confirmation → étape. Un plan d'eau n'est pas un point précis. `placeAsWaypoint` refuse tout ce qui n'est pas confirmé. Non audité. N'hérite pas du cycle 5 |
 
-Le lot recherche → étape est dans le commit qui suit `05a4076`. Son SHA se lit par `git rev-parse HEAD` après fetch. Il n'hérite pas du cycle 5.
-
-Un descendant n'hérite pas du verdict de son ancêtre.
+Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus.
 
 ## Fonctions disponibles
 
