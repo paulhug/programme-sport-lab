@@ -58,6 +58,23 @@
   (202 exercices, 109 termes) est LU, jamais modifié (test de contrat verrouille les
   compteurs).
 
+### Frontière avec `SessionGuides` (Claude, PR #8 — point #3 du signalement)
+Le `SessionBriefing` de ce moteur et le `SessionGuides` de Claude (branche
+`claude/youthful-faraday-jfif52`, PR #8 du dépôt produit) couvrent le même objet
+métier — expliquer une séance — depuis deux couches distinctes, sans contradiction
+sur les doses :
+- **`SessionBriefing` (lab, moteur pur)** : structure de DONNÉES (blocs, ordre,
+  prescriptions `Step.label()`, libellés de charge `Load.label()`, allures `pace()`,
+  écarts et absences dites). Aucune présentation, aucune décision visuelle.
+- **`SessionGuides` (Claude)** : PRÉSENTATION et parcours pédagogique (« Comprendre
+  cette séance », fiche, lexique sur place, parcours d'apprentissage).
+Les doses proviennent des deux côtés des mêmes modèles `Plan`/`Step` du
+`domain-model` — il ne peut pas y avoir de dose contradictoire tant que les deux
+couches lisent le même pack. Claude conserve l'autorité pédagogique/visuelle ;
+ce moteur ne produit que les faits. Toute évolution du pack (compteurs, exercices)
+est suivie par des invariants structurels, et non par des compteurs figés (point #1
+corrigé).
+
 ### Concepts d'entraînement (`TrainingConcepts`)
 - 13 concepts attendus : `vma`, `vo2max`, `zones`, `threshold`, `endurance`, `intervals`,
   `rpe`, `overload`, `mobility`, `strength`, `recovery`, `run_technique`, `tests`.

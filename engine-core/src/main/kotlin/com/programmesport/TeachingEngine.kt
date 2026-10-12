@@ -356,6 +356,8 @@ object SessionBriefing {
         val id: String,
         val name: String,
         val bodyweight: Boolean,
+        /** Dit explicitement la nuance support vs poids du corps strict (point Claude #2). */
+        val bodyweightNote: String,
         val equipment: List<String>,
         val primaryMuscles: List<String>,
         val technique: List<String>,
@@ -367,7 +369,14 @@ object SessionBriefing {
         val ex = pack.exercises.firstOrNull { it.id == exerciseId } ?: return null
         return ExerciseSheet(
             ex.id, ex.fr,
+            // Correction pré-audit (point Claude #2) : « poids du corps » = AUCUN équipement
+            // requis — un exercice AVEC support (barre de traction, anneaux, banc : pullup,
+            // dead_hang, incline_pushup…) n'est PAS « poids du corps » au sens strict : il
+            // exige un support. La classification suit donc l'équipement, pas la charge ;
+            // le libellé de charge précis reste porté par Load/Step côté prescription.
             bodyweight = ex.equipment.isEmpty(),
+            bodyweightNote = if (ex.equipment.isEmpty()) "Aucun support requis : exercice au poids du corps."
+            else "Support requis (${ex.equipment.joinToString()}) : exercice au poids du corps sur support, pas une charge externe.",
             equipment = ex.equipment,
             primaryMuscles = ex.zones,
             technique = listOf(

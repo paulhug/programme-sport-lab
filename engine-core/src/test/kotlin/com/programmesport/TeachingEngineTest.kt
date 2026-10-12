@@ -113,9 +113,36 @@ class TeachingEngineTest {
     }
 
     @Test
-    fun `pack non modifie - compteurs de contenu intacts`() {
-        // Le moteur pédagogique LIT le pack : sa cohérence est un contrat.
-        assertEquals(202, pack.exercises.size)
-        assertEquals(109, pack.glossary.size)
+    fun `pack lu - invariants structurels, pas de compteurs figes`() {
+        // Correction pré-audit (point Claude #1) : le pack de contenu évolue avec le produit
+        // (201 exercices et 118 termes côté Claude à la date du signalement — les compteurs
+        // ne sont PAS des invariants). Le moteur pédagogique exige seulement : pack lisible,
+        // chaque exercice avec technique complète, identifiants uniques, glossaire non vide.
+        assertTrue("le pack expose des exercices", pack.exercises.isNotEmpty())
+        assertTrue(pack.exercises.size >= 150)
+        assertEquals(
+            "identifiants d'exercices uniques",
+            pack.exercises.size,
+            pack.exercises.map { it.id }.distinct().size,
+        )
+        pack.exercises.forEach { ex ->
+            assertTrue("technique présente pour ${ex.id}", ex.technique.setup.isNotBlank() && ex.technique.execution.isNotBlank())
+        }
+        assertTrue("le glossaire est non vide", pack.glossary.isNotEmpty())
+        assertEquals(pack.glossary.size, pack.glossary.map { it.id }.distinct().size)
+    }
+
+    @Test
+    fun `fiche exercice - support distingue du poids du corps strict (point Claude #2)`() {
+        // Un exercice avec support (barre de traction) : PAS « poids du corps » au sens strict.
+        val pullup = SessionBriefing.exerciseSheet(pack, "pullup")
+        assertNotNull(pullup)
+        assertFalse("pullup exige un support : pas « poids du corps » strict", pullup!!.bodyweight)
+        assertTrue(pullup.bodyweightNote.contains("Support requis"))
+        // Un exercice sans aucun support : « poids du corps » strict.
+        val squat = SessionBriefing.exerciseSheet(pack, "squat")
+        assertNotNull(squat)
+        assertTrue(squat!!.bodyweight)
+        assertTrue(squat.bodyweightNote.contains("Aucun support requis"))
     }
 }
