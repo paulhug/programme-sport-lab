@@ -27,7 +27,7 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `31be421d049dd0f527a3abfaf40bff9ddabfff41` | Dernier SHA lu par Mistral Audit au cycle 4 |
 | `bb26a0716a1f987a8c41f5cfddb6d3a90fb73c04` | MA4-01 et MA4-03, inclus dans le cycle 5 |
 | `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | Code métier qualifié sous conditions au cycle 5. GEO-S-01 corrigé |
-| commit qui ajoute `LocationIntake` | Admission des positions, sonde de test, protocole Cursor. JVM seulement. Non audité. N'hérite pas du cycle 5 |
+| `e13251bece83f581194561bd9e08662f4961be92` | Admission `LocationIntake`, sonde de test, protocole Cursor. JVM 5/5. Instrumentation compilée, non lancée. Non audité. N'hérite pas du cycle 5 |
 
 Un descendant n'hérite pas du verdict de son ancêtre.
 
@@ -65,7 +65,7 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 
 - `50c70cfc` : Mistral Audit, cycle 5, fiche `handoff/audit/validations/L-GK-02.md`, PR documentaire #19 **fusionnée**. **PRÊT À INTÉGRER, sous conditions.** Ce mot est celui de l'audit, pour ce SHA seulement. MA4-01, MA4-03 et GEO-S-01 sont clos. L'audit a exécuté `MapStyleTest` 4/4 et `StoreLockSymlinkTest` 2/2.
 - Condition encore ouverte sur ce verdict : le rouge de localisation instrumentée (0 position). Rejeu avec service de premier plan. JVM et Robolectric seulement. Pas d'émulateur, pas de Galaxy.
-- Le commit `LocationIntake` est un descendant. Il n'hérite pas de ce mot.
+- `e13251bece83f581194561bd9e08662f4961be92` est un descendant. Il n'hérite pas de ce mot. Le HEAD courant peut être ce SHA ou un commit documentaire posé dessus : le lire par `git rev-parse HEAD`.
 - `31be421` : cycle 4, ancêtre. Son verdict ne s'étend pas seul aux descendants ; le cycle 5 a nommé `50c70cfc`.
 - `0a588e9` : la base n'est pas réécrite. Le verrou lien y était encore ouvert ; le correctif est `50c70cfc`.
 
@@ -77,7 +77,7 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 
 ## Dépendances
 
-- **Mistral Audit** a nommé `50c70cfc` : prêt à intégrer sous conditions. Ce mot ne couvre pas le descendant `LocationIntake`. La localisation instrumentée reste à rejouer.
+- **Mistral Audit** a nommé `50c70cfc` : prêt à intégrer sous conditions. Ce mot ne couvre pas `e13251bece83f581194561bd9e08662f4961be92` ni un descendant. La localisation instrumentée reste à rejouer.
 - **Cursor** assemble `50c70cfc` seulement selon les conditions du cycle 5, et rejoue la sonde selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Il ne modifie pas cette branche. Les écrans R10 à R12 déjà assemblés viennent d'un autre SHA, `c25aff04`, pas de celui-ci. Les corrections visuelles `5720ba9` (L-GK-10) ne sont pas ce lot.
 - **Claude** garde les textes, les couleurs et les gestes. Les écrans d'enregistrement, de suivi et d'import GPX listés dans `DESIGN-KIT-CHECK.md` n'existent pas dans ce dépôt.
 
