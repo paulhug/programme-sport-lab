@@ -30,7 +30,7 @@ class AssistantSportBridgesTest {
     )
 
     @Test
-    fun `journal - faits cites, absences dites, jamais de zero invente`() {
+    fun `journal - faits cites - absences dites - jamais de zero invente`() {
         val facts = AssistantSportBridges.journalFacts(world(listOf(activity("a1"), activity("a2", "bike", at = now - 2 * day))))
         assertEquals("sport_journal", facts.id)
         assertTrue(facts.facts.any { it.contains("2 activité(s) comptée(s)") })
@@ -43,7 +43,7 @@ class AssistantSportBridgesTest {
     }
 
     @Test
-    fun `recuperation - avis transporte sans diagnostic, absence de donnees dite`() {
+    fun `recuperation - avis transporte sans diagnostic - absence de donnees dite`() {
         val facts = AssistantSportBridges.recoveryFacts(world(listOf(activity("a1"))))
         assertEquals("sport_recovery", facts.id)
         assertTrue("l'avis cite explicitement l'absence de diagnostic",
@@ -63,7 +63,7 @@ class AssistantSportBridgesTest {
     }
 
     @Test
-    fun `calendrier - propositions dites comme telles, vide assumé`() {
+    fun `calendrier - propositions dites comme telles - vide assumé`() {
         val planned = listOf(
             TrainingCalendar.PlannedSession("s1", "g1", "run", now + day, 60,
                 TrainingCalendar.LoadClass.HARD, true, "coach", "Fractionné", emptyList()),
@@ -78,7 +78,7 @@ class AssistantSportBridgesTest {
     }
 
     @Test
-    fun `dataGuard - integrite citee avec preuve, jamais affirmee sans verification`() {
+    fun `dataGuard - integrite citee avec preuve - jamais affirmee sans verification`() {
         val ok = AssistantSportBridges.dataGuardFacts(DataGuard.IntegrityReport(true, true, 18, emptyList()), 42)
         assertTrue(ok.facts.any { it.contains("validées") })
         assertTrue(ok.facts.any { it.contains("42 entrée(s)") })
@@ -89,7 +89,7 @@ class AssistantSportBridgesTest {
     }
 
     @Test
-    fun `allFacts - quatre ponts distincts, ordre stable, aucun double`() {
+    fun `allFacts - quatre ponts distincts - ordre stable - aucun double`() {
         val facts = AssistantSportBridges.allFacts(world(listOf(activity("a1"))))
         assertEquals(listOf("sport_journal", "sport_recovery", "sport_calendar", "sport_dataguard"),
             facts.map { it.id })

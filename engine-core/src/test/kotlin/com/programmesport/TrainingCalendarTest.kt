@@ -28,7 +28,7 @@ class TrainingCalendarTest {
         TrainingCalendar.loadClass(minutes, hard), hard, source, "Séance $id", emptyList())
 
     @Test
-    fun `objectifs multiples - toutes les charges visibles, aucune supprimee`() {
+    fun `objectifs multiples - toutes les charges visibles - aucune supprimee`() {
         val r = TrainingCalendar.schedule(
             listOf(
                 session("selection", "strength", at = now, minutes = 90, hard = true),
@@ -48,7 +48,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `conflit - la seance fixe gagne, la mobile est deplacee et expliquee`() {
+    fun `conflit - la seance fixe gagne - la mobile est deplacee et expliquee`() {
         val clubAt = now + 2 * day
         val r = TrainingCalendar.schedule(
             listOf(
@@ -81,7 +81,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `periode indisponible declaree - seance decalee, jamais supprimee`() {
+    fun `periode indisponible declaree - seance decalee - jamais supprimee`() {
         val r = TrainingCalendar.schedule(
             listOf(session("s1", "run", at = now, minutes = 60)),
             TrainingCalendar.Availability(emptyMap(), unavailable = listOf(now to now + day)),
@@ -94,7 +94,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `semaine surchargee - verdict dit, jour de repos preserve par le verdict`() {
+    fun `semaine surchargee - verdict dit - jour de repos preserve par le verdict`() {
         val r = TrainingCalendar.schedule(
             listOf(
                 session("h1", "strength", at = now, minutes = 90),
@@ -112,7 +112,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `report d'identite - meme id, meme objectif, date avancee, historique conserve`() {
+    fun `report d'identite - meme id - meme objectif - date avancee - historique conserve`() {
         val s = session("s1", "run", at = now)
         val (moved, change) = TrainingCalendar.postpone(s, now + 3 * day, zone)
         assertEquals(s.id, moved.id)
@@ -128,7 +128,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `seance manquee - reproposee au premier creneau libre, sans doublon`() {
+    fun `seance manquee - reproposee au premier creneau libre - sans doublon`() {
         val planned = listOf(
             session("missed", "run", at = now - 3 * day),
             session("other", "run", at = now + day),
@@ -148,7 +148,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `seance manquee sans creneau - constat, jamais de rattrapage force`() {
+    fun `seance manquee sans creneau - constat - jamais de rattrapage force`() {
         val planned = listOf(session("missed", "run", at = now - day))
         val changes = TrainingCalendar.replanMissed(planned, emptySet(), now,
             TrainingCalendar.Availability(emptyMap(), restDays = (1..7).toSet()), zone)
@@ -157,7 +157,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `seance realisee en avance - comptee comme faite, pas reproposede`() {
+    fun `seance realisee en avance - comptee comme faite - pas reproposede`() {
         val planned = listOf(session("done", "run", at = now - day))
         val changes = TrainingCalendar.replanMissed(planned, setOf("done"), now,
             TrainingCalendar.Availability(emptyMap()), zone)
@@ -165,7 +165,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `identifiants dupliques refuses, inconnu n'interdit rien`() {
+    fun `identifiants dupliques refuses - inconnu n'interdit rien`() {
         try {
             TrainingCalendar.schedule(
                 listOf(session("dup", at = now), session("dup", at = now + day)),
@@ -184,7 +184,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `tous les jours declares sans seance - refus explicite, jamais un crash`() {
+    fun `tous les jours declares sans seance - refus explicite - jamais un crash`() {
         try {
             TrainingCalendar.schedule(
                 listOf(session("s1", at = now)),
@@ -222,7 +222,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `disponibilites modifiees - replanification reuse les memes identites, sans doublon`() {
+    fun `disponibilites modifiees - replanification reuse les memes identites - sans doublon`() {
         val s1 = session("s1", at = now, minutes = 90)
         val s2 = session("s2", at = now + day, minutes = 90)
         val before = TrainingCalendar.schedule(listOf(s1, s2), TrainingCalendar.Availability(emptyMap()), zone, 14)
@@ -247,7 +247,7 @@ class TrainingCalendarTest {
     }
 
     @Test
-    fun `disciplines externes - club, natation et coach coexistent sans ecrasement`() {
+    fun `disciplines externes - club - natation et coach coexistent sans ecrasement`() {
         val r = TrainingCalendar.schedule(
             listOf(
                 session("swimClub", "swim", at = now, minutes = 60, source = "club"),

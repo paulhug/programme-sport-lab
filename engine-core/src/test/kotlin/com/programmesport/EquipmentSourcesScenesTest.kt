@@ -14,7 +14,7 @@ class EquipmentSourcesScenesTest {
     private val zone = ZoneId.of("Europe/Paris")
 
     @Test
-    fun `materiel - conventions dites en mots, valeurs declarees, confirmation distinguee`() {
+    fun `materiel - conventions dites en mots - valeurs declarees - confirmation distinguee`() {
         val bar = Equipment("bar", "Barre olympique", LoadKind.BAR_TOTAL, listOf(60.0, 62.5, 65.0), confirmed = true, tare = 20.0)
         val dbs = Equipment("db", "Haltères", LoadKind.PAIR, listOf(10.0, 12.0), confirmed = false)
         val input = Input(emptyList(), emptyList(), emptyList(), listOf(bar, dbs), Settings())
@@ -32,7 +32,7 @@ class EquipmentSourcesScenesTest {
     }
 
     @Test
-    fun `materiel - vide : le poids du corps reste dit disponible`() {
+    fun `materiel - vide - le poids du corps reste dit disponible`() {
         val scene = EquipmentScenes.equipment(
             ContentPack.load(), Input(emptyList(), emptyList(), emptyList(), emptyList(), Settings()))
         assertTrue(scene.rows.isEmpty())
@@ -40,7 +40,7 @@ class EquipmentSourcesScenesTest {
     }
 
     @Test
-    fun `materiel - bande elastique : valeurs nominales, pas de kg fabriques`() {
+    fun `materiel - bande elastique - valeurs nominales - pas de kg fabriques`() {
         val band = Equipment("band", "Élastique", LoadKind.BAND, bands = listOf("léger", "moyen"), confirmed = true)
         val input = Input(emptyList(), emptyList(), emptyList(), listOf(band), Settings())
         val scene = EquipmentScenes.equipment(ContentPack.load(), input)
@@ -50,7 +50,7 @@ class EquipmentSourcesScenesTest {
     }
 
     @Test
-    fun `sources - connecteurs reels du registre, disponibilite et blocage dits`() {
+    fun `sources - connecteurs reels du registre - disponibilite et blocage dits`() {
         val scene = SourcesScenes.sources(ConnectorRegistry.all, emptySet(), zone)
         assertTrue(scene.rows.isNotEmpty())
         val available = scene.rows.filter { it.readinessFr == "Disponible" }
@@ -62,7 +62,7 @@ class EquipmentSourcesScenesTest {
     }
 
     @Test
-    fun `sources - consentement accorde : revocable, dite comme telle`() {
+    fun `sources - consentement accorde - revocable - dite comme telle`() {
         val hc = ConnectorRegistry.all.first()
         val scene = SourcesScenes.sources(listOf(hc), setOf(hc.id), zone)
         assertEquals("Accordé — révocable à tout moment", scene.rows.single().consentStateFr)

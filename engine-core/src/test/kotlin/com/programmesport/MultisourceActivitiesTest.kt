@@ -26,7 +26,7 @@ class MultisourceActivitiesTest {
     )
 
     @Test
-    fun `metriques unifiees - presentes, absentes, provenance transportee`() {
+    fun `metriques unifiees - presentes - absentes - provenance transportee`() {
         val a = activity("a1")
         val m = MultisourceActivities.metrics(a)
         assertTrue(m.reading("duration_s")!!.present)
@@ -58,7 +58,7 @@ class MultisourceActivitiesTest {
     }
 
     @Test
-    fun `record source partage - fusion automatique, preuve citee`() {
+    fun `record source partage - fusion automatique - preuve citee`() {
         val local = activity("local", recordId = "record/abc")
         val imported = activity("imported", at = local.at + 30_000, origin = Origin.IMPORTED, recordId = "record/abc")
         val evidence = MultisourceActivities.matchConfidence(local, imported)

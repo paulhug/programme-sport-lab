@@ -32,7 +32,7 @@ class RecoveryAdvisorTest {
             Source(Origin.MEASURED, "montre", at = at))
 
     @Test
-    fun `aucune montre, aucune donnee - le moteur fonctionne sur la charge seule`() {
+    fun `aucune montre - aucune donnee - le moteur fonctionne sur la charge seule`() {
         val r = RecoveryAdvisor.review(input(), null, emptyList(), now, zone)
         assertTrue("l'absence est dite", r.dataHonesty.any { it.contains("inconnu") || it.contains("absence") })
         assertTrue("aucun diagnostic", r.explanation.contains("pas un dispositif de diagnostic"))
@@ -51,7 +51,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `surcharge aigue-chronique plus fatigue - volume reduit, deux signaux cites`() {
+    fun `surcharge aigue-chronique plus fatigue - volume reduit - deux signaux cites`() {
         val acts = (1..4).map { activity("a$it", now - it * day, duration = 7200) }
         val r = RecoveryAdvisor.review(
             input(*acts.toTypedArray()),
@@ -75,7 +75,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `donnees physiologiques - disponibles, anciennes, absentes, distinguees`() {
+    fun `donnees physiologiques - disponibles - anciennes - absentes - distinguees`() {
         val obs = listOf(
             observation("sleep", 7.5, now - 6 * 3_600_000L),
             observation("hrv", 60.0, now - 10 * day, unit = "ms"),
@@ -89,7 +89,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `douleur preoccupante - suspension et avis medical, jamais un diagnostic`() {
+    fun `douleur preoccupante - suspension et avis medical - jamais un diagnostic`() {
         val pain = Pain("p1", "genou", "droit", 7, now, "run", emptySet(), redFlag = true, status = "active")
         val r = RecoveryAdvisor.review(input(pain = listOf(pain)), null, emptyList(), now, zone)
         val rec = r.recommendations.first { it.kind == RecoveryAdvisor.RecommendationKind.SUSPEND_AND_MEDICAL }
@@ -109,7 +109,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `charge normale - poursuivre, mais l'absence de preuve de fraicheur est dite`() {
+    fun `charge normale - poursuivre - mais l'absence de preuve de fraicheur est dite`() {
         val acts = (1..4).map { activity("a$it", now - it * 2 * day, rpe = 5.0, duration = 3600) }
         val r = RecoveryAdvisor.review(input(*acts.toTypedArray()), null, emptyList(), now, zone)
         val keep = r.recommendations.first { it.kind == RecoveryAdvisor.RecommendationKind.KEEP }
@@ -140,7 +140,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `donnees contradictoires - valeurs distinctes conservees, jamais moyennees`() {
+    fun `donnees contradictoires - valeurs distinctes conservees - jamais moyennees`() {
         // Deux montres distinctes rapportent deux sommeils différents le même jour.
         val obs = listOf(
             observation("sleep", 7.5, now - 6 * 3_600_000L).copy(
@@ -160,7 +160,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `charge extreme et incoherente - duree absurde refusee par le modele, avis prudent`() {
+    fun `charge extreme et incoherente - duree absurde refusee par le modele - avis prudent`() {
         // 40 heures déclarées sur une « séance » : la charge est transportée mais l'absurdité est visible.
         val extreme = activity("x1", now - day, duration = 144_000)
         val r = RecoveryAdvisor.review(input(extreme), null, emptyList(), now, zone)
@@ -170,7 +170,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `signaux physio - provenance transportee, jamais devinee du nom`() {
+    fun `signaux physio - provenance transportee - jamais devinee du nom`() {
         val obs = listOf(
             observation("hrv", 55.0, now - 3_600_000L, unit = "ms").copy(
                 source = Source(Origin.IMPORTED, "Samsung Health", at = now - 3_600_000L),
@@ -217,7 +217,7 @@ class RecoveryAdvisorTest {
     }
 
     @Test
-    fun `determinisme - meme entree, meme avis`() {
+    fun `determinisme - meme entree - meme avis`() {
         val acts = (1..4).map { activity("a$it", now - it * day, duration = 7200) }
         val p = RecoveryAdvisor.PerceivedState(fatigue1to10 = 8, at = now - 3_600_000)
         val r1 = RecoveryAdvisor.review(input(*acts.toTypedArray()), p, emptyList(), now, zone)

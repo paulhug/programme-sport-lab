@@ -165,7 +165,7 @@ object TrainingCalendar {
                 if (slot != initial) {
                     changes += CalendarChange(
                         "rescheduled", c.id, initial, slot,
-                        "« ${c.title} » déplacée du ${Instant.ofEpochMilli(initial).atZone(zone).toLocalDate()} au ${Instant.ofEpochMilli(slot).atZone(zone).toLocalDate()} (${conflicts.takeLast(1).firstOrNull() ?: "raison consignée")}). L'identité, l'objectif et la charge de la séance sont conservés ; la date initiale reste dans l'historique des propositions.",
+                        "« ${c.title} » déplacée du ${Instant.ofEpochMilli(initial).atZone(zone).toLocalDate()} au ${Instant.ofEpochMilli(slot).atZone(zone).toLocalDate()} (${conflicts.lastOrNull() ?: "raison consignée"}). L'identité, l'objectif et la charge de la séance sont conservés ; la date initiale reste dans l'historique des propositions.",
                     )
                 }
                 placed += c.copy(at = slot)

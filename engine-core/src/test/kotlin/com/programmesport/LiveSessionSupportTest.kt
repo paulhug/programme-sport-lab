@@ -42,7 +42,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `idempotence - validation repetee ignoree, jamais comptee deux fois`() {
+    fun `idempotence - validation repetee ignoree - jamais comptee deux fois`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a)
@@ -53,7 +53,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `mauvaise seance - action refusee, jamais reinterpretee`() {
+    fun `mauvaise seance - action refusee - jamais reinterpretee`() {
         val s = SessionReducer.start("s", plan, 100000)
         val foreign = action(s, ActionKind.VALIDATE, actual(s)).copy(session = "autre")
         val outcome = LiveSessionResume.resume(s, listOf(foreign), plan)
@@ -74,7 +74,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `resume - l'ordre des actions est canonique (at, id), pas l'ordre de liste`() {
+    fun `resume - l'ordre des actions est canonique (at - id) - pas l'ordre de liste`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
@@ -86,7 +86,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `seance abandonnee - le verrou du reducteur est respecte, la fin n'est pas inventee`() {
+    fun `seance abandonnee - le verrou du reducteur est respecte - la fin n'est pas inventee`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
@@ -133,7 +133,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `restauration depuis etat serialise - equivalence exacte, corruption detectee`() {
+    fun `restauration depuis etat serialise - equivalence exacte - corruption detectee`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
@@ -151,7 +151,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `seance partiellement realisee - resume dit l'ecart, summary ne complete jamais`() {
+    fun `seance partiellement realisee - resume dit l'ecart - summary ne complete jamais`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
@@ -163,7 +163,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `resume avec actions vides et seed null - seance au debut, jamais inventee`() {
+    fun `resume avec actions vides et seed null - seance au debut - jamais inventee`() {
         val outcome = LiveSessionResume.resume(null, emptyList(), plan)
         assertEquals(0, outcome.session.actual.size)
         assertEquals("s", outcome.session.id)
@@ -171,7 +171,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `resume avec seed null - l'identite vient des actions, jamais du plan`() {
+    fun `resume avec seed null - l'identite vient des actions - jamais du plan`() {
         // Régression couverte : un id dérivé du plan rejetterait TOUTES les actions.
         var s = SessionReducer.start("custom-id", plan, 100000)
         val a = action(s, ActionKind.VALIDATE, actual(s))
@@ -183,7 +183,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `summary - prevu vs realise, ecarts dits, prescription d'origine conservee`() {
+    fun `summary - prevu vs realise - ecarts dits - prescription d'origine conservee`() {
         var s = SessionReducer.start("s", plan, 100000)
         val a1 = action(s, ActionKind.VALIDATE, actual(s))
         s = SessionReducer.apply(s, a1)
@@ -197,7 +197,7 @@ class LiveSessionSupportTest {
     }
 
     @Test
-    fun `summary - seance non terminee dite comme telle, fin jamais inventee`() {
+    fun `summary - seance non terminee dite comme telle - fin jamais inventee`() {
         val s = SessionReducer.start("s", plan, 100000)
         val sum = LiveSessionResume.summary(s)
         assertNull(sum.finished)

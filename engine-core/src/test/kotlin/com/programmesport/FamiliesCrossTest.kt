@@ -102,7 +102,7 @@ class FamiliesCrossTest {
     }
 
     @Test
-    fun `non-regression 1-5 - Coach, Progression et familles nouvelles coexistent sans interference`() {
+    fun `non-regression 1-5 - Coach - Progression et familles nouvelles coexistent sans interference`() {
         val pack = ContentPack.load()
         val acts = (1..3).map { activity("a$it", now - it * day) }
         val input = Input(acts, emptyList(), emptyList(), pack.equipment, Settings())

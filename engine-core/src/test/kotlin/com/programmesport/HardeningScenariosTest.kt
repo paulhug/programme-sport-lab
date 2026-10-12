@@ -34,7 +34,7 @@ class HardeningScenariosTest {
     // SCÉNARIO A — Modification d'objectif : 5 km puis HYROX ajouté.
     // ------------------------------------------------------------------
     @Test
-    fun `A - ajout d'un objectif HYROX - coach, calendrier, récupération et stats restent cohérents`() {
+    fun `A - ajout d'un objectif HYROX - coach - calendrier - récupération et stats restent cohérents`() {
         fun run5k() = Goal("g5k", "5 km", "run", "run_5k_seconds", 1500.0, "s", 1.5,
             now + 56L * day, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
         fun hyrox() = Goal("ghx", "HYROX", "hybrid", "general_hybrid", null, "qualité", 1.2,
@@ -66,7 +66,7 @@ class HardeningScenariosTest {
     // SCÉNARIO B — Séance importée deux fois (Samsung Health puis Health Connect).
     // ------------------------------------------------------------------
     @Test
-    fun `B - import Samsung puis Health Connect - rapprochement correct, ni fusion abusive ni double comptage`() {
+    fun `B - import Samsung puis Health Connect - rapprochement correct - ni fusion abusive ni double comptage`() {
         val local = activity("local", at = now - day, duration = 3600, distanceM = 10_000.0)
         // Même record vu par deux connecteurs (record partagé) : fusion automatique JUSTIFIÉE.
         val samsung = activity("sph", at = local.at + 30_000, origin = Origin.IMPORTED, recordId = "record/run-42")
@@ -91,7 +91,7 @@ class HardeningScenariosTest {
     // SCÉNARIO C — Programme interrompu : séance commencée, interrompue, reprise.
     // ------------------------------------------------------------------
     @Test
-    fun `C - seance interrompue puis reprise apres redemarrage - etat, mesures et historique conserves`() {
+    fun `C - seance interrompue puis reprise apres redemarrage - etat - mesures et historique conserves`() {
         val plan = pack.templates.first { it.id == "foundation" }
         var s = SessionReducer.start("live-1", plan, 100000)
         val actions = mutableListOf<Action>()
@@ -130,7 +130,7 @@ class HardeningScenariosTest {
     // SCÉNARIO D — Sauvegarde, modification du programme, restauration antérieure.
     // ------------------------------------------------------------------
     @Test
-    fun `D - restauration d'une archive anterieure - conflits detectes, aucune perte silencieuse`() {
+    fun `D - restauration d'une archive anterieure - conflits detectes - aucune perte silencieuse`() {
         val backupActivity = Entry("b1", "act-1", "activity", now - 7 * day, now - 7 * day, "Europe/Paris",
             Codec.json.encodeToString(mapOf("id" to "b1")), schema = Versions.DB)
         val backup = Backup(Versions.DB, now - 7 * day, listOf(backupActivity))
@@ -159,7 +159,7 @@ class HardeningScenariosTest {
     // SCÉNARIO E — Historique volumineux avec doublons, absences, dates incohérentes.
     // ------------------------------------------------------------------
     @Test
-    fun `E - historique volumineux - integrite, coherence des stats, performance structurelle`() {
+    fun `E - historique volumineux - integrite - coherence des stats - performance structurelle`() {
         var seed = 99L
         fun rnd(limit: Long): Long { seed = seed * 6364136223846793005L + 1442695040888963407L; return ((seed ushr 33) % limit).coerceAtLeast(0) }
         val sports = listOf("run", "bike", "swim", "strength", "hyrox", "boxing")
@@ -192,7 +192,7 @@ class HardeningScenariosTest {
     // SCÉNARIO F — Contraintes multiples : course, musculation, natation, club, repos imposés.
     // ------------------------------------------------------------------
     @Test
-    fun `F - course, musculation, natation et club avec jours de repos imposes - aucune surcharge incoherente`() {
+    fun `F - course - musculation - natation et club avec jours de repos imposes - aucune surcharge incoherente`() {
         val sessions = listOf(
             // Lundi : club de boxe (séance FIXE, vraie charge).
             TrainingCalendar.PlannedSession("boxing", "g-box", "boxing", now, 90, TrainingCalendar.LoadClass.HARD, true, "club", "Boxe (club)", emptyList()),
@@ -235,7 +235,7 @@ class HardeningScenariosTest {
     // SCÉNARIO G — Suppression/modification d'un programme (risque révélé par l'analyse).
     // ------------------------------------------------------------------
     @Test
-    fun `G - suppression d'une seance planifiee - les stats ne la comptent plus, sans total residuel`() {
+    fun `G - suppression d'une seance planifiee - les stats ne la comptent plus - sans total residuel`() {
         val planned = activity("p1", at = now - day, state = ActivityState.PLANNED)
         val done = activity("d1", at = now - 2 * day)
         val withBoth = SportHistory.report(input(listOf(planned, done)), now, zone)
@@ -251,7 +251,7 @@ class HardeningScenariosTest {
     // SCÉNARIO H — Changement de fuseau : le même entraînement reste le même fait.
     // ------------------------------------------------------------------
     @Test
-    fun `H - changement de fuseau - statistiques et calendrier coherents, identites preservees`() {
+    fun `H - changement de fuseau - statistiques et calendrier coherents - identites preservees`() {
         val acts = listOf(
             activity("f1", at = now),
             activity("f2", at = now + 2 * day),

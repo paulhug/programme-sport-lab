@@ -20,7 +20,7 @@ class DataGuardScenesTest {
         Entry(id, entity, "activity", now, recorded, "Europe/Paris", """{"id":"$id"}""", deleted = deleted)
 
     @Test
-    fun `sauvegarde - jamais faite : absence dite, donnees locales dites`() {
+    fun `sauvegarde - jamais faite - absence dite - donnees locales dites`() {
         val s = DataGuardScenes.backupStatus(null, null, 12, now, zone)
         assertTrue(s.lastVerifiedFr!!.contains("Aucune sauvegarde"))
         assertTrue(s.privacyFr.contains("aucune sauvegarde ni vérification n'envoie"))
@@ -29,7 +29,7 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `sauvegarde - presente et verifiee : date et integrite dites`() {
+    fun `sauvegarde - presente et verifiee - date et integrite dites`() {
         val s = DataGuardScenes.backupStatus(
             DataGuard.IntegrityReport(true, true, 18, emptyList()), now - 3 * day, 200, now, zone)
         assertTrue(s.lastVerifiedFr!!.contains("structure et intégrité vérifiées"))
@@ -37,7 +37,7 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `sauvegarde - corrompue : le probleme est dit, l'action est proposee`() {
+    fun `sauvegarde - corrompue - le probleme est dit - l'action est proposee`() {
         val s = DataGuardScenes.backupStatus(
             DataGuard.IntegrityReport(false, false, -1, listOf("Sauvegarde illisible ou corrompue : le journal n'a pas été modifié.")),
             now - day, 50, now, zone)
@@ -47,14 +47,14 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `sauvegarde - datee mais jamais verifiee : verification demandee avant restauration`() {
+    fun `sauvegarde - datee mais jamais verifiee - verification demandee avant restauration`() {
         val s = DataGuardScenes.backupStatus(null, now - 10 * day, 50, now, zone)
         assertTrue(s.lastVerifiedFr!!.contains("Intégrité non vérifiée"))
         assertTrue(s.lastVerifiedFr.contains("lancez une vérification avant toute restauration"))
     }
 
     @Test
-    fun `restauration - decisions presentees, conflits jamais tranches en silence`() {
+    fun `restauration - decisions presentees - conflits jamais tranches en silence`() {
         val backup = Backup(Versions.DB, now - 7 * day, listOf(
             entry("b1", "act-1", recorded = now - 7 * day),
             entry("b2", "act-2", recorded = now - day),
@@ -68,7 +68,7 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `restauration - conflit reel : arbitrage exige, phrase sans ecriture automatique`() {
+    fun `restauration - conflit reel - arbitrage exige - phrase sans ecriture automatique`() {
         val backup = Backup(Versions.DB, now - day, listOf(
             entry("b1", "act-9", recorded = now - 5000).copy(supersedes = "base-1"),
         ))
@@ -81,7 +81,7 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `effacement - dit ce qui disparait, confirmation exigee, reversibilite honnete`() {
+    fun `effacement - dit ce qui disparait - confirmation exigee - reversibilite honnete`() {
         val targets = listOf(entry("t1", "goal-9"), entry("t2", "goal-9"))
         val plan = DataGuard.erasePlan("goal-9", targets, now)
         val req = DataGuardScenes.eraseRequest(plan)
@@ -93,7 +93,7 @@ class DataGuardScenesTest {
     }
 
     @Test
-    fun `consentements - jamais demande n'est pas refuse, revocation proposee seulement si accordee`() {
+    fun `consentements - jamais demande n'est pas refuse - revocation proposee seulement si accordee`() {
         val cs = DataGuardScenes.consents(listOf(
             DataGuardScenes.ConsentFr("health", "Santé connectée", "Lecture des données de santé choisies.", true, "", null),
             DataGuardScenes.ConsentFr("location", "Position pour le sport", "GPS uniquement pendant une activité.", false, "", null),

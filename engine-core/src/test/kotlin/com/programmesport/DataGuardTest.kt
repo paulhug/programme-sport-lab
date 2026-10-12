@@ -36,7 +36,7 @@ class DataGuardTest {
     }
 
     @Test
-    fun `verification - sauvegarde valide, corrompue, schema incompatible`() {
+    fun `verification - sauvegarde valide - corrompue - schema incompatible`() {
         val valid = Codec.json.encodeToString(backup(listOf(entry("a1")))).toByteArray()
         val ok = DataGuard.verify(valid)
         assertTrue(ok.valid)
@@ -63,7 +63,7 @@ class DataGuardTest {
     }
 
     @Test
-    fun `restauration - entite absente localement est restauree, conflit listee`() {
+    fun `restauration - entite absente localement est restauree - conflit listee`() {
         val onlyBackup = entry("b1", entity = "act-2", recorded = now - 86_400_000L)
         val plan = DataGuard.restorePlan(backup(listOf(onlyBackup)), emptyList(), now)
         assertEquals(1, plan.entriesToRestore.size)
@@ -93,7 +93,7 @@ class DataGuardTest {
     }
 
     @Test
-    fun `migration - etapes verifiees, echec restitue l'etat anterieur`() {
+    fun `migration - etapes verifiees - echec restitue l'etat anterieur`() {
         val old = (1..5).map { entry("m$it", schema = 3) }
         val result = DataGuard.migrate(old, fromSchema = 3, toSchema = Versions.DB)
         if (result.success) {
@@ -133,7 +133,7 @@ class DataGuardTest {
     }
 
     @Test
-    fun `suppression a la demande - tombstone valide au journal, reversible, sans copie de payload`() {
+    fun `suppression a la demande - tombstone valide au journal - reversible - sans copie de payload`() {
         val targets = listOf(entry("t1", entity = "goal-9"), entry("t2", entity = "goal-9"))
         val plan = DataGuard.erasePlan("goal-9", targets, now)
         assertEquals(listOf("t1", "t2"), plan.erasedEntryIds)
@@ -154,7 +154,7 @@ class DataGuardTest {
     }
 
     @Test
-    fun `restauration repetee - idempotente, aucun doublon introduit`() {
+    fun `restauration repetee - idempotente - aucun doublon introduit`() {
         val b = backup(listOf(entry("r1", entity = "act-9", recorded = now - 86_400_000L)))
         val plan1 = DataGuard.restorePlan(b, emptyList(), now)
         val restored = plan1.entriesToRestore

@@ -17,34 +17,34 @@ class RunTestScenesTest {
     private val now = Instant.parse("2026-10-05T08:00:00Z").toEpochMilli()
 
     @Test
-    fun `protocole - fiche du pack, conditions et comparabilite dites avant le chrono`() {
+    fun `protocole - fiche du pack - conditions et comparabilite dites avant le chrono`() {
         val scene = RunTestScenes.protocol(pack, "leger_20m")
-        assertNotNull(scene)
-        assertEquals("Test Luc Léger · navettes de 20 m", scene!!.titleFr)
-        assertTrue(scene.audioRequiredFr.contains("audio"))
-        assertTrue(scene.comparabilityFr.contains("n'est comparable qu'à un test identique"))
-        assertEquals("Commencer le test", scene.startLabelFr)
+        val nnscene = assertNotNull(scene)
+        assertEquals("Test Luc Léger · navettes de 20 m", nnscene.titleFr)
+        assertTrue(nnscene.audioRequiredFr.contains("audio"))
+        assertTrue(nnscene.comparabilityFr.contains("n'est comparable qu'à un test identique"))
+        assertEquals("Commencer le test", nnscene.startLabelFr)
         assertNull("protocole inconnu : null, jamais une fiche inventée",
             RunTestScenes.protocol(pack, "inexistant"))
     }
 
     @Test
-    fun `protocole - cooper : la mesure est dite en mots propres`() {
+    fun `protocole - cooper - la mesure est dite en mots propres`() {
         val scene = RunTestScenes.protocol(pack, "cooper_720")
         assertTrue(scene!!.measuresFr.contains("12 minutes"))
     }
 
     @Test
-    fun `resultat - fait date, comparabilite etablie quand protocole standardise`() {
+    fun `resultat - fait date - comparabilite etablie quand protocole standardise`() {
         val test = TestResult(
             "t1", "cooper_720", 2750.0, now, warmupDone = true, respected = true,
             context = "standardized", version = pack.tests.first { it.id == "cooper_720" }.version,
             distanceM = 2750.0,
         )
         val scene = RunTestScenes.result(pack, test, zone)
-        assertNotNull(scene)
-        assertEquals("2,75 km", scene!!.valueFr)
-        assertTrue(scene.statusFr.contains("Repère établi"))
+        val nnscene = assertNotNull(scene)
+        assertEquals("2,75 km", nnscene.valueFr)
+        assertTrue(nnscene.statusFr.contains("Repère établi"))
     }
 
     @Test
@@ -60,7 +60,7 @@ class RunTestScenesTest {
     }
 
     @Test
-    fun `zones fc - sans fc max mesuree : indisponibilite dite, formules d'age refusees`() {
+    fun `zones fc - sans fc max mesuree - indisponibilite dite - formules d'age refusees`() {
         val scene = RunTestScenes.hrZones(null)
         assertTrue(scene.zones.isEmpty())
         assertTrue(scene.unavailableFr!!.contains("mesurée"))
@@ -70,13 +70,13 @@ class RunTestScenesTest {
     }
 
     @Test
-    fun `zones fc - plage chiffree plus mot, jamais seule couleur`() {
+    fun `zones fc - plage chiffree plus mot - jamais seule couleur`() {
         val scene = RunTestScenes.hrZones(190.0)
         assertEquals(4, scene.zones.size)
         assertNull(scene.unavailableFr)
         val endurance = scene.zones[0]
         assertEquals("Endurance fondamentale", endurance.nameFr)
-        assertEquals("114 à 136 bpm", endurance.rangeFr)
+        assertEquals("114 à 137 bpm", endurance.rangeFr)
         assertTrue(endurance.hintFr.isNotBlank())
         val vma = scene.zones[3]
         assertEquals("175 à 190 bpm", vma.rangeFr)

@@ -97,7 +97,7 @@ object GoalFormScenes {
             fields = listOf(
                 FieldFr("name", "Nom", null, draft.name, nameError, FieldFr.Kind.TEXT),
                 FieldFr("metric", "Test de mesure", "Le test qui fournira le repère comparable.", draft.metric ?: "", metricError, FieldFr.Kind.CHOICE),
-                FieldFr("target", "Cible", protocol?.let { "En ${it.unit} — votre visée, jamais une performance actuelle." } ?: "L'unité dépend du test choisi.", draft.targetText, targetError, FieldFr.Kind.NUMBER),
+                FieldFr("target", "Cible", pack.tests.firstOrNull { it.id == draft.metric }?.let { "En ${it.unit} — votre visée, jamais une performance actuelle." } ?: "L'unité dépend du test choisi.", draft.targetText, targetError, FieldFr.Kind.NUMBER),
                 FieldFr("priority", "Priorité", "Ordre de programmation (0 à 5) — ce n'est pas l'intensité de l'effort.", draft.priorityText, priorityError, FieldFr.Kind.NUMBER),
                 FieldFr("deadline", "Échéance (facultative)", "Format AAAA-MM-JJ.", draft.deadlineText, deadlineError, FieldFr.Kind.DATE),
             ),

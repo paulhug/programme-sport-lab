@@ -1,5 +1,7 @@
 package com.programmesport
 
+import kotlin.math.roundToInt
+
 /**
  * FAMILLE 2 — scènes pures R4 (tests course 2027 : protocole → chrono → résultat)
  * et R5 (zones FC en séance), délégations §14.1 du kit design de Claude.
@@ -109,14 +111,17 @@ object RunTestScenes {
         }
         fun range(low: Int, high: Int) = "$low à $high bpm"
         return HrZonesSceneFr(
+            // Arrondi (roundToInt) — même règle que RunTrainingZones ; la troncature
+            // (toInt) élargirait chaque zone d'un bpm par erreur (défaut métier relevé
+            // par l'audit : troncature au lieu de l'arrondi attendu).
             listOf(
-                HrZoneFr("Endurance fondamentale", range((maxHrMeasured * .60).toInt(), (maxHrMeasured * .72).toInt()),
+                HrZoneFr("Endurance fondamentale", range((maxHrMeasured * .60).roundToInt(), (maxHrMeasured * .72).roundToInt()),
                     "Vous pouvez parler en phrases complètes — la base du volume."),
-                HrZoneFr("Tempo", range((maxHrMeasured * .72).toInt(), (maxHrMeasured * .82).toInt()),
+                HrZoneFr("Tempo", range((maxHrMeasured * .72).roundToInt(), (maxHrMeasured * .82).roundToInt()),
                     "Fond actif : effort soutenu mais régulier."),
-                HrZoneFr("Seuil", range((maxHrMeasured * .82).toInt(), (maxHrMeasured * .92).toInt()),
+                HrZoneFr("Seuil", range((maxHrMeasured * .82).roundToInt(), (maxHrMeasured * .92).roundToInt()),
                     "Difficile mais stable : la limite d'un effort prolongé."),
-                HrZoneFr("VMA", range((maxHrMeasured * .92).toInt(), maxHrMeasured.toInt()),
+                HrZoneFr("VMA", range((maxHrMeasured * .92).roundToInt(), maxHrMeasured.roundToInt()),
                     "Court et très rapide : fractions, jamais en continu."),
             ),
             null,

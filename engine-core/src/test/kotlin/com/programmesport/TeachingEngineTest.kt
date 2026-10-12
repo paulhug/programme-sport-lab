@@ -43,7 +43,7 @@ class TeachingEngineTest {
     }
 
     @Test
-    fun `course - allure cible obligatoire, absente dite absente`() {
+    fun `course - allure cible obligatoire - absente dite absente`() {
         // Un plan de course SANS allure : le briefing le dit, il n'invente rien.
         val runStep = Step(
             "run-1", "run", Block.MAIN, 1, seconds = 1800, distanceM = 5000.0,
@@ -64,7 +64,7 @@ class TeachingEngineTest {
     }
 
     @Test
-    fun `concepts - tous les attends presents, trois niveaux, non vides`() {
+    fun `concepts - tous les attends presents - trois niveaux - non vides`() {
         val expected = setOf(
             "vma", "vo2max", "zones", "threshold", "endurance", "intervals",
             "rpe", "overload", "mobility", "strength", "recovery", "run_technique", "tests",
@@ -85,7 +85,7 @@ class TeachingEngineTest {
     }
 
     @Test
-    fun `concepts - honnetete pedagogique, jamais de certitude medicale`() {
+    fun `concepts - honnetete pedagogique - jamais de certitude medicale`() {
         val recovery = TrainingConcepts.explain("recovery", TrainingConcepts.Level.INTERMEDIATE)!!
         assertTrue(recovery.full.contains("ne diagnostique rien"))
         val zones = TrainingConcepts.explain("zones", TrainingConcepts.Level.ADVANCED)!!
@@ -93,11 +93,11 @@ class TeachingEngineTest {
     }
 
     @Test
-    fun `fiche exercice - poids du corps distingue des charges, materiel et muscles cites`() {
+    fun `fiche exercice - poids du corps distingue des charges - materiel et muscles cites`() {
         val squat = SessionBriefing.exerciseSheet(pack, "squat")
-        assertNotNull(squat)
-        assertTrue("squat du pack = poids du corps", squat!!.bodyweight)
-        assertTrue(squat.technique.isNotEmpty())
+        val nnsquat = assertNotNull(squat)
+        assertTrue("squat du pack = poids du corps", nnsquat.bodyweight)
+        assertTrue(nnsquat.technique.isNotEmpty())
         // Un exercice inconnu : null, jamais une fiche inventée.
         assertNull(SessionBriefing.exerciseSheet(pack, "exercice-inexistant"))
     }
@@ -106,14 +106,14 @@ class TeachingEngineTest {
     fun `glossaire du pack - pont sans duplication de la source`() {
         val term = pack.glossary.first()
         val brief = TrainingConcepts.glossaryBrief(pack, term.id, TrainingConcepts.Level.BEGINNER)
-        assertNotNull(brief)
-        assertTrue(brief!!.source.startsWith("pack de contenu"))
-        assertTrue(brief.full.contains(term.definition))
+        val nnbrief = assertNotNull(brief)
+        assertTrue(nnbrief.source.startsWith("pack de contenu"))
+        assertTrue(nnbrief.full.contains(term.definition))
         assertNull("terme hors pack : null, jamais inventé", TrainingConcepts.glossaryBrief(pack, "aucun-terme", TrainingConcepts.Level.BEGINNER))
     }
 
     @Test
-    fun `pack lu - invariants structurels, pas de compteurs figes`() {
+    fun `pack lu - invariants structurels - pas de compteurs figes`() {
         // Correction pré-audit (point Claude #1) : le pack de contenu évolue avec le produit
         // (201 exercices et 118 termes côté Claude à la date du signalement — les compteurs
         // ne sont PAS des invariants). Le moteur pédagogique exige seulement : pack lisible,
@@ -136,13 +136,13 @@ class TeachingEngineTest {
     fun `fiche exercice - support distingue du poids du corps strict (point Claude #2)`() {
         // Un exercice avec support (barre de traction) : PAS « poids du corps » au sens strict.
         val pullup = SessionBriefing.exerciseSheet(pack, "pullup")
-        assertNotNull(pullup)
-        assertFalse("pullup exige un support : pas « poids du corps » strict", pullup!!.bodyweight)
-        assertTrue(pullup.bodyweightNote.contains("Support requis"))
+        val nnpullup = assertNotNull(pullup)
+        assertFalse("pullup exige un support : pas « poids du corps » strict", nnpullup.bodyweight)
+        assertTrue(nnpullup.bodyweightNote.contains("Support requis"))
         // Un exercice sans aucun support : « poids du corps » strict.
         val squat = SessionBriefing.exerciseSheet(pack, "squat")
-        assertNotNull(squat)
-        assertTrue(squat!!.bodyweight)
-        assertTrue(squat.bodyweightNote.contains("Aucun support requis"))
+        val nnsquat = assertNotNull(squat)
+        assertTrue(nnsquat.bodyweight)
+        assertTrue(nnsquat.bodyweightNote.contains("Aucun support requis"))
     }
 }

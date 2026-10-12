@@ -29,7 +29,7 @@ class JournalScenesTest {
         Input(activities.toList(), emptyList(), emptyList(), emptyList(), Settings())
 
     @Test
-    fun `journal vide - absence dite, jamais un compteur a zero presente comme donnee`() {
+    fun `journal vide - absence dite - jamais un compteur a zero presente comme donnee`() {
         val scene = JournalScenes.journal(input(), now, zone)
         assertTrue(scene.rows.isEmpty())
         assertEquals("Aucune activité enregistrée pour l'instant.", scene.emptyFr)
@@ -37,7 +37,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `journal - lignes datees, resume chiffre, provenance et etat dits`() {
+    fun `journal - lignes datees - resume chiffre - provenance et etat dits`() {
         val scene = JournalScenes.journal(
             input(
                 activity("a1", "run", at = now - day, duration = 3600, distanceM = 8000.0),
@@ -60,7 +60,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `journal - planifiee dite planifiee, jamais presentee comme realisee`() {
+    fun `journal - planifiee dite planifiee - jamais presentee comme realisee`() {
         val scene = JournalScenes.journal(
             input(
                 activity("p1", at = now + 2 * day, state = ActivityState.PLANNED),
@@ -77,7 +77,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `journal - duree absente dite absente, jamais zero`() {
+    fun `journal - duree absente dite absente - jamais zero`() {
         val scene = JournalScenes.journal(
             input(activity("a1", duration = null, distanceM = null)), now, zone,
         )
@@ -86,7 +86,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `journal - seance en retard dite en constat, sans dette`() {
+    fun `journal - seance en retard dite en constat - sans dette`() {
         val scene = JournalScenes.journal(
             input(activity("late", at = now - day, state = ActivityState.PLANNED)),
             now, zone,
@@ -95,7 +95,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `records - fait date et source, poids du corps sans record de charge`() {
+    fun `records - fait date et source - poids du corps sans record de charge`() {
         val rows = listOf(
             SetResult("r1", "s1", "squat", Block.MAIN, 1, now - day,
                 Load(LoadKind.BAR_TOTAL, 90.0, "bar", 20.0), reps = 5, techniqueOk = true),
@@ -116,7 +116,7 @@ class JournalScenesTest {
     }
 
     @Test
-    fun `journal - determinisme, meme entree meme scene`() {
+    fun `journal - determinisme - meme entree meme scene`() {
         val input = input(activity("a1"), activity("a2", "bike", at = now - 2 * day))
         val s1 = JournalScenes.journal(input, now, zone)
         val s2 = JournalScenes.journal(input, now, zone)

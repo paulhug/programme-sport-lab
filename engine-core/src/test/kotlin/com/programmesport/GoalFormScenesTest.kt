@@ -29,7 +29,7 @@ class GoalFormScenesTest {
     }
 
     @Test
-    fun `formulaire course - complet et valide, soumission possible`() {
+    fun `formulaire course - complet et valide - soumission possible`() {
         val scene = GoalFormScenes.runForm(
             pack,
             GoalFormScenes.GoalDraft(
@@ -73,7 +73,7 @@ class GoalFormScenesTest {
     }
 
     @Test
-    fun `priorite - programmation jamais intensite, hors bornes refuse`() {
+    fun `priorite - programmation jamais intensite - hors bornes refuse`() {
         val scene = GoalFormScenes.runForm(
             pack, GoalFormScenes.GoalDraft(name = "X", metric = "run_5k", targetText = "900", priorityText = "9"), now, zone)
         assertTrue(scene.blockingFr.any { it.contains("jamais une intensité") })
@@ -82,7 +82,7 @@ class GoalFormScenesTest {
     }
 
     @Test
-    fun `formulaire exercice - exercices du pack, cible positive exigee`() {
+    fun `formulaire exercice - exercices du pack - cible positive exigee`() {
         val scene = GoalFormScenes.exerciseForm(pack, GoalFormScenes.GoalDraft(), now, zone)
         val choices = scene.choices.getValue("metric")
         assertTrue(choices.any { it.id == "squat" })
@@ -96,7 +96,7 @@ class GoalFormScenesTest {
     }
 
     @Test
-    fun `recu - apres enregistrement seulement, prochaine etape honnete`() {
+    fun `recu - apres enregistrement seulement - prochaine etape honnete`() {
         val goal = Goal(
             "g1", "10 km d'automne", "run", "run_10k_seconds", 2400.0, "s", 1.5,
             now + 71L * 86_400_000L, GoalStatus.ACTIVE, now, now, lowerIsBetter = true,

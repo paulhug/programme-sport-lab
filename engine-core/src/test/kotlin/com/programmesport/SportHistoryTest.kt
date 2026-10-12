@@ -36,7 +36,7 @@ class SportHistoryTest {
         Input(activities.toList(), goals, emptyList(), emptyList(), Settings())
 
     @Test
-    fun `historique vide - aucun total invente, aucun zero affirme`() {
+    fun `historique vide - aucun total invente - aucun zero affirme`() {
         val r = SportHistory.report(input(), now, zone)
         assertEquals(0, r.entries)
         assertTrue("aucun sport sans fait", r.totalsBySport.isEmpty())
@@ -48,7 +48,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `volume par sport et global - durees, distances, provenance`() {
+    fun `volume par sport et global - durees - distances - provenance`() {
         val r = SportHistory.report(
             input(
                 activity("a1", "run", duration = 3600, distanceM = 10000.0),
@@ -81,7 +81,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `annulees et futures exclues, en retard dite`() {
+    fun `annulees et futures exclues - en retard dite`() {
         val r = SportHistory.report(
             input(
                 activity("done", "run", at = now - day),
@@ -130,7 +130,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `records personnels - fait, jamais extrapolation, poids du corps exclu des records de charge`() {
+    fun `records personnels - fait - jamais extrapolation - poids du corps exclu des records de charge`() {
         val rows = listOf(
             SetResult("r1", "s1", "squat", Block.MAIN, 1, now - 5 * day, Load(LoadKind.BAR_TOTAL, 80.0, "bar", 20.0), reps = 5, techniqueOk = true),
             SetResult("r2", "s1", "squat", Block.MAIN, 1, now - day, Load(LoadKind.BAR_TOTAL, 90.0, "bar", 20.0), reps = 5, techniqueOk = true),
@@ -148,7 +148,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `progression par exercice - E1rm prudent, tendance honnete`() {
+    fun `progression par exercice - E1rm prudent - tendance honnete`() {
         val rows = (1..4).map { i ->
             SetResult("r$i", "s1", "squat", Block.MAIN, 1, now - (5 - i) * day,
                 Load(LoadKind.BAR_TOTAL, 60.0 + i * 5.0, "bar", 20.0), reps = 5, rir = 2, techniqueOk = true)
@@ -162,7 +162,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `donnees manquantes - dites, jamais completees`() {
+    fun `donnees manquantes - dites - jamais completees`() {
         val r = SportHistory.report(
             input(activity("a1", "run", at = now - day, duration = null, distanceM = null)),
             now, zone,
@@ -172,7 +172,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `comparaison de periodes - fenetres consecutives, null sans fait`() {
+    fun `comparaison de periodes - fenetres consecutives - null sans fait`() {
         val acts = (1..6).map { i -> activity("a$i", "run", at = now - i * day) }
         val c = SportHistory.comparePeriods(acts, now, 7)
         assertTrue(c.previousSessions > 0)
@@ -205,14 +205,14 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `doublons d'identite - distinct par id, jamais compte deux fois`() {
+    fun `doublons d'identite - distinct par id - jamais compte deux fois`() {
         val a = activity("same", "run", at = now - day)
         val r = SportHistory.report(input(a, a.copy(at = now - 2 * day)), now, zone)
         assertEquals(1, r.entries)
     }
 
     @Test
-    fun `unites et conversions - km depuis metres, minutes depuis secondes, jamais d'arrondi cache`() {
+    fun `unites et conversions - km depuis metres - minutes depuis secondes - jamais d'arrondi cache`() {
         val r = SportHistory.report(
             input(activity("a1", "bike", at = now - day, duration = 3661, distanceM = 42_195.0)),
             now, zone,
@@ -260,7 +260,7 @@ class SportHistoryTest {
     }
 
     @Test
-    fun `charge nulle ou negative - refusee, jamais comptee comme volume`() {
+    fun `charge nulle ou negative - refusee - jamais comptee comme volume`() {
         val bogus = activity("bad", "run", at = now - day).copy(distanceM = -5000.0)
         val rows = listOf(
             SetResult("r1", "s", "squat", Block.MAIN, 1, now, Load(LoadKind.OBJECT, -10.0), reps = 5),
