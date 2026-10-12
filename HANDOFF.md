@@ -31,7 +31,8 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `715d2cc1edf459b238c733d576a7c454c16447c6` | Nomme le SHA d'admission. Non audité. Le rejeu Android de L-GK-11 reste à faire |
 | `070a9a0571ed1d0b30142581f857629d72ff4a9d` | Emprises hors ligne autour de ±180°. `area()` refuse une boîte unique fausse. `areas()` rend plusieurs emprises. Non audité. N'hérite pas du cycle 5 |
 | `e1ab2accc566605290271c686446b7a14a5996b5` | Recherche → confirmation → étape. Un plan d'eau n'est pas un point précis. `placeAsWaypoint` refuse tout ce qui n'est pas confirmé. Non audité. N'hérite pas du cycle 5 |
-| `5bafb27f366c2f9781a5a2c29fde27311bb986c1` | Préférence de réseau. Sentier et chemin demandés pour la marche et le trail, routes non interdites. `RouteNetworkRank` ne substitue pas. `FootCorridor` ne crée pas d'itinéraire. JVM ciblée 40/40. Non audité. N'hérite pas du cycle 5 |
+| `5bafb27f366c2f9781a5a2c29fde27311bb986c1` | Préférence de réseau. Sentier et chemin demandés pour la marche et le trail, routes non interdites. `RouteNetworkRank` ne substitue pas. `FootCorridor` ne crée pas d'itinéraire. JVM ciblée 40/40. Non audité. N'hérite pas du cycle 5. Ne crée pas de géométrie alternative |
+| `POSITION_SHA` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
 
 Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus.
 
@@ -83,7 +84,7 @@ Cette branche n'a pas d'écran. Les écrans R10 à R12 sont dans `paulhug/progra
 | `TravelModeTest` | JVM, même passe | 9/9, 0 échec. URL vélo inchangée |
 | `FootCorridorTest` | JVM, même passe | 3/3, 0 échec. Ceillac `NO_OTHER_LINK`. Guillestre `IDENTICAL` |
 | `MultisportPlannerTest` | JVM, même passe | 5/5, 0 échec. Trail sans corps enregistré : `UNREACHABLE` |
-| `MultisportPropertyTest` | JVM, même passe | 5/5, 0 échec |
+| `PositionFidelityTest` | JVM, JDK 17.0.20.1, 12 octobre 2026, 19:16 UTC | 8/8, 0 échec. Mercator < 1 cm. 0,0018° = 195–205 m, hors d'un rayon de 4 m |
 
 Non exécutés sur ce HEAD : suite JVM complète, Robolectric, tests instrumentés lancés, émulateur, Galaxy. `MapStyleTest` a été modifié pour MA4-01. Grok ne l'a pas relancé. L'audit l'a exécuté 4/4 sur `50c70cfc`.
 
@@ -102,7 +103,8 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 - **Localisation instrumentée.** Cause établie à partir des preuves du 12 octobre, sans nouvel émulateur : le fournisseur de test avait la position (`dumpsys`), l'application n'en a reçu aucune, la permission fine était accordée, et le processus n'avait ni activité ni service de premier plan. Le moteur n'a pas été alimenté. `GuidanceProbeTest` a réussi le même jour avec des positions synthétiques. Protocole : `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Admission : `LocationIntake`. Ce n'est pas une navigation réelle validée.
 - **Antiméridien.** `OfflineMapGeometry.area` refuse une emprise unique qui serait fausse ou mondiale. `areas` rend une emprise par côté, chacune ≤ 500 km². `MapBounds` n'est pas changé. Un manifeste reste une seule emprise : `OfflineCoverage` ne couvre pas les deux côtés avec un seul paquet. Contrat : `docs/grok/OFFLINE-ANTIMERIDIAN.md`. Pas de tuiles. Pas de téléphone.
 - **Recherche puis étape.** Un plan d'eau ou un cours d'eau est une emprise approximative (`AREA`), plus un point précis. `OutdoorFacade.placeAsWaypoint` n'accepte qu'une phase `CONFIRMED`. Le centre de la carte et le premier résultat ne deviennent pas une étape. Contrat : `docs/grok/PLACE-TO-ROUTE.md`. Pas une navigation. Pas un index de toutes les adresses.
-- **Préférence de réseau (G46-MAP-01, moteur).** `chemin_rural` ne changeait pas Guillestre (8 434,3 m identiques). La marche et le trail demandent maintenant nature sentier ou chemin, sans bannir les routes. La route empierrée ne compte plus comme sentier (Ceillac 0,620 → 0,491). Le village de Ceillac, dans l'extrait OSM, n'a pas d'autre raccord à pied une fois la route retirée. Aucune nouvelle réponse IGN. Pas une carte Galaxy. Enquête : `docs/grok/G46-MAP-01-RESEAU.md`. Fiche : `docs/grok/G46-MAP-01-MISTRAL.md`. Raccord : `docs/grok/ROUTE-NETWORK-CURSOR.md`.
+- **Préférence de réseau (G46-MAP-01, moteur).** `chemin_rural` ne changeait pas Guillestre (8 434,3 m identiques). La marche et le trail demandent maintenant nature sentier ou chemin, sans bannir les routes. La route empierrée ne compte plus comme sentier (Ceillac 0,620 → 0,491). Le village de Ceillac, dans l'extrait OSM, n'a pas d'autre raccord à pied une fois la route retirée. Aucune nouvelle réponse IGN. Pas une carte Galaxy. Cette préférence ne crée pas un autre tracé. Enquête : `docs/grok/G46-MAP-01-RESEAU.md`. Fiche : `docs/grok/G46-MAP-01-MISTRAL.md`. Raccord : `docs/grok/ROUTE-NETWORK-CURSOR.md`.
+- **Fidélité de position (G46-MAP-02).** Un écart visuel d'environ 200 m avec un rayon Android d'environ 4 m n'est pas, à lui seul, une coordonnée fausse. Aller-retour Mercator < 1 cm. Axes inversés : plus de 1 000 km. Huit pixels au zoom 12 valent environ 200 m en tuile 256, et la moitié en tuile 512. Le cap et l'inclinaison ne déplacent pas l'ancre. Aucun point de terrain inventé. Enquête : `docs/grok/G46-MAP-02-POSITION.md`. Protocole Galaxy : `docs/grok/POSITION-CURSOR.md`. Le diagnostic Cursor déjà en place n'est pas réécrit.
 - **MA4-02.** Non mesuré.
 - Pas de Galaxy. Pas de routage routier ni de TOP25 dans ce lot. Pas de navigation vocale.
 
@@ -114,7 +116,7 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 
 ## Prochaine action
 
-Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne, il suit `docs/grok/OFFLINE-ANTIMERIDIAN.md` sans fusionner ce SHA. Pour un lieu devenu étape, il suit `docs/grok/PLACE-TO-ROUTE.md`. Pour une variante marche ou trail, il suit `docs/grok/ROUTE-NETWORK-CURSOR.md` et ne présente pas l'ancien tracé Guillestre comme la réponse à la nouvelle URL. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une carte validée sur téléphone, ni comme une navigation, ni comme un itinéraire sûr. Le mot du cycle 5 ne se recopie pas sur le descendant.
+Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne, il suit `docs/grok/OFFLINE-ANTIMERIDIAN.md` sans fusionner ce SHA. Pour un lieu devenu étape, il suit `docs/grok/PLACE-TO-ROUTE.md`. Pour une variante marche ou trail, il suit `docs/grok/ROUTE-NETWORK-CURSOR.md` et ne présente pas l'ancien tracé Guillestre comme la réponse à la nouvelle URL. Pour un écart visuel d'environ 200 m, il suit `docs/grok/POSITION-CURSOR.md` : le diagnostic déjà sur sa branche, sans réécrire les coordonnées et sans traiter un rayon de 4 m comme une position vraie. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une carte validée sur téléphone, ni comme une navigation, ni comme un itinéraire sûr. Le mot du cycle 5 ne se recopie pas sur le descendant.
 
 ## Reprise
 
