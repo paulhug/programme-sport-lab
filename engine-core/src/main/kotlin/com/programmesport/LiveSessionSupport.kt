@@ -30,7 +30,11 @@ object LiveSessionResume {
      * début) + les actions dans l'ordre d'émission. Idempotent par construction.
      */
     fun resume(seed: Session?, actions: List<Action>, plan: Plan): ResumeOutcome {
-        var s = seed ?: SessionReducer.start(planIdOrGenerated(plan), plan, actions.firstOrNull()?.at ?: 0L)
+        // L'identité de la séance vient de l'état sérialisé, sinon de la première action —
+        // JAMAIS du plan : une action référence toujours la séance où elle a été émise, et
+        // un id dérivé du plan rejetterait toutes les actions comme « mauvaise séance ».
+        val id = seed?.id ?: actions.firstOrNull()?.session ?: planIdOrGenerated(plan)
+        var s = seed ?: SessionReducer.start(id, plan, actions.firstOrNull()?.at ?: 0L)
         var replayed = 0
         var ignored = 0
         val rejected = mutableListOf<String>()
@@ -52,6 +56,22 @@ object LiveSessionResume {
     }
 
     private fun planIdOrGenerated(plan: Plan) = plan.id.ifBlank { "session-${plan.name}" }
+
+    /**
+     * Équivalence d'état après restauration : une séance restaurée depuis son état
+     * sérialisé doit répondre exactement comme la séance vivante (invariant de reprise).
+     */
+    fun restoredMatchesLive(live: Session, restored: Session): List<String> {
+        val diffs = mutableListOf<String>()
+        if (live.id != restored.id) diffs += "Identifiant de séance divergent"
+        if (live.actual.size != restored.actual.size) diffs += "Nombre de séries divergent"
+        if (live.actual.map { it.id } != restored.actual.map { it.id }) diffs += "Identifiants de séries divergents"
+        if (live.done != restored.done) diffs += "Étapes terminées divergentes"
+        if (live.skipped != restored.skipped) diffs += "Étapes sautées divergentes"
+        if (live.stage != restored.stage) diffs += "État de progression divergent"
+        if (live.finished != restored.finished) diffs += "Fin de séance divergente"
+        return diffs
+    }
 
     data class StepOutcome(
         val stepId: String,

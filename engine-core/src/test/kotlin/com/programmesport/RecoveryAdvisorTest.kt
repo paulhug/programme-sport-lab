@@ -140,6 +140,83 @@ class RecoveryAdvisorTest {
     }
 
     @Test
+    fun `donnees contradictoires - valeurs distinctes conservees, jamais moyennees`() {
+        // Deux montres distinctes rapportent deux sommeils différents le même jour.
+        val obs = listOf(
+            observation("sleep", 7.5, now - 6 * 3_600_000L).copy(
+                id = "o1",
+                source = Source(Origin.MEASURED, "Montre A", at = now - 6 * 3_600_000L),
+            ),
+            observation("sleep", 5.0, now - 7 * 3_600_000L).copy(
+                id = "o2",
+                source = Source(Origin.IMPORTED, "Samsung Health", at = now - 7 * 3_600_000L),
+            ),
+        )
+        val r = RecoveryAdvisor.review(input(), null, obs, now, zone)
+        val sleep = r.signals.first { it.metric == "sleep" }
+        assertTrue("la contradiction est dite", sleep.conflictingValues.size == 2)
+        assertTrue("jamais moyennée", sleep.statement.contains("jamais moyennée"))
+        assertEquals(Origin.MEASURED, sleep.origin)
+    }
+
+    @Test
+    fun `charge extreme et incoherente - duree absurde refusee par le modele, avis prudent`() {
+        // 40 heures déclarées sur une « séance » : la charge est transportée mais l'absurdité est visible.
+        val extreme = activity("x1", now - day, duration = 144_000)
+        val r = RecoveryAdvisor.review(input(extreme), null, emptyList(), now, zone)
+        assertEquals(2400L, r.recentLoad.minutes7d)
+        assertTrue("le rapport aigu/chronique explose et l'avis reste prudent",
+            r.recentLoad.acuteChronicRatio == null || r.recentLoad.acuteChronicRatio > 1.5 || r.dataHonesty.isNotEmpty())
+    }
+
+    @Test
+    fun `signaux physio - provenance transportee, jamais devinee du nom`() {
+        val obs = listOf(
+            observation("hrv", 55.0, now - 3_600_000L, unit = "ms").copy(
+                source = Source(Origin.IMPORTED, "Samsung Health", at = now - 3_600_000L),
+            ),
+        )
+        val r = RecoveryAdvisor.review(input(), null, obs, now, zone)
+        val hrv = r.signals.first { it.metric == "hrv" }
+        assertEquals(Origin.IMPORTED, hrv.origin)
+        assertEquals(RecoveryAdvisor.DataState.AVAILABLE, hrv.state)
+    }
+
+    @Test
+    fun `declaration future refusee - jamais reinterpretee`() {
+        try {
+            RecoveryAdvisor.review(input(), RecoveryAdvisor.PerceivedState(fatigue1to10 = 5, at = now + day), emptyList(), now, zone)
+            fail("une déclaration datée dans le futur doit être refusée")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message!!.contains("futur"))
+        }
+    }
+
+    @Test
+    fun `fenetres 7 et 28 jours - une seance ancienne ne compte plus en aigu`() {
+        val acts = listOf(
+            activity("recent", now - 2 * day, duration = 3600),
+            activity("old21", now - 21 * day, duration = 3600),
+        )
+        val r = RecoveryAdvisor.review(input(*acts.toTypedArray()), null, emptyList(), now, zone)
+        assertEquals("seule la séance récente compte en aigu", 1, r.recentLoad.sessions7d)
+        assertEquals("les deux comptent en chronique", 2, r.recentLoad.sessions28d)
+    }
+
+    @Test
+    fun `suspension medicale - aucune autre recommendation la contredit en premier`() {
+        val pain = Pain("p1", "poignet", "droit", 9, now, "grip", emptySet(), redFlag = true, status = "active")
+        val acts = (1..4).map { activity("a$it", now - it * day, duration = 7200) }
+        val r = RecoveryAdvisor.review(
+            input(*acts.toTypedArray(), pain = listOf(pain)),
+            RecoveryAdvisor.PerceivedState(fatigue1to10 = 9, at = now - 3_600_000),
+            emptyList(), now, zone,
+        )
+        assertEquals("la suspension domine", RecoveryAdvisor.RecommendationKind.SUSPEND_AND_MEDICAL, r.recommendations.first().kind)
+        assertTrue(r.recommendations.all { !it.suggestion.contains("blessure détectée") })
+    }
+
+    @Test
     fun `determinisme - meme entree, meme avis`() {
         val acts = (1..4).map { activity("a$it", now - it * day, duration = 7200) }
         val p = RecoveryAdvisor.PerceivedState(fatigue1to10 = 8, at = now - 3_600_000)

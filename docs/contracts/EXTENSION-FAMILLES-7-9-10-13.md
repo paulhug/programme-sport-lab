@@ -23,7 +23,9 @@
 - **Erreurs** : aucune levée sur données manquantes (elles sont dites) ; `require` sur
   paramètres structurants uniquement (`weeks in 1..520`).
 - **Persistance attendue** : aucune (moteur pur). Le journal `Entry` reste la source de vérité.
-- **Tests** : `SportHistoryTest` (13 scénarios), `FamiliesCrossTest`.
+- **Tests** : `SportHistoryTest` (18 scénarios : vide, volumineux 2 000, imports répétés,
+  doublons, corrections rétroactives, suppression/restauration, unités/conversions,
+  fuseau en frontière de semaine, charge invalide), `FamiliesCrossTest`.
 
 ## FAMILLE 10 — `TrainingCalendar` (calendrier et planification)
 
@@ -32,27 +34,32 @@
   (`minutesByDay` 1-7 sans budget 0, `restDays`, `unavailable` fenêtres), `zone`, `horizonDays`.
 - **Sorties** : `CalendarReport` — sessions ordonnées, semaines (`CalendarWeek` avec verdict
   de charge et alerte surcharge ≥ 4 séances difficiles), `changes` (`CalendarChange` :
-  kind + fromAt + toAt + explication — TOUT déplacement est expliqué), `conflicts`,
-  `unknowns` (jours non déclarés = inconnus, jamais « indisponibles »).
+  UN changement final par séance déplacée — kind `rescheduled`/`unplaced`, raison complète),
+  `conflicts` (chaque étape d'arbitrage consignée), `unknowns` (jours non déclarés =
+  inconnus, jamais « indisponibles »).
 - **Arbitrage de conflit** : la séance FIXE (club/course) gagne ; la mobile est décalée d'un
   jour et la raison est citée. Jamais de suppression silencieuse ; horizon dépassé = séance
   laissée à sa date et dite.
 - **Reports** : `postpone(session, toAt)` préserve l'identité (id/goalId/titre) ;
   `replanMissed(planned, completedIds, now, availability, zone)` re-propose une séance
-  manquée au premier créneau libre sur 7 jours — sans doublon, sans « rattrapage » forcé
-  (constat si aucun créneau).
+  manquée au premier créneau libre **à partir de `now`** (jamais dans le passé), sans
+  doublon, sans « rattrapage » forcé (constat si aucun créneau). Les séances déjà
+  réalisées (`completedActivityIds`) et les séances futures ne sont jamais re-proposées.
 - **Erreurs** : ids dupliqués refusés ; budget 0 refusé (une absence se déclare via
-  `restDays`) ; report vers le passé refusé.
+  `restDays`) ; report vers le passé refusé ; semaine intégralement déclarée sans séance
+  (`restDays` 1-7) = refus explicite avec raison (jamais un crash, jamais une suppression).
 - **Persistance attendue** : aucune. L'intégrateur écrit éventuellement les propositions
   acceptées comme activités `PLANNED` dans le journal (contrat familles 1-5 inchangé).
-- **Tests** : `TrainingCalendarTest` (12 scénarios).
+- **Tests** : `TrainingCalendarTest` (17 scénarios : fuseaux, disponibilités modifiées, disciplines externes, re-planification répétée, semaine intégralement en repos).
 
 ## FAMILLE 7 — `RecoveryAdvisor` (santé, fatigue, récupération)
 
 - **Entrées** : `Input` (activités + `pain`), `PerceivedState` (fatigue/courbatures 0-10,
   zones, `at`), `observations: List<Observation>` (métriques `sleep`/`rhr`/`resting_heart_rate`/
   `hrv`/`weight` — provenance `Source`), `now`, `zone`.
-- **Sorties** : `RecoveryReport` — `signals` (`DataState` AVAILABLE/STALE…, âge, énoncé),
+- **Sorties** : `RecoveryReport` — `signals` (`DataState` AVAILABLE/STALE…, âge, énoncé,
+  `origin` transportée depuis `Source`, `conflictingValues` = valeurs distinctes du même
+  jour conservées et DITES, jamais moyennées),
   `recentLoad` (`TrainingLoadSnapshot` : charge 7 j/28 j, séances difficiles,
   `acuteChronicRatio` null si historique < 60 min), `perceived` (déclaration subjective
   DITE comme telle), `warnings`, `recommendations` (`RecommendationKind` : KEEP,
@@ -62,10 +69,12 @@
   transformée en certitude ; AUCUN diagnostic — douleur `redFlag` = SUSPEND_AND_MEDICAL
   (suspendre l'exercice concerné + avis médical adapté), jamais une « blessure détectée » ;
   données anciennes transportées mais exclues du calcul.
-- **Erreurs** : fatigue/courbatures hors 0-10 refusées.
+- **Erreurs** : fatigue/courbatures hors 0-10 refusées ; déclaration datée dans le
+  futur refusée (jamais réinterprétée) ; `SUSPEND_AND_MEDICAL` est toujours la première
+  recommandation lorsqu'une douleur `redFlag` est active.
 - **Persistance attendue** : aucune. Samsung Health arrive par contrat (`HealthImport`
   existant) — ce moteur ne fait AUCUN appel connecteur.
-- **Tests** : `RecoveryAdvisorTest` (12 scénarios).
+- **Tests** : `RecoveryAdvisorTest` (17 scénarios : contradictions, provenance, charge extrême, fenêtres 7/28 j, suspension dominante).
 
 ## FAMILLE 9 (extension) — `LiveSessionResume` (résumé + reprise)
 
@@ -74,14 +83,17 @@
 - **Sorties** : `ResumeOutcome` (session reconstruite, `replayed`, `ignoredDuplicates`,
   `rejected`) ; `RunSummary` (prévu/réalisé par étape `StepOutcome`, écarts DITS,
   tonnage chargé uniquement, corrections, interruptions, `completionPercent` null sans
-  séries prévues, `provenance` conservant `initialPlan`).
-- **Garanties** : idempotence par action (le réducteur ignore un id déjà vu — rejouer deux
-  fois ne change rien) ; ordre canonique (at, id) indépendant de l'ordre de liste ;
+  séries prévues, `provenance` conservant `initialPlan`) ; `restoredMatchesLive(live,
+  restored)` = liste d'écarts de restauration (vide = équivalence exacte).
+- **Garanties** : l'identité de la séance vient de l'état sérialisé ou de la première
+  action — JAMAIS du plan (rappel : un id dérivé du plan rejette toutes les actions) ;
+  idempotence par action (le réducteur ignore un id déjà vu — rejouer deux fois ne change
+  rien) ; ordre canonique (at, id) indépendant de l'ordre de liste ;
   action d'une autre séance rejetée avec raison, jamais réinterprétée ; aucune perte
   silencieuse ; aucune écriture.
 - **Compatibilité 9 historique** : `SessionReducer`/`LiveSessionEditing`/`SessionTime`
   inchangés — ce module est une couche AU-DESSUS, pas un second réducteur.
-- **Tests** : `LiveSessionSupportTest` (10 scénarios).
+- **Tests** : `LiveSessionSupportTest` (16 scénarios : abandon, reprise répétée, actions mélangées, sérialisation/corruption, séance partielle).
 
 ## Matrice de compatibilité (familles concernées 1-13)
 

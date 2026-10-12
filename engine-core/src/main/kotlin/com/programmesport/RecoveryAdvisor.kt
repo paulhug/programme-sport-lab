@@ -1,6 +1,7 @@
 package com.programmesport
 
 import java.time.ZoneId
+import kotlin.math.abs
 
 /**
  * FAMILLE 7 — Santé, fatigue et récupération.
@@ -49,6 +50,10 @@ object RecoveryAdvisor {
         val value: Double?,
         val ageHours: Long?,
         val statement: String,
+        /** Provenance transportée, jamais inférée d'un nom de fournisseur. */
+        val origin: Origin? = null,
+        /** Valeurs distinctes relevées pour la même métrique — contradiction DITE, jamais moyennée. */
+        val conflictingValues: List<Double> = emptyList(),
     )
 
     enum class RecommendationKind { KEEP, REDUCE_VOLUME, REDUCE_INTENSITY, REST_DAY, SUBSTITUTE_EXERCISE, SUSPEND_AND_MEDICAL }
@@ -103,30 +108,38 @@ object RecoveryAdvisor {
         )
     }
 
-    private fun reading(metric: String, value: Double?, at: Long?, now: Long, unit: String, labels: Pair<String, String>): SignalReading? {
+    private fun reading(metric: String, value: Double?, at: Long?, now: Long, unit: String, labels: Pair<String, String>, origin: Origin? = null, conflicts: List<Double> = emptyList()): SignalReading? {
         if (value == null || at == null) return null
         val age = (now - at).coerceAtLeast(0)
         val hours = age / 3_600_000
+        val conflictNote = if (conflicts.size > 1) " ${conflicts.size} valeurs distinctes relevées (${conflicts.joinToString()} $unit) : contradiction conservée, jamais moyennée." else ""
         return when {
-            hours <= 36 -> SignalReading(metric, DataState.AVAILABLE, value, hours, "Mesure ${labels.first} de $value $unit il y a ${hours} h : disponible.")
-            hours <= 7 * 24 -> SignalReading(metric, DataState.STALE, value, hours, "Mesure ${labels.first} de $value $unit vieille de ${hours / 24} jours : transportée mais signalée ancienne.")
-            else -> SignalReading(metric, DataState.STALE, value, hours, "Mesure ${labels.first} de ${hours / 24} jours : trop ancienne pour influencer la récupération, elle est ignorée du calcul.")
+            hours <= 36 -> SignalReading(metric, DataState.AVAILABLE, value, hours, "Mesure ${labels.first} de $value $unit il y a ${hours} h : disponible.$conflictNote", origin, conflicts)
+            hours <= 7 * 24 -> SignalReading(metric, DataState.STALE, value, hours, "Mesure ${labels.first} de $value $unit vieille de ${hours / 24} jours : transportée mais signalée ancienne.$conflictNote", origin, conflicts)
+            else -> SignalReading(metric, DataState.STALE, value, hours, "Mesure ${labels.first} de ${hours / 24} jours : trop ancienne pour influencer la récupération, elle est ignorée du calcul.", origin, conflicts)
         }
     }
 
     /** Signaux physiologiques depuis des observations canoniques (metrics: sleep/rhr/hrv/weight). */
     fun signals(observations: List<Observation>, now: Long): List<SignalReading> {
         val out = mutableListOf<SignalReading>()
-        val sleep = observations.filter { it.metric == "sleep" && it.unit == "h" && it.at <= now }.maxByOrNull { it.at }
-        val rhr = observations.filter { it.metric in setOf("rhr", "resting_heart_rate") && it.at <= now }.maxByOrNull { it.at }
-        val hrv = observations.filter { it.metric == "hrv" && it.at <= now }.maxByOrNull { it.at }
-        val weight = observations.filter { it.metric == "weight" && it.unit == "kg" && it.at <= now }.maxByOrNull { it.at }
-        reading("sleep", sleep?.value, sleep?.at, now, "h", "du sommeil" to "sommeil")?.let { out += it }
-        reading("resting_heart_rate", rhr?.value, rhr?.at, now, "bpm", "de FC au repos" to "FC repos")?.let { out += it }
-        reading("hrv", hrv?.value, hrv?.at, now, "ms", "de VFC" to "VFC")?.let { out += it }
-        reading("weight", weight?.value, weight?.at, now, "kg", "du poids" to "poids")?.let { out += it }
+        fun latest(metric: String, unit: String? = null) =
+            observations.filter { it.metric == metric && (unit == null || it.unit == unit) && it.at <= now }
+                .sortedWith(compareBy<Observation> { it.at }.thenBy { it.id })
+        fun emit(metric: String, label: Pair<String, String>, unit: String, rows: List<Observation>) {
+            val latestRow = rows.lastOrNull() ?: return
+            // Contradiction : valeurs distinctes le même jour — conservées et dites, jamais moyennées.
+            val conflicts = rows.filter { absDays(it.at, latestRow.at) == 0L }.map { it.value }.distinct().sorted()
+            reading(metric, latestRow.value, latestRow.at, now, unit, label, latestRow.source.origin, conflicts)?.let { out += it }
+        }
+        emit("sleep", "du sommeil" to "sommeil", "h", latest("sleep", "h"))
+        emit("resting_heart_rate", "de FC au repos" to "FC repos", "bpm", latest("resting_heart_rate") + latest("rhr"))
+        emit("hrv", "de VFC" to "VFC", "ms", latest("hrv"))
+        emit("weight", "du poids" to "poids", "kg", latest("weight", "kg"))
         return out
     }
+
+    private fun absDays(a: Long, b: Long): Long = abs(a - b) / DAY
 
     /**
      * Avis de récupération. Fonctionne avec zéro donnée connectée : la fatigue déclarée
@@ -163,10 +176,12 @@ object RecoveryAdvisor {
         if (perceived != null) {
             require(perceived.fatigue1to10 == null || perceived.fatigue1to10 in 0..10) { "Fatigue déclarée hors bornes" }
             require(perceived.soreness1to10 == null || perceived.soreness1to10 in 0..10) { "Courbatures déclarées hors bornes" }
+            require(perceived.at <= now) { "Déclaration datée dans le futur : refusée, jamais réinterprétée." }
             perceivedReading = SignalReading(
                 "perceived_fatigue", DataState.DECLARED, perceived.fatigue1to10?.toDouble(),
-                (now - perceived.at) / 3_600_000,
+                (now - perceived.at).coerceAtLeast(0) / 3_600_000,
                 "Fatigue déclarée ${perceived.fatigue1to10}/10, courbatures ${perceived.soreness1to10 ?: "non déclarées"}/10${if (perceived.sorenessZones.isEmpty()) "" else " (${perceived.sorenessZones.joinToString()})"} : déclaration subjective, jamais une mesure.",
+                Origin.MANUAL,
             )
             facts += perceivedReading.statement
         } else {

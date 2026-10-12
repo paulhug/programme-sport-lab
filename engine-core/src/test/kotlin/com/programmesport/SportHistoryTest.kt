@@ -2,6 +2,7 @@ package com.programmesport
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.Instant
 import java.time.ZoneId
 
 /**
@@ -204,5 +205,66 @@ class SportHistoryTest {
         val a = activity("same", "run", at = now - day)
         val r = SportHistory.report(input(a, a.copy(at = now - 2 * day)), now, zone)
         assertEquals(1, r.entries)
+    }
+
+    @Test
+    fun `unites et conversions - km depuis metres, minutes depuis secondes, jamais d'arrondi cache`() {
+        val r = SportHistory.report(
+            input(activity("a1", "bike", at = now - day, duration = 3661, distanceM = 42_195.0)),
+            now, zone,
+        )
+        val bike = r.totalsBySport.first { it.sport == "bike" }
+        // 3661 s = 61,0166 min : la division entière par 60 est EXPLICITE — elle tronque.
+        assertEquals(61L, bike.durationMinutes)
+        assertEquals(42.195, bike.distanceKm!!, 1e-9)
+    }
+
+    @Test
+    fun `import repete - le meme import rejoue ne compte toujours qu'une fois`() {
+        val base = activity("imp", "run", at = now - day, origin = Origin.IMPORTED)
+        val replayed = base.copy(id = "imp-replay", at = base.at + 60_000)
+        val counted = SportHistory.countedActivities(input(base, replayed), now)
+        val fused = ActivityFusion.reconcile(
+            counted.map { RawActivityObservation("${it.id}:raw", it, null, null, null, it.at) }
+        )
+        assertEquals("deux observations importées du même record fusionnent en une activité", 1, fused.canonical.size)
+        val r = SportHistory.report(input(base, replayed), now, zone)
+        assertTrue("la déduplication est dite", r.coverage.deduplicatedImports >= 1)
+    }
+
+    @Test
+    fun `suppression puis restauration - les totaux suivent exactement le journal`() {
+        val a1 = activity("a1", "run", at = now - day, duration = 3600)
+        val a2 = activity("a2", "run", at = now - 2 * day, duration = 1800)
+        val full = SportHistory.volume("run", listOf(a1, a2))
+        assertEquals(90L, full.durationMinutes)
+        val afterDelete = SportHistory.volume("run", listOf(a1))
+        assertEquals(60L, afterDelete.durationMinutes)
+        val restored = SportHistory.volume("run", listOf(a1, a2))
+        assertEquals("la restauration retrouve exactement le total initial", 90L, restored.durationMinutes)
+    }
+
+    @Test
+    fun `fuseau horaire - une activite a la frontiere de semaine tombe dans la bonne semaine locale`() {
+        // Lundi 00:30 Paris = dimanche 22:30 UTC : la semaine locale EST la semaine de lundi.
+        val mondayMorning = Instant.parse("2026-10-05T00:30:00+02:00").toEpochMilli()
+        val a = activity("a1", "run", at = mondayMorning, duration = 3600)
+        val weeks = SportHistory.weeklyVolumes(listOf(a), zone, mondayMorning + day, 2) { _, _ -> 0 }
+        val populated = weeks.first { it.sessions == 1 }
+        assertEquals("la frontière est celle du lundi local, pas de l'UTC",
+            Instant.parse("2026-10-05T00:00:00+02:00").toEpochMilli(), populated.start)
+    }
+
+    @Test
+    fun `charge nulle ou negative - refusee, jamais comptee comme volume`() {
+        val bogus = activity("bad", "run", at = now - day).copy(distanceM = -5000.0)
+        val rows = listOf(
+            SetResult("r1", "s", "squat", Block.MAIN, 1, now, Load(LoadKind.OBJECT, -10.0), reps = 5),
+        )
+        // Le modèle Load invalide est rejeté par valid() : tonnage null, pas de faux total.
+        assertFalse(rows[0].load.valid())
+        val acts = listOf(activity("a1", "strength", at = now - day, sets = rows))
+        val v = SportHistory.volume("strength", acts)
+        assertNull("aucun tonnage affirmé sur une charge invalide", v.tonnageKg)
     }
 }

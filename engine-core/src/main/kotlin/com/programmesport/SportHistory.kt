@@ -356,8 +356,12 @@ object SportHistory {
     ): SportHistoryReport {
         val counted = countedActivities(input, now)
         val imported = counted.count { a -> a.sources.any { it.origin == Origin.IMPORTED } }
+        // Fusion CANONIQUE sur TOUTES les observations (imports ET saisies locales) :
+        // un import Samsung Health correspondant à une séance déjà enregistrée est fusionné,
+        // jamais compté deux fois ; le compte de déduplication dit combien l'import a
+        // recouvert une saisie existante.
         val fusion = ActivityFusion.reconcile(
-            counted.filter { a -> a.sources.any { it.origin == Origin.IMPORTED } }.map { RawActivityObservation("${it.id}:raw", it, null, null, null, it.at) }
+            counted.map { RawActivityObservation("${it.id}:raw", it, null, null, null, it.at) }
         )
         val anomalies = mutableListOf<String>()
         val incomplete = mutableListOf<String>()
@@ -370,7 +374,7 @@ object SportHistory {
         val visibleGoals = input.goals.filter { it.status !in setOf(GoalStatus.ARCHIVED, GoalStatus.ABANDONED) }
         return SportHistoryReport(
             entries = counted.size,
-            coverage = Coverage(counted.size, incomplete, imported, imported - fusion.canonical.size),
+            coverage = Coverage(counted.size, incomplete, imported, counted.size - fusion.canonical.size),
             totalsBySport = counted.map { it.sport }.distinct().sorted().map { volume(it, counted) },
             global = volume(null, counted),
             records = records(counted, now),

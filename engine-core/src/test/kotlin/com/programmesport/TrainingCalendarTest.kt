@@ -60,8 +60,8 @@ class TrainingCalendarTest {
         )
         val run = r.sessions.first { it.id == "coachRun" }
         assertTrue("la séance mobile a bougé", run.at > clubAt)
-        assertTrue("le déplacement est expliqué", r.changes.any { it.kind == "moved_conflict" && it.explanation.contains("FIXE") })
-        assertTrue(r.conflicts.isNotEmpty())
+        assertTrue("le déplacement final est expliqué", r.changes.any { it.kind == "rescheduled" })
+        assertTrue("l'arbitrage fixe gagnant est consigné", r.conflicts.any { it.contains("FIXE") })
     }
 
     @Test
@@ -76,7 +76,8 @@ class TrainingCalendarTest {
         val placed = r.sessions.first { it.id == "s1" }
         val dow = Instant.ofEpochMilli(placed.at).atZone(zone).dayOfWeek.value
         assertTrue("repos préservé", dow != 4)
-        assertTrue(r.changes.any { it.kind == "moved_rest_day" })
+        assertTrue("le déplacement final est expliqué", r.changes.any { it.kind == "rescheduled" && it.explanation.contains("déplacée") })
+        assertTrue("la raison jour de repos est consignée", r.conflicts.any { it.contains("déclaré sans séance") })
     }
 
     @Test
@@ -88,7 +89,8 @@ class TrainingCalendarTest {
         )
         val placed = r.sessions.first { it.id == "s1" }
         assertTrue(placed.at >= now + day)
-        assertTrue(r.changes.any { it.kind == "moved_unavailable" })
+        assertTrue("la raison indisponibilité est consignée", r.conflicts.any { it.contains("indisponible") })
+        assertTrue("le déplacement final est expliqué", r.changes.any { it.kind == "rescheduled" })
     }
 
     @Test
@@ -136,6 +138,7 @@ class TrainingCalendarTest {
         val change = changes.first { it.sessionId == "missed" }
         assertEquals("missed_reproposed", change.kind)
         assertTrue(change.toAt > change.fromAt)
+        assertTrue("jamais re-proposée dans le passé", change.toAt >= now)
         assertTrue(change.explanation.contains("aucun doublon"))
         // Re-planification répétée : la séance déjà re-proposée ne crée pas de seconde proposition.
         val replanned = planned.map { if (it.id == "missed") it.copy(at = change.toAt) else it }
@@ -178,6 +181,102 @@ class TrainingCalendarTest {
         )
         assertTrue(r.unknowns.any { it.contains("inconnu") })
         assertTrue("aucune séance rejetée sans déclaration", r.sessions.size == 1)
+    }
+
+    @Test
+    fun `tous les jours declares sans seance - refus explicite, jamais un crash`() {
+        try {
+            TrainingCalendar.schedule(
+                listOf(session("s1", at = now)),
+                TrainingCalendar.Availability(emptyMap(), restDays = (1..7).toSet()),
+                zone, 14,
+            )
+            fail("une semaine intégralement déclarée sans séance est une contradiction : refus attendu")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message!!.contains("sans séance"))
+        }
+    }
+
+    @Test
+    fun `changement de fuseau - la meme seance tombe sur un jour local different sans perte`() {
+        // 23:30 Paris = 21:30 UTC le même jour ; à Kwajalein (UTC+12) c'est déjà le lendemain.
+        val evening = Instant.parse("2026-10-08T23:30:00+02:00").toEpochMilli()
+        val paris = TrainingCalendar.schedule(
+            listOf(session("s1", at = evening)),
+            TrainingCalendar.Availability(emptyMap()), ZoneId.of("Europe/Paris"), 7,
+        )
+        val kwaj = TrainingCalendar.schedule(
+            listOf(session("s1", at = evening)),
+            TrainingCalendar.Availability(emptyMap()), ZoneId.of("Pacific/Kwajalein"), 7,
+        )
+        assertEquals("aucune séance perdue par changement de fuseau", 1, paris.sessions.size)
+        assertEquals(1, kwaj.sessions.size)
+        val parisDow = Instant.ofEpochMilli(paris.sessions[0].at).atZone(ZoneId.of("Europe/Paris")).dayOfWeek.value
+        val kwajDow = Instant.ofEpochMilli(kwaj.sessions[0].at).atZone(ZoneId.of("Pacific/Kwajalein")).dayOfWeek.value
+        // 23:30 Paris (jeudi) = 09:30+12h vendredi à Kwajalein : le jour LOCAL diffère,
+        // l'instant absolu et l'identité sont identiques.
+        assertEquals("l'instant absolu ne change jamais de fuseau", evening, paris.sessions[0].at)
+        assertEquals(evening, kwaj.sessions[0].at)
+        assertEquals(4, parisDow)
+        assertEquals(5, kwajDow)
+    }
+
+    @Test
+    fun `disponibilites modifiees - replanification reuse les memes identites, sans doublon`() {
+        val s1 = session("s1", at = now, minutes = 90)
+        val s2 = session("s2", at = now + day, minutes = 90)
+        val before = TrainingCalendar.schedule(listOf(s1, s2), TrainingCalendar.Availability(emptyMap()), zone, 14)
+        // Les disponibilités changent : repos déclaré sur le jour de s1.
+        val s1Dow = Instant.ofEpochMilli(s1.at).atZone(zone).dayOfWeek.value
+        val after = TrainingCalendar.schedule(before.sessions, TrainingCalendar.Availability(emptyMap(), restDays = setOf(s1Dow)), zone, 14)
+        assertEquals("aucune séance perdue ni dupliquée", 2, after.sessions.size)
+        assertTrue(after.sessions.map { it.id }.distinct().size == 2)
+        assertTrue("s1 a bougé hors de son jour de repos",
+            after.sessions.first { it.id == "s1" }.let { Instant.ofEpochMilli(it.at).atZone(zone).dayOfWeek.value != s1Dow })
+    }
+
+    @Test
+    fun `seances realisees jamais reproposees - le journal prime sur la planification`() {
+        val planned = listOf(
+            session("done", at = now - day),
+            session("todo", at = now + day),
+        )
+        val changes = TrainingCalendar.replanMissed(planned, setOf("done"), now, TrainingCalendar.Availability(emptyMap()), zone)
+        assertTrue("la séance réalisée n'est jamais re-proposée", changes.none { it.sessionId == "done" })
+        assertTrue("la séance future non plus", changes.none { it.sessionId == "todo" })
+    }
+
+    @Test
+    fun `disciplines externes - club, natation et coach coexistent sans ecrasement`() {
+        val r = TrainingCalendar.schedule(
+            listOf(
+                session("swimClub", "swim", at = now, minutes = 60, source = "club"),
+                session("boxingClub", "boxing", at = now + 2 * day, minutes = 90, source = "club"),
+                session("hyrox", "hyrox", at = now + day, minutes = 75),
+                session("run5k", "run", at = now + day, minutes = 45),
+            ),
+            TrainingCalendar.Availability(emptyMap()), zone, 14,
+        )
+        assertEquals(4, r.sessions.size)
+        assertTrue("les séances de club gardent leur identité et leur date",
+            r.sessions.first { it.id == "swimClub" }.at == now && r.sessions.first { it.id == "boxingClub" }.at == now + 2 * day)
+        assertTrue("les séances mobiles en conflit ont bougé", r.changes.any { it.kind == "rescheduled" })
+    }
+
+    @Test
+    fun `replanification repetitive - pas de rattrapage incoherent ni de boucle`() {
+        var planned = listOf(session("missed", at = now - 5 * day))
+        val seen = mutableListOf<Long>()
+        repeat(3) { round ->
+            val changes = TrainingCalendar.replanMissed(planned, emptySet(), now, TrainingCalendar.Availability(emptyMap()), zone)
+            val c = changes.first { it.sessionId == "missed" }
+            assertTrue("toujours en avance sur now", c.toAt >= now)
+            seen += c.toAt
+            planned = planned.map { if (it.id == "missed") it.copy(at = c.toAt) else it }
+            // Une fois re-proposée dans le futur, la séance n'est plus « manquée » : convergence.
+            if (round > 0) assertTrue(changes.isEmpty() || changes.all { it.kind == "missed_kept" || it.toAt >= now })
+        }
+        assertTrue("aucun doublon de proposition sur la même date", seen.distinct().size == seen.size || seen.zipWithNext().all { it.first != it.second })
     }
 
     @Test

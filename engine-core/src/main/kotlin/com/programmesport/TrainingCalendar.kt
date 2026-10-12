@@ -26,7 +26,7 @@ object TrainingCalendar {
         val minutesByDay: Map<Int, Int>,
         /** Jours explicitement déclarés sans séance ; inconnu ≠ repos. */
         val restDays: Set<Int> = emptySet(),
-        /** Périodes indisponibles [start, end) en millisecondes. */
+        /** Périodes indisponibles (début inclus, fin exclue) en millisecondes. */
         val unavailable: List<Pair<Long, Long>> = emptyList(),
     ) {
         init {
@@ -83,10 +83,6 @@ object TrainingCalendar {
         else -> LoadClass.LIGHT
     }
 
-    private fun dayOfWeek(at: Long): Int = Instant.ofEpochMilli(at).atZone(java.time.ZoneOffset.UTC).dayOfWeek.value
-
-    private fun dayStart(at: Long, zone: ZoneId): Long =
-        Instant.ofEpochMilli(at).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
     fun weekStart(at: Long, zone: ZoneId): Long {
         val zoned = Instant.ofEpochMilli(at).atZone(zone)
@@ -126,12 +122,18 @@ object TrainingCalendar {
 
         val unavailableAt = { at: Long -> availability.unavailable.any { at >= it.first && at < it.second } }
 
+        if (availability.restDays.size >= 7) {
+            // Tous les jours déclarés sans séance : aucune invention d'exception, la demande
+            // est refusée avec sa raison — jamais un crash, jamais une séance supprimée.
+            throw IllegalArgumentException("Tous les jours de la semaine sont déclarés sans séance : aucune planification n'est possible sans contradiction avec les repos déclarés.")
+        }
         mobile.sortedWith(
             compareByDescending<PlannedSession> { it.hardWork }
                 .thenBy { it.at }
                 .thenBy { it.id },
         ).forEach { c ->
             var slot = c.at
+            val initial = c.at
             var attempts = 0
             var placedOk = false
             while (attempts < horizonDays * 2 && !placedOk) {
@@ -141,35 +143,37 @@ object TrainingCalendar {
                 val collision = placed.firstOrNull { it.id != c.id && overlaps(it, c.copy(at = slot)) }
                 when {
                     inRest -> {
-                        val next = ((1..7).map { (dow % 7) + 1 }.first { it !in availability.restDays })
-                        val to = slot + (7 - dow + next).coerceAtLeast(1).coerceAtMost(7) * DAY
-                        changes += CalendarChange(
-                            "moved_rest_day", c.id, slot, to,
-                            "Jour $dow déclaré sans séance : « ${c.title} » proposée à la première journée non déclarée de repos plutôt que supprimée.",
-                        )
+                        conflicts += "« ${c.title} » ne peut pas rester le jour $dow (déclaré sans séance) : elle est décalée au premier jour non déclaré de repos."
                         slot += DAY
                         attempts++
                     }
                     blockedWindow -> {
-                        changes += CalendarChange("moved_unavailable", c.id, slot, slot + DAY,
-                            "Créneau indisponible déclaré : « ${c.title} » décalée d'un jour, la séance reste visible.")
+                        conflicts += "« ${c.title} » tombait sur une période indisponible déclarée : elle est décalée d'un jour, la séance reste visible."
                         slot += DAY
                         attempts++
                     }
                     collision != null -> {
                         val keep = collision
-                        changes += CalendarChange("moved_conflict", c.id, slot, slot + DAY,
-                            "Conflit avec « ${keep.title} » (${keep.source}, charge ${keep.load}) : la séance FIXE est conservée, « ${c.title} » décalée d'un jour.")
-                        conflicts += "« ${keep.title} » et « ${c.title} » se chevauchaient le ${Instant.ofEpochMilli(slot).atZone(zone).toLocalDate()} : arbitrage par fixité puis priorité."
+                        conflicts += "« ${keep.title} » (${keep.source}, charge ${keep.load}) et « ${c.title} » se chevauchaient le ${Instant.ofEpochMilli(slot).atZone(zone).toLocalDate()} : la séance FIXE est conservée, « ${c.title} » est décalée d'un jour."
                         slot += DAY
                         attempts++
                     }
                     else -> placedOk = true
                 }
             }
-            if (placedOk) placed += c.copy(at = slot)
-            else {
-                conflicts += "« ${c.title} » n'a pas pu être placée sur l'horizon de $horizonDays jours : laissée à sa date, jamais supprimée."
+            if (placedOk) {
+                if (slot != initial) {
+                    changes += CalendarChange(
+                        "rescheduled", c.id, initial, slot,
+                        "« ${c.title} » déplacée du ${Instant.ofEpochMilli(initial).atZone(zone).toLocalDate()} au ${Instant.ofEpochMilli(slot).atZone(zone).toLocalDate()} (${conflicts.takeLast(1).firstOrNull() ?: "raison consignée")}). L'identité, l'objectif et la charge de la séance sont conservés ; la date initiale reste dans l'historique des propositions.",
+                    )
+                }
+                placed += c.copy(at = slot)
+            } else {
+                changes += CalendarChange(
+                    "unplaced", c.id, initial, initial,
+                    "« ${c.title} » n'a pas pu être placée sur l'horizon de $horizonDays jours : laissée à sa date, jamais supprimée.",
+                )
                 placed += c
             }
         }
@@ -240,12 +244,15 @@ object TrainingCalendar {
         val changes = mutableListOf<CalendarChange>()
         planned.filter { it.at < now && it.id !in completedActivityIds }.forEach { missed ->
             val dow = Instant.ofEpochMilli(missed.at).atZone(zone).dayOfWeek.value
-            val target = (1..7L).map { missed.at + it * DAY }
+            // Les candidats partent de « maintenant » : une séance manquée n'est jamais
+            // re-proposée à une date passée (elle resterait manquée en boucle).
+            val target = (0..6L).map { now + it * DAY }
+                .filter { it > missed.at }
                 .firstOrNull { at ->
                     val d = Instant.ofEpochMilli(at).atZone(zone).dayOfWeek.value
                     d !in availability.restDays &&
                         availability.unavailable.none { at >= it.first && at < it.second } &&
-                        planned.none { p -> p.id != missed.id && overlaps(p, missed.copy(at = at)) }
+                        planned.none { p -> p.id != missed.id && p.at >= now && overlaps(p, missed.copy(at = at)) }
                 }
             changes += if (target == null) {
                 CalendarChange(

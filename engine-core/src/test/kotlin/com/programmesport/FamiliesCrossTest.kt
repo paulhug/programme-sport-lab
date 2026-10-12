@@ -118,6 +118,81 @@ class FamiliesCrossTest {
     }
 
     @Test
+    fun `invariant - pas de modification retroactive injustifiee du journal`() {
+        val acts = listOf(activity("a1", now - day), activity("a2", now - 2 * day))
+        val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
+        val before = acts.map { it to it.at }
+        SportHistory.report(input, now, zone)
+        RecoveryAdvisor.review(input, null, emptyList(), now, zone)
+        TrainingCalendar.schedule(
+            acts.map { TrainingCalendar.PlannedSession(it.id, null, it.sport, it.at, 60, TrainingCalendar.LoadClass.LIGHT, false, "coach", "Séance", emptyList()) },
+            TrainingCalendar.Availability(emptyMap()), zone, 14,
+        )
+        assertTrue("aucun moteur ne modifie les activités d'entrée",
+            before.all { (a, at) -> acts.first { it.id == a.id }.at == at })
+    }
+
+    @Test
+    fun `invariant - jamais de confusion entre prevu et realise`() {
+        val plannedOnly = activity("p1", now + day).copy(state = ActivityState.PLANNED)
+        val done = activity("d1", now - day)
+        val r = SportHistory.report(Input(listOf(plannedOnly, done), emptyList(), emptyList(), emptyList(), Settings()), now, zone)
+        assertEquals("seule la séance réalisée alimente les volumes", 1, r.global.sessions)
+        assertTrue("la planifiée est dite à venir, pas réalisée",
+            r.plannedVsActual.first { it.activityId == "p1" }.status == "À venir")
+        val recovery = RecoveryAdvisor.review(Input(listOf(plannedOnly, done), emptyList(), emptyList(), emptyList(), Settings()), null, emptyList(), now, zone)
+        assertEquals("la charge de récupération ne compte que le réalisé", 1, recovery.recentLoad.sessions28d)
+    }
+
+    @Test
+    fun `invariant - jamais de calcul fiable affirme sur donnees insuffisantes`() {
+        // Une seule séance de 30 min sur 28 jours : le rapport aigu/chronique n'est PAS affirmé.
+        val r = RecoveryAdvisor.review(
+            Input(listOf(activity("only", now - day, duration = 1800)), emptyList(), emptyList(), emptyList(), Settings()),
+            null, emptyList(), now, zone,
+        )
+        assertNull("ratio non affirmé sous 60 min chroniques", r.recentLoad.acuteChronicRatio)
+        assertTrue(r.dataHonesty.any { it.contains("insuffisant") })
+        // Trois séances mais une seule comparable : la tendance de progression n'est pas affirmée.
+        val rows = (1..2).map { i ->
+            SetResult("r$i", "s1", "squat", Block.MAIN, 1, now - i * day,
+                Load(LoadKind.BAR_TOTAL, 60.0 + i * 5.0, "bar", 20.0), reps = 5, rir = 2, techniqueOk = true)
+        }
+        val acts = listOf(activity("a1", "strength", at = now - 2 * day, sets = rows.take(1)),
+            activity("a2", "strength", at = now - day, sets = rows.drop(1)))
+        val progress = SportHistory.exerciseProgress(acts, now)
+        assertTrue("moins de trois points : tendance non établie",
+            progress.all { it.trend == "Tendance non établie" })
+    }
+
+    @Test
+    fun `scenario generatif deterministe - 2000 activites arbitraires sans invariant rompu`() {
+        // Générateur déterministe (LCG) : mêmes graines, mêmes scénarios, reproductibles chez Cursor.
+        var seed = 42L
+        fun rnd(limit: Long): Long { seed = (seed * 6364136223846793005L + 1442695040888963407L); return ((seed ushr 33) % limit).coerceAtLeast(0) }
+        val sports = listOf("run", "bike", "swim", "strength", "hyrox", "boxing")
+        val acts = (1..2000).map { i ->
+            activity(
+                "gen$i", sports[rnd(6).toInt()], now - rnd(360) * day - rnd(86_400_000L),
+                duration = 600 + rnd(7200), rpe = 1.0 + rnd(90) / 10.0,
+            )
+        }
+        val input = Input(acts, emptyList(), emptyList(), emptyList(), Settings())
+        val r = SportHistory.report(input, now, zone)
+        val recovery = RecoveryAdvisor.review(input, null, emptyList(), now, zone)
+        // Invariants : aucun doublon d'id, aucune activité future comptée, aucun total négatif.
+        assertEquals(acts.size, acts.map { it.id }.distinct().size)
+        assertTrue(r.entries <= acts.size)
+        assertTrue((r.global.durationMinutes ?: 0) >= 0)
+        assertTrue((r.global.distanceKm ?: 0.0) >= 0.0)
+        assertEquals("le nombre compté est identique des deux côtés", r.entries, recovery.recentLoad.sessions28d + acts.count { it.at <= now - 28L * day })
+        // Déterminisme : un second passage produit le même rapport.
+        val r2 = SportHistory.report(input, now, zone)
+        assertEquals(r.global.durationMinutes, r2.global.durationMinutes)
+        assertEquals(r.records.map { it.value }, r2.records.map { it.value })
+    }
+
+    @Test
     fun `fuseau horaire - historique et calendrier partagent la meme definition de jour local`() {
         val acts = listOf(activity("a1", now), activity("a2", now + 2 * day))
         val weeks = SportHistory.weeklyVolumes(acts, zone, now + 3 * day, 2) { _, _ -> 0 }
