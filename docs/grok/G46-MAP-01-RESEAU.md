@@ -1,6 +1,6 @@
 # G46-MAP-01 — préférence de réseau, pas un second moteur
 
-12 octobre 2026. Branche `grok/outdoor-finalisation-2027`. JVM seulement.
+12 octobre 2026. Branche `grok/outdoor-finalisation-2027`. SHA métier `5bafb27f366c2f9781a5a2c29fde27311bb986c1`. JVM seulement.
 Ce lot ne répond pas à l'écran Claude (ruban WC-G46-MAP-01 dans `docs/contracts/OUTDOOR-2027.md` §7). Il ne promet aucun itinéraire sûr et n'interdit pas les routes par principe.
 
 Trois lectures, jamais confondues :

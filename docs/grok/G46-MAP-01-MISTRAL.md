@@ -4,7 +4,7 @@ Dépôt `paulhug/programme-sport-lab`.
 Branche `grok/outdoor-finalisation-2027`.
 Base de la PR #7 : `grok/outdoor-2027`, non réécrite.
 Ce document est une fiche de preuves JVM. Il ne reprend pas le verdict du cycle 5 (`50c70cfc`). Un descendant n'hérite pas du mot de son ancêtre.
-Le SHA métier est nommé dans le commit documentaire qui suit le code. Lire `git rev-parse HEAD`.
+Le SHA métier de ce lot est `5bafb27f366c2f9781a5a2c29fde27311bb986c1`. Le commit documentaire qui le nomme n'étend pas un verdict d'audit. Lire `git rev-parse HEAD` avant de qualifier.
 
 ## À contrôler
 

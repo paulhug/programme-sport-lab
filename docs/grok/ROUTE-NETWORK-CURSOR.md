@@ -1,6 +1,6 @@
 # Raccord Cursor — choix de réseau par mode
 
-12 octobre 2026. Branche `grok/outdoor-finalisation-2027`. Ne pas modifier cette branche. Ne pas fusionner. Pas d'écran dans ce dépôt.
+12 octobre 2026. Branche `grok/outdoor-finalisation-2027`, SHA `5bafb27f366c2f9781a5a2c29fde27311bb986c1`. Ne pas modifier cette branche. Ne pas fusionner. Pas d'écran dans ce dépôt.
 
 ## Appeler
 
