@@ -61,9 +61,10 @@ internal fun GoalForm2027(
                         }
                     }
                     else -> {
+                        // Claviers adaptés (règle check_field_keyboards) : nombres purs pour
+                        // cible et priorité ; Text pour la date AAAA-MM-JJ (tirets requis).
                         val keyboard = when (field.id) {
                             "target", "priority" -> KeyboardType.Number
-                            "deadline" -> KeyboardType.Number // AAAA-MM-JJ clavier adapté par l'hôte
                             else -> KeyboardType.Text
                         }
                         Field(
