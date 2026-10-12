@@ -34,8 +34,9 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `5bafb27f366c2f9781a5a2c29fde27311bb986c1` | Préférence de réseau. Sentier et chemin demandés pour la marche et le trail, routes non interdites. `RouteNetworkRank` ne substitue pas. `FootCorridor` ne crée pas d'itinéraire. JVM ciblée 40/40. Non audité. N'hérite pas du cycle 5. Ne crée pas de géométrie alternative |
 | `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
 | `1adc3c2aa96b3f04214f045880395d229e101b98` | Suivi sur parcours qui se recoupe. Un long détour ne fait plus sauter un tour. `coveredFraction` ignore l'avance non observée. Demi-tour cumulé signalé. JVM `TrackAlignmentTest` 12/12, `LiveGuidanceTest` 14/14, `DistanceExplainTest` 4/4. 210 km : 8 400 points, 162 ms. Non audité. N'hérite pas du cycle 5 |
+| `FOLLOW_SHA` | Demande IGN supportée. `prefer nature=sentier` est un HTTP 400. Marche et trail demandent `prefer importance=6`. Guillestre → Ceillac : voirie 11 656 m → 2 844 m, +419 m. La boucle Guillestre reste 8 434,3 m : pas d'autre chemin. Non audité. N'hérite pas du cycle 5. Ne déclare pas G46 clos |
 
-Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `1adc3c2aa96b3f04214f045880395d229e101b98` non plus.
+Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `1adc3c2aa96b3f04214f045880395d229e101b98` non plus. `FOLLOW_SHA` non plus.
 
 ## Fonctions disponibles
 
@@ -87,6 +88,9 @@ Cette branche n'a pas d'écran. Les écrans R10 à R12 sont dans `paulhug/progra
 | `MultisportPlannerTest` | JVM, même passe | 5/5, 0 échec. Trail sans corps enregistré : `UNREACHABLE` |
 | `PositionFidelityTest` | JVM, JDK 17.0.20.1, 12 octobre 2026, 19:16 UTC | 8/8, 0 échec. Mercator < 1 cm. 0,0018° = 195–205 m, hors d'un rayon de 4 m |
 | `TrackAlignmentTest` | JVM, JDK 17.0.20.1, 12 octobre 2026, 19:49 UTC | 12/12, 0 échec. Avant : retour à 5 256 m. 210 km : 8 400 points, 162 ms |
+| `IgnFootPreferenceTest` | JVM, JDK 17.0.20.1, 12 octobre 2026, 21:05 UTC | 3/3. Ceillac 7 406,4 → 7 607,5 m. Guillestre → Ceillac 12 558,1 → 12 976,8 m |
+| `RouteNetworkRankTest` | même JDK, 21:05 UTC | 7/7. L'URL trail ne contient plus `prefer` sur `nature` |
+| `FootCorridorTest` | 21:06 UTC | 3/3. Le village de Ceillac reste sans autre lien dans l'extrait |
 | `LiveGuidanceTest` | même passe | 14/14, 0 échec. 253 km, 36 275 positions, 6,3 µs/position. Moteur non modifié |
 | `DistanceExplainTest` | même passe | 4/4, 0 échec |
 | `OutdoorFacadeContractTest` | JVM, JDK 17.0.20.1, 12 octobre 2026, 19:49 UTC | 7/7, 0 échec |
@@ -112,6 +116,7 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 - **Préférence de réseau (G46-MAP-01, moteur).** `chemin_rural` ne changeait pas Guillestre (8 434,3 m identiques). La marche et le trail demandent maintenant nature sentier ou chemin, sans bannir les routes. La route empierrée ne compte plus comme sentier (Ceillac 0,620 → 0,491). Le village de Ceillac, dans l'extrait OSM, n'a pas d'autre raccord à pied une fois la route retirée. Aucune nouvelle réponse IGN. Pas une carte Galaxy. Cette préférence ne crée pas un autre tracé. Enquête : `docs/grok/G46-MAP-01-RESEAU.md`. Fiche : `docs/grok/G46-MAP-01-MISTRAL.md`. Raccord : `docs/grok/ROUTE-NETWORK-CURSOR.md`.
 - **Fidélité de position (G46-MAP-02).** Un écart visuel d'environ 200 m avec un rayon Android d'environ 4 m n'est pas, à lui seul, une coordonnée fausse. Aller-retour Mercator < 1 cm. Axes inversés : plus de 1 000 km. Huit pixels au zoom 12 valent environ 200 m en tuile 256, et la moitié en tuile 512. Le cap et l'inclinaison ne déplacent pas l'ancre. Aucun point de terrain inventé. Enquête : `docs/grok/G46-MAP-02-POSITION.md`. Protocole Galaxy : `docs/grok/POSITION-CURSOR.md`. Le diagnostic Cursor déjà en place n'est pas réécrit.
 - **Suivi sur parcours qui se recoupe.** Avant : retour de détour placé à 5 256 m sur un tour de 2 513 m, sans `SKIPPED`. Après : le passage quitté. L'aller-retour ne bascule plus sur la jambe retour (avant 4 159 m, moitié 2 224 m). La trace reçue n'est pas modifiée. `LiveGuidance` et `CourseFollow` inchangés. Raccord : `docs/grok/TRACK-FOLLOW-CURSOR.md`.
+- **Routage montagne (suite G46).** `prefer nature=sentier` est refusé par IGN (HTTP 400). La marche et le trail demandent `importance` 6, contrainte supportée, sans interdire les routes. Guillestre → Ceillac change de tracé. La boucle Guillestre → Mont-Dauphin non : pas d'autre chemin dans BD TOPO. Enquête : `docs/grok/G46-MAP-01-SUITE.md`. G46 n'est pas clos.
 - **MA4-02.** Non mesuré.
 - Pas de Galaxy. Pas de routage routier ni de TOP25 dans ce lot. Pas de navigation vocale.
 
@@ -123,7 +128,7 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 
 ## Prochaine action
 
-Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne, il suit `docs/grok/OFFLINE-ANTIMERIDIAN.md` sans fusionner ce SHA. Pour un lieu devenu étape, il suit `docs/grok/PLACE-TO-ROUTE.md`. Pour une variante marche ou trail, il suit `docs/grok/ROUTE-NETWORK-CURSOR.md` et ne présente pas l'ancien tracé Guillestre comme la réponse à la nouvelle URL. Pour un écart visuel d'environ 200 m, il suit `docs/grok/POSITION-CURSOR.md` : le diagnostic déjà sur sa branche, sans réécrire les coordonnées et sans traiter un rayon de 4 m comme une position vraie. Pour une trace sur un parcours qui se recoupe, il suit `docs/grok/TRACK-FOLLOW-CURSOR.md` : `alignTrack` seulement, sans second moteur et sans inventer un tour. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une carte validée sur téléphone, ni comme une navigation, ni comme un itinéraire sûr. Le mot du cycle 5 ne se recopie pas sur le descendant.
+Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne, il suit `docs/grok/OFFLINE-ANTIMERIDIAN.md` sans fusionner ce SHA. Pour un lieu devenu étape, il suit `docs/grok/PLACE-TO-ROUTE.md`. Pour une variante marche ou trail, il suit `docs/grok/ROUTE-NETWORK-CURSOR.md` et ne présente pas l'ancien tracé Guillestre comme la réponse à la nouvelle URL. Pour un écart visuel d'environ 200 m, il suit `docs/grok/POSITION-CURSOR.md` : le diagnostic déjà sur sa branche, sans réécrire les coordonnées et sans traiter un rayon de 4 m comme une position vraie. Pour une trace sur un parcours qui se recoupe, il suit `docs/grok/TRACK-FOLLOW-CURSOR.md` : `alignTrack` seulement, sans second moteur et sans inventer un tour. Pour une marche ou un trail, il envoie l'URL actuelle de `RouteMath.routeUrl` (`importance` 6) et ne renvoie pas `prefer` sur `nature`. Il ne présente pas l'ancien plus court de Guillestre → Ceillac comme la réponse à cette URL. `docs/grok/G46-MAP-01-SUITE.md`. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une carte validée sur téléphone, ni comme une navigation, ni comme un itinéraire sûr. Le mot du cycle 5 ne se recopie pas sur le descendant.
 
 ## Reprise
 

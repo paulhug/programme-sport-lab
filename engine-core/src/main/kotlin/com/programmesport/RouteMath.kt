@@ -137,22 +137,23 @@ object RouteMath {
     }
 
     /**
-     * Contraintes IGN déjà utilisées par ce moteur (`constraintType` banned ou prefer, clé `nature`).
-     * Marche et trail préfèrent sentier et chemin sans interdire les routes.
+     * Contraintes acceptées par `bdtopo-pgr` (GetCapabilities lu le 12/10/2026).
+     * `nature` n'accepte que `banned`. Un `prefer` sur `nature=sentier` est rejeté (HTTP 400) et ne produit aucun tracé.
+     * Marche et trail envoient `prefer` sur `importance=6` : la BD TOPO réserve cette valeur aux tronçons non carrossables
+     * (sentier, escalier, piste cyclable, bac). Les routes ne sont pas interdites. Le service peut garder la même géométrie.
+     * Ce n'est pas une garantie de sentier ni un avis de sécurité.
      * `cpx_classement_administratif=chemin_rural` n'est plus envoyé : sur Guillestre → Mont-Dauphin
      * (réponse enregistrée du 11/10/2026) cette préférence renvoyait exactement le même tracé.
      * Course et vélo sur route continuent d'exclure sentier, chemin et escalier de la demande.
-     * Ce n'est pas une promesse que le service honorera la préférence, ni un avis de sécurité.
      */
     fun footConstraints(mode: RunMode, travel: TravelMode): List<String> {
         if (travel == TravelMode.BIKE) return emptyList()
-        fun prefer(value: String) =
-            """{"constraintType":"prefer","key":"nature","operator":"=","value":"$value"}"""
         fun ban(value: String) =
             """{"constraintType":"banned","key":"nature","operator":"=","value":"$value"}"""
+        val preferNonCarriage = """{"constraintType":"prefer","key":"importance","operator":"=","value":6}"""
         return when {
             mode == RunMode.ROAD -> listOf("sentier", "chemin", "escalier").map(::ban)
-            mode == RunMode.TRAIL || travel == TravelMode.WALK -> listOf("sentier", "chemin").map(::prefer)
+            mode == RunMode.TRAIL || travel == TravelMode.WALK -> listOf(preferNonCarriage)
             else -> emptyList()
         }
     }
@@ -268,7 +269,7 @@ object RouteMath {
                     if (gravelM > 0) add("${number(gravelM / 1000)} km de route empierrée : ni sentier ni chemin. Accès et revêtement non détaillés par cette ligne.")
                     val prefersFoot = request.mode == RunMode.TRAIL || (request.travel == TravelMode.WALK && request.mode != RunMode.ROAD)
                     if (prefersFoot)
-                        add("Préférence demandée : nature sentier ou chemin (BD TOPO). Les routes ne sont pas exclues. Le service peut quand même renvoyer une route ; ce n'est pas une appréciation de sécurité.")
+                        add("Préférence demandée : importance 6 (BD TOPO, tronçons non carrossables). Les routes ne sont pas exclues. Le service peut renvoyer la même route ; ce n'est pas une appréciation de sécurité.")
                     add("Difficulté technique des sentiers non évaluée par cette source ; balisage, ouverture et praticabilité ne sont pas garantis.")
                 },
         )

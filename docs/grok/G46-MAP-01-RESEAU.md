@@ -1,5 +1,7 @@
 # G46-MAP-01 — préférence de réseau, pas un second moteur
 
+12 octobre 2026, suite le soir : `prefer` sur `nature=sentier` est rejeté par le service (HTTP 400). Ce n'est pas une préférence honorée. La demande qui change réellement certains tracés est `prefer importance=6`. Voir `docs/grok/G46-MAP-01-SUITE.md`. Le texte ci-dessous décrit le lot `5bafb27`, pas cette correction.
+
 12 octobre 2026. Branche `grok/outdoor-finalisation-2027`. SHA métier `5bafb27f366c2f9781a5a2c29fde27311bb986c1`. JVM seulement.
 Ce lot ne répond pas à l'écran Claude (ruban WC-G46-MAP-01 dans `docs/contracts/OUTDOOR-2027.md` §7). Il ne promet aucun itinéraire sûr et n'interdit pas les routes par principe.
 

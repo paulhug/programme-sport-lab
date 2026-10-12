@@ -51,7 +51,7 @@ class ContractRouter(private val transport: (String) -> String?, private val clo
         TravelMode.RUN, TravelMode.WALK -> ServiceLimits("IGN Géoplateforme itinéraire piéton (bdtopo-pgr)", 2..17, 20_000,
             RouteMath.maxCalculatedDistanceM(d.travel!!), 25_000, listOf(
                 "profil piéton ; bacs et voies autoroutières refusés",
-                "marche et trail : préférence nature sentier ou chemin, routes non interdites",
+                "marche et trail : préférence importance 6 (non carrossable), routes non interdites",
                 "course sur route : sentier, chemin et escalier exclus de la demande",
                 "France seulement (BD TOPO)"))
         null -> null

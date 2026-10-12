@@ -52,10 +52,10 @@ class RouteNetworkRankTest {
         assertEquals("une route empierrée ne compte plus comme sentier", 0.0, route.trailShare!!, 1e-9)
     }
 
-    @Test fun trailPreferenceAsksForNatureNotRuralAdministrativeClass() {
+    @Test fun trailPreferenceAsksForSupportedImportanceNotNature() {
         val url = java.net.URLDecoder.decode(RouteMath.routeUrl(listOf(a, b, a), RunMode.TRAIL, TravelMode.WALK), "UTF-8")
-        assertTrue(url.contains(""""constraintType":"prefer","key":"nature","operator":"=","value":"sentier""""))
-        assertTrue(url.contains(""""constraintType":"prefer","key":"nature","operator":"=","value":"chemin""""))
+        assertTrue(url.contains(""""constraintType":"prefer","key":"importance","operator":"=","value":6"""))
+        assertFalse(url.contains(""""key":"nature""""))
         assertFalse(url.contains("chemin_rural"))
         assertFalse(url.contains("banned"))
         val easy = RouteMath.routeUrl(listOf(a, b, a), RunMode.EASY, TravelMode.RUN)
@@ -63,7 +63,7 @@ class RouteNetworkRankTest {
         val road = java.net.URLDecoder.decode(RouteMath.routeUrl(listOf(a, b), RunMode.ROAD, TravelMode.RUN), "UTF-8")
         assertTrue(road.contains(""""constraintType":"banned","key":"nature","operator":"=","value":"sentier""""))
         assertTrue(road.contains("escalier"))
-        assertTrue(RouteMath.footConstraints(RunMode.EASY, TravelMode.WALK).any { it.contains("sentier") })
+        assertTrue(RouteMath.footConstraints(RunMode.EASY, TravelMode.WALK).single().contains("importance"))
         assertTrue(RouteMath.footConstraints(RunMode.HILLS, TravelMode.RUN).isEmpty())
         assertTrue(RouteMath.footConstraints(RunMode.TRAIL, TravelMode.BIKE).isEmpty())
     }

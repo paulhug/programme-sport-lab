@@ -14,7 +14,7 @@
 
 | Pratique | `TravelMode` + `RunMode` | Demande | Présentation si plusieurs géométries |
 | --- | --- | --- | --- |
-| Randonnée | `WALK`, pas `ROAD` | prefer sentier et chemin | `RouteNetworkRank` peut mettre le sentier devant si le détour tient |
+| Randonnée | `WALK`, pas `ROAD` | `prefer` `importance` = 6 (nombre, pas une chaîne) | une autre géométrie seulement si le service en renvoie une |
 | Trail | `RUN` + `TRAIL` | idem | idem |
 | Course sur route | `ROAD` | banned sentier, chemin, escalier | la moins à pied d'abord ; pas « route sûre » |
 | Course facile, côtes, intervalles, navette | `RUN` + ces modes | aucune contrainte | pas de réordre par nature |
