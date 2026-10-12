@@ -1,6 +1,6 @@
 # TRAÇABILITÉ DES ACTIVITÉS (L-ML-09)
 
-**Date :** 13 octobre 2026 · **Base :** `68316e9` (L-ML-08, aucune réécriture).
+**Date :** 12 octobre 2026 · **Base :** `68316e9` (L-ML-08, aucune réécriture).
 
 ## Défaut démontré avant correction
 

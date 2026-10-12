@@ -1,6 +1,6 @@
 # PROGRESSION LONGITUDINALE COURSE (L-ML-08)
 
-**Date :** 13 octobre 2026 · **Base :** `f6b78da` (L-ML-07, aucune réécriture).
+**Date :** 12 octobre 2026 · **Base :** `f6b78da` (L-ML-07, aucune réécriture).
 
 ## Réponses aux trois questions posées
 

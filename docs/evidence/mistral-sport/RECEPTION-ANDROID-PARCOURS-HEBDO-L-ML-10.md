@@ -1,6 +1,6 @@
 # RÉCEPTION ANDROID L-ML-09 + PARCOURS HEBDOMADAIRE MULTI-OBJECTIFS (L-ML-10)
 
-**Date :** 13 octobre 2026 · **Base :** `321195f` (L-ML-09, aucune modification fonctionnelle des SHA L-ML-08/09).
+**Date :** 12 octobre 2026 · **Base :** `321195f` (L-ML-09, aucune modification fonctionnelle des SHA L-ML-08/09).
 
 ## 1. Transmissions (priorité 0 — traitée)
 
