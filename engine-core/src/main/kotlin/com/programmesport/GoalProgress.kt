@@ -38,11 +38,51 @@ object GoalProgress {
                 val review = analyze(pack,goal,input,emptyList(),observations,now,GoalChannel.OBSERVATIONS,key)
                 if(review.facts.isNotEmpty()) result += GoalSeries("observation:$key", key.substringAfter(':') + " · " + if(key.startsWith("MANUAL:")) "saisie" else "import", review)
             }
+        // Objectif multisport (triathlon/duathlon/swimrun, qualité hybride) : les séries
+        // PAR DISCIPLINE du réalisé multisport entrent dans la vue standard — sans conversion
+        // inter-disciplines, chaque série reste sa discipline (MultisportProgress).
+        if (goal.exerciseTarget == null && RunningGoals.protocol(pack, goal) == null && goal.quality in setOf("hybrid", "aerobic")) {
+            MultisportProgress.byDiscipline(pack, goal, input.activities, now).forEach { ds ->
+                result += GoalSeries(
+                    "discipline:${ds.discipline}",
+                    "Discipline ${ds.discipline}",
+                    analyzeMultisportSeries(goal, ds),
+                )
+            }
+        }
         if(result.isEmpty()) result += GoalSeries("none", "Aucune série comparable", analyze(pack,goal,input,tests,observations,now))
         return result.sortedWith(compareByDescending<GoalSeries> { it.review.latest?.at ?: Long.MIN_VALUE }.thenBy { it.id })
     }
 
-    fun analyze(pack: Pack, goal: Goal, input: Input, tests: List<TestResult>, observations: List<Observation>, now: Long,
+/**
+     * Vue standard d'une série PAR DISCIPLINE : les faits datés (durée réalisée) de cette
+     * discipline uniquement ; aucune conversion, aucune extrapolation ; la tendance reprend
+     * celle, honnête, du module multisport. Valeur suivie : la durée réalisée (s).
+     */
+    private fun analyzeMultisportSeries(goal: Goal, series: MultisportProgress.DisciplineSeries): GoalAnalysis {
+        val facts = series.facts.sortedBy { it.at }.map { GoalFact(Point(it.at, it.seconds.toDouble()), "Phase réalisée · ${series.discipline}", "${it.activityId}:${it.phaseId}") }
+        val points = facts.map { it.point }
+        val recent = points.filter { points.isNotEmpty() }
+        val analysis = GoalAnalysis(
+            goal = goal,
+            facts = facts,
+            baseline = points.firstOrNull(),
+            latest = points.lastOrNull(),
+            best = points.maxByOrNull { it.value },
+            recentBest = recent.lastOrNull(),
+            totalChange = if (points.size >= 2) points.last().value - points.first().value else null,
+            recentChange = null,
+            trend = series.trend,
+            confidence = if (points.size < 3) "Faible" else "Moyenne",
+            forecast = null,
+            projection = "Progression de la discipline ${series.discipline} uniquement ; aucune conversion vers une autre discipline, aucune extrapolation.",
+            explanation = series.explanation,
+            dataIssues = if (points.isEmpty()) listOf("Aucune exposition réalisée à cette discipline.") else emptyList(),
+        )
+        return analysis
+    }
+
+        fun analyze(pack: Pack, goal: Goal, input: Input, tests: List<TestResult>, observations: List<Observation>, now: Long,
                 channel: GoalChannel = GoalChannel.AUTO, sourceKey: String? = null): GoalAnalysis {
         val spec=goal.exerciseTarget
         val protocol=RunningGoals.protocol(pack,goal)

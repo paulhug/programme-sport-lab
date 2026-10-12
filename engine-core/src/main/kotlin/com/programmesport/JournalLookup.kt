@@ -128,7 +128,7 @@ object JournalLookup {
     }
 
     private fun done(world: AssistantWorld, from: Long) =
-        world.activities.filter { it.state == ActivityState.COMPLETED && it.at in from..world.now }
+        world.activities.filter { ActivityFacts.isObserved(it) && it.at in from..world.now }
 
     private fun runs(world: AssistantWorld, from: Long, days: Int?): List<String> {
         val runs = done(world, from).filter { it.sport == "run" && (it.distanceM ?: 0.0) > 0 }.sortedBy { it.at }
