@@ -16,6 +16,8 @@ Moteur sportif déterministe, trajectoire multi-objectifs, course/force/grip, r�
 
 ## Livraisons récentes (auteur)
 
+- **L-ML-10** (HEAD courant) : réception Android L-ML-09 + parcours hebdomadaire multi-objectifs. Fiches L-ML-08/09 publiées dans `handoff/experience-2027` (PR documentaire programme-sport#32) — SHA inchangés. 6 contre-tests de compatibilité journal (sauvegarde chiffrée, import tardif sur PARTIAL préservé, états jamais fusionnés, records, prescription suivante, statistiques) + 4 tests de non-régression du parcours hebdo (course/grip/force/natation/clubs) ; aucune lacune moteur démontrée sur ce parcours. **1 596 tests JVM, 0 échec.** Rapport `docs/evidence/mistral-sport/RECEPTION-ANDROID-PARCOURS-HEBDO-L-ML-10.md`. **Qualification indépendante en attente.**
+
 - **L-ML-09** (HEAD courant) : traçabilité des activités. Défaut démontré : `SessionReducer.activity()` journalisait une séance ABANDONED en `COMPLETED` — elle comptait comme réalisée partout. Correction : `ActivityState` étendu aux 7 états (PLANNED/PROPOSED/STARTED/COMPLETED/PARTIAL/ABANDONED/CANCELLED), `Activity.corrected` (rétro-compatible, prouvé), sémantique unique `ActivityFacts` (PARTIAL = séries faits mais séance non réussie ; ABANDONED = rien compté), 14 consommateurs migrés, 7 tests `ActivityTraceabilityTest`. **1 586 tests JVM, 0 échec.** Rapport `docs/evidence/mistral-sport/TRACABILITE-ACTIVITES-L-ML-09.md`. **Qualification indépendante en attente.**
 
 - **L-ML-07** (`f6b78da`) : sortie longue 30/42 km suit le RÉEL démontré (cap dur 150 min), GripPrograms accepte hang_max sans attempt, 9 tests LongRunProgressionTest, 1 536 tests verts annoncés — **qualification indépendante en attente**.
