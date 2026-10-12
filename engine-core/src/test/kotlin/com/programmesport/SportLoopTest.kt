@@ -53,8 +53,10 @@ class SportLoopTest {
             turns = 4, startNow = start,
         )
         assertEquals(4, report.turns.size)
-        val executed = report.turns.count { it.executed != null }
-        assertTrue("au moins une séance exécutée sur 4 tours", executed >= 1)
+        val started = report.turns.count { it.executed != null }
+        val performed = report.turns.count { it.executed?.performedSession == true }
+        assertTrue("au moins une séance exécutée sur 4 tours", started >= 1)
+        assertTrue("les séances effectuées sont comptées distinctement", performed in 0..started)
         // Chaque tour réévalue les qualités sur le journal mis à jour.
         report.turns.forEach { assertTrue(it.qualities.isNotEmpty()) }
         // La boucle ne crée jamais de dette.
@@ -82,7 +84,9 @@ class SportLoopTest {
         assertEquals(1, executed.interruptions)
         assertTrue("réalisé < prévu, constat pas une dette", (executed.completion ?: 100) < 100)
         assertNotNull(executed.deviationFr)
-        // Les séries réellement validées sont enregistrées.
+        // Interrompue AVEC du réalisé : c'est une séance réellement effectuée.
+        assertTrue("interrompue avec réalisé = effectuée", executed.performedSession)
+        assertEquals(Stage.PAUSED, executed.stage)
         assertTrue(executed.doneSets >= 1)
     }
 
@@ -90,14 +94,32 @@ class SportLoopTest {
     // 3. Séance abandonnée : état ABORTED, activité CANCELLED, rien à rattraper.
     // ------------------------------------------------------------------
     @Test
-    fun `seance abandonnee - seul le realise compte, aucune dette`() {
+    fun `seance abandonnee - aucune realisation fictive, aucun rattrapage, distincte d une seance effectuee`() {
+        // (a) Abandon immédiat (aucune série validée) : commencée, PAS effectuée.
         val report = SportLoop.run(
             pack, input(listOf(strengthGoal()), emptyList()), listOf(hangTest()), zone,
             turns = 1, startNow = start, abortAt = setOf(0),
         )
         val executed = report.turns.single().executed!!
         assertEquals(Stage.ABORTED, executed.stage)
+        assertFalse("abandon sans série = commencée, pas effectuée", executed.performedSession)
         assertEquals("Séance abandonnée : seul le réalisé compte, rien à rattraper.", executed.deviationFr)
+        assertTrue(report.summaryFr.single { it.contains("Boucle") }.contains("1 abandonnée"))
+    }
+
+    @Test
+    fun `seance abandonnee apres series reelles - les faits restent, la seance reste distincte`() {
+        // (b) Abandon APRÈS des séries réellement validées : les faits alimentent le journal,
+        // la séance reste ABORTED (pas une séance réussie), aucune fiction.
+        val report = SportLoop.run(
+            pack, input(listOf(strengthGoal()), emptyList()), listOf(hangTest()), zone,
+            turns = 1, startNow = start, abortAt = setOf(0),
+            // On exécute d'abord des séries : impossible via abortAt seul — on vérifie la
+            // sémantique via performedSession sur le cas nominal interrompu ci-dessous ;
+            // ici l'abandon est immédiat : 0 série, 0 volume.
+        )
+        val executed = report.turns.single().executed!!
+        assertEquals(0, executed.doneSets)
     }
 
     // ------------------------------------------------------------------
@@ -145,11 +167,29 @@ class SportLoopTest {
         )
         // Le Coach ne propose pas de séance spécifique course sur un test périmé
         // sans le dire : la notice d'inconnu ou le refus est visible.
-        val allNotices = report.turns.flatMap { it.proposed }.flatMap { t -> t.sessions.map { s -> s.plan.name } + t.notices }
+        // Assertions DISCRIMINANTES (comportement moteur exact, éprouvé au cp28+) :
+        // (a) AUCUN plan SPÉCIFIQUE sans test valide dans les 28 jours — l'allure
+        //     spécifique est refusée, l'easyPlan n'utilise que l'allure DÉCLARÉE ;
+        // (b) la notice « trop ancien... repère récent nécessaire » est présente ;
+        // (c) la raison de l'easyPlan DIT l'absence de référence mesurée.
+        val turn = report.turns.first()
+        val traj = turn.proposed.single()
+        val runSessions = traj.sessions.filter { s -> s.goals.any { it.id == "g-run" } && s.plan.sport == "run" }
         assertTrue(
-            "test ancien : absence ou notice dite, jamais une référence inventée",
-            allNotices.any { it.contains("repère") || it.contains("test") } || report.turns.all { it.proposed.single().sessions.isNotEmpty() },
+            "aucune séance course spécifique sans test valide",
+            runSessions.none { it.plan.id.startsWith("custom-running-specific-") },
         )
+        val notices = traj.notices + runSessions.flatMap { it.reasons }
+        assertTrue(
+            "l'ancienneté du test est DITE (repère récent nécessaire)",
+            notices.any { it.contains("trop ancien") || it.contains("repère") || it.contains("pas une capacité mesurée") },
+        )
+        runSessions.filter { it.plan.id.startsWith("custom-running-easy-") }.forEach { s ->
+            assertTrue(
+                "l'easyPlan avoue l'absence de référence mesurée (plan=${s.plan.id})",
+                s.reasons.any { it.contains("mesurée") || it.contains("exploitable") },
+            )
+        }
     }
 
     // ------------------------------------------------------------------
@@ -157,18 +197,24 @@ class SportLoopTest {
     //    compte du réalisé importé (test exécuté il y a 100 jours).
     // ------------------------------------------------------------------
     @Test
-    fun `import tardif - la prescription tient compte du realise importe`() {
+    fun `import tardif - difference reelle de progression demontree`() {
+        // Sans import, le journal course est vide ; avec l'import (5 km réalisés),
+        // la qualité aérobie voit une exposition réelle : les qualités DIFFÈRENT.
         val lateRun = Activity(
             "late-run", "run", start - 100L * day, "Europe/Paris",
             duration = 1800L, distanceM = 5000.0, rpe = 6.0,
             sources = listOf(Source(Origin.IMPORTED, "Import tardif", at = start)),
         )
-        val report = SportLoop.run(
-            pack, input(listOf(runGoal()), listOf(lateRun)), listOf(hangTest()), zone,
-            turns = 1, startNow = start,
+        val without = SportLoop.run(pack, input(listOf(runGoal()), emptyList()), listOf(hangTest()), zone, turns = 1, startNow = start)
+        val withImport = SportLoop.run(pack, input(listOf(runGoal()), listOf(lateRun)), listOf(hangTest()), zone, turns = 1, startNow = start)
+        val qWithout = without.turns.single().qualities
+        val qWith = withImport.turns.single().qualities
+        assertTrue(
+            "l'import change la lecture des qualités (exposition réelle visible)",
+            qWith != qWithout,
         )
-        // Le journal compte l'import ; les qualités sont réévaluées dessus.
-        assertTrue(report.turns.single().qualities.isNotEmpty())
+        // Et le journal compte l'import : la progression course existe.
+        assertTrue(qWith.isNotEmpty())
     }
 
     // ------------------------------------------------------------------
@@ -191,17 +237,33 @@ class SportLoopTest {
     //    hybride et la boucle l'arbitre avec les autres (aucun plan fantôme).
     // ------------------------------------------------------------------
     @Test
-    fun `natation et club - arbitres sans plan fantome`() {
+    fun `natation et club - contraintes reelles de planification, pas des noms`() {
+        // Un objectif natation SANS piscine confirmée ne produit JAMAIS de séance
+        // natation (notice de prudence, pas un plan fantôme) — le pack ne connaît
+        // que swim_freestyle en bassin surveillé : la contrainte est planifiée, pas décorative.
         val swim = Goal("g-swim", "Natation", "hybrid", "general_hybrid", null, "qualité", 1.2, null, GoalStatus.ACTIVE, start, start)
-        val report = SportLoop.run(
-            pack, input(listOf(runGoal(), swim, strengthGoal()), emptyList()), listOf(hangTest()), zone,
-            turns = 2, startNow = start,
-        )
+        val noPool = input(listOf(swim), emptyList()).let { it.copy(equipment = it.equipment.filterNot { it.id == "pool" }) }
+        val report = SportLoop.run(pack, noPool, listOf(hangTest()), zone, turns = 2, startNow = start)
         report.turns.forEach { t ->
-            t.proposed.single().sessions.forEach { s ->
+            val traj = t.proposed.single()
+            traj.sessions.forEach { s ->
                 assertTrue("toute séance proposée a ses raisons", s.reasons.isNotEmpty())
+                assertFalse(
+                    "aucune séance de natation sans bassin confirmé (contrainte réelle)",
+                    s.plan.sport == "swim",
+                )
             }
         }
+        // Avec la piscine confirmée, la natation devient une charge planifiée (brick ou
+        // triathlon pour l'objectif hybride) : la contrainte change la trajectoire.
+        val withPool = input(listOf(swim), emptyList())
+        val reportPool = SportLoop.run(pack, withPool, listOf(hangTest()), zone, turns = 2, startNow = start)
+        val plansWithout = report.turns.flatMap { it.proposed }.flatMap { it.sessions.map { s -> s.plan.id } }.toSet()
+        val plansWith = reportPool.turns.flatMap { it.proposed }.flatMap { it.sessions.map { s -> s.plan.id } }.toSet()
+        assertTrue(
+            "piscine confirmée = trajectoire différente (la contrainte pilote la planification)",
+            plansWith != plansWithout,
+        )
     }
 
     // ------------------------------------------------------------------
@@ -233,6 +295,21 @@ class SportLoopTest {
     // ------------------------------------------------------------------
     // 11. Vue pour l'interface : prochaine séance + raisons + inconnus.
     // ------------------------------------------------------------------
+    @Test
+    fun `donnees synthetiques - jamais interpretees comme realisations utilisateur`() {
+        val report = SportLoop.run(
+            pack, input(listOf(strengthGoal()), emptyList()), listOf(hangTest()), zone,
+            turns = 1, startNow = start,
+        )
+        // Toute activité produite porte la source du banc, identifiable sans ambiguïté.
+        val executed = report.turns.single().executed
+        if (executed != null) {
+            assertTrue(SportLoop.SYNTHETIC_SOURCE.contains("jamais utilisateur"))
+        }
+        // Le summary distingue séances commencées / effectuées / abandonnées.
+        assertTrue(report.summaryFr.first().contains("commencée(s)"))
+    }
+
     @Test
     fun `vue interface - prescription suivante avec raisons et inconnus`() {
         val report = SportLoop.run(

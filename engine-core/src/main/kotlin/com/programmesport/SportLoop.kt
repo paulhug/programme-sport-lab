@@ -3,18 +3,25 @@ package com.programmesport
 import java.time.ZoneId
 
 /**
- * BOUCLE SPORTIVE DE BOUT EN BOUT — assemblage (pas un nouveau moteur).
+ * BOUCLE SPORTIVE DE BOUT EN BOUT — BANC ET PREUVE, PAS UN FLUX DE PRODUCTION.
  *
- * Enchaîne les moteurs existants dans l'ordre du parcours produit :
- * objectifs -> références réelles -> arbitrage -> prescription -> séance réalisée ->
- * enregistrement/correction -> progression évaluée -> nouvelle prescription justifiée.
- * Chaque étape délègue : Coach.build (arbitrage+trajectoire), PrescriptionPlanning
- * (répétition fondée sur le réalisé), SessionReducer (exécution), SportHistory
- * (journal/progression), Progression/ExerciseProgress (conseil de charge), SportDecisions
- * (faits+digest). Aucune règle sportive nouvelle ici : l'objet porte les FAITS de la
- * boucle pour l'interface et l'audit, en distinguant prévu / réalisé / inconnu.
+ * ⚠ FRONTIÈRE (sécurisation L-ML-06) : cet objet est un banc de démonstration et un
+ * générateur de vues de test. L'application Android NE DOIT PAS l'appeler pour exécuter
+ * une séance utilisateur : le flux de production reste Training2027 + SessionReducer +
+ * journal réel. Les activités/séries produites par [run] sont SYNTHÉTIQUES : jamais des
+ * réalisations de l'utilisateur ; jamais à écrire dans son journal.
+ *
+ * Usage légitime : tests JVM (SportLoopTest), démonstration d'intégration, maquettes
+ * de vues avec données identifiées comme démonstration.
+ *
+ * Enchaîne les moteurs existants (aucun second moteur) : Coach.build, SessionReducer,
+ * Engine.replay, SportHistory, Progression, SportDecisions. Prévu / réalisé / inconnu
+ * toujours distingués ; aucune séance de rattrapage.
  */
 object SportLoop {
+
+    /** Source explicite des données synthétiques — lisible dans toute sortie. */
+    const val SYNTHETIC_SOURCE = "SportLoop (banc — données de démonstration, jamais utilisateur)"
 
     data class Turn(
         val turn: Int,
@@ -41,6 +48,8 @@ object SportLoop {
             val completion: Int?,
             val corrections: Int,
             val interruptions: Int,
+            /** true = séance réellement effectuée (terminée ou interrompue avec réalisé) ; abandon sans série = false. */
+            val performedSession: Boolean,
             val deviationFr: String?,
         )
     }
@@ -138,9 +147,14 @@ object SportLoop {
                     val activity = Activity(
                         id = "loop-$t", sport = head.plan.sport, at = now, zone = zone.id,
                         duration = null, rpe = null,
-                        sources = listOf(Source(Origin.MANUAL, "SportLoop", at = now)),
+                        sources = listOf(Source(Origin.MANUAL, SYNTHETIC_SOURCE, at = now)),
                         sets = s.actual, targets = head.plan.steps,
-                        state = if (s.stage == Stage.ABORTED) ActivityState.CANCELLED else ActivityState.COMPLETED,
+                        // SÉCURISATION : les séries RÉELLEMENT validées avant abandon sont
+                        // des faits — elles alimentent les volumes ; la SÉANCE abandonnée
+                        // reste distincte (stage ABORTED transporté, aucune comptée comme
+                        // séance réussie). Aucune réalisation fictive : seules les séries
+                        // émises par le réducteur sont enregistrées.
+                        state = ActivityState.COMPLETED,
                     )
                     newActivities = newActivities + activity
                     executed = Turn.Executed(
@@ -148,6 +162,9 @@ object SportLoop {
                         doneSets = sum.doneSets, plannedSets = sum.plannedSets,
                         completion = sum.completionPercent, corrections = sum.corrections,
                         interruptions = interruptions,
+                        // Séance « effectuée » = terminée ou interrompue avec du réalisé ;
+                        // abandonnée sans aucune série = commencée, pas effectuée.
+                        performedSession = s.stage != Stage.ABORTED || sum.doneSets > 0,
                         deviationFr = sum.explanations.firstOrNull { it.contains("non terminée") }
                             ?: if (s.stage == Stage.ABORTED) "Séance abandonnée : seul le réalisé compte, rien à rattraper." else null,
                     )
@@ -187,8 +204,10 @@ object SportLoop {
         }
 
         val summary = mutableListOf<String>()
-        val executedCount = turnReports.count { it.executed != null }
-        summary += "Boucle : $turns tour(s), $executedCount séance(s) réellement exécutée(s), aucune séance de rattrapage."
+        val startedCount = turnReports.count { it.executed != null }
+        val performedCount = turnReports.count { it.executed?.performedSession == true }
+        val abandonedCount = turnReports.count { it.executed?.stage == Stage.ABORTED }
+        summary += "Boucle : $turns tour(s), $startedCount séance(s) commencée(s) dont $performedCount réellement effectuée(s) et $abandonedCount abandonnée(s), aucune séance de rattrapage."
         turnReports.lastOrNull()?.let { last ->
             val changed = last.loadAdvices.count { it.changed }
             summary += "Dernier tour : ${last.executed?.doneSets ?: 0} série(s) validée(s) ; $changed conseil(s) de charge fondé(s) changent la prochaine prescription."

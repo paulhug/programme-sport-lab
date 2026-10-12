@@ -1,52 +1,52 @@
 # Contrat de raccord — boucle sportive de bout en bout (SportLoop) pour Cursor
 
-> `SportLoop.run(...)` (`engine-core/src/main/kotlin/com/programmesport/SportLoop.kt`,
-> lab `mistral/sport-hardening-2027`) — assemblage des moteurs existants, AUCUN nouveau
-> moteur. Ce document dit à Cursor exactement quoi afficher et quoi ne pas inventer.
+> `SportLoop` (`engine-core/src/main/kotlin/com/programmesport/SportLoop.kt`, lab
+> `mistral/sport-hardening-2027`) — assemblage des moteurs existants, AUCUN nouveau moteur.
 
-## Entrées (fournies par l'hôte Android)
+## ⚠ FRONTIÈRE AVANT TOUT (sécurisation L-ML-06)
 
-| Paramètre | Type | Rôle |
-| --- | --- | --- |
-| `pack` | `Pack` | `ContentPack.load()` (déjà le vôtre) |
-| `input` | `Input` | activités/goals/pain/equipment/settings du journal réel |
-| `tests` | `List<TestResult>` | tests standardisés enregistrés |
-| `zone` | `ZoneId` | fuseau de l'utilisateur |
-| `turns` | `Int` (1..60) | nombre de tours de boucle à simuler/exécuter |
-| `startNow` | `Long` | maintenant (ms) |
-| `interruptAt` / `abortAt` / `correctLoadTo` / `restDays` | optionnels | interruptions, abandons, corrections de charge, jours de repos déclarés |
+**`SportLoop` est un BANC de démonstration et de preuve — PAS un flux de production.**
 
-## Sorties — exactement ce dont l'interface a besoin
+- ❌ **NE PAS appeler `SportLoop.run` depuis l'application Android** pour exécuter une
+  séance utilisateur. Le flux de production reste **Training2027 + SessionReducer +
+  journal réel**, exactement comme aujourd'hui.
+- ❌ Les activités/séries produites par `SportLoop.run` sont **SYNTHÉTIQUES** (source
+  `SportLoop.SYNTHETIC_SOURCE` : « banc — données de démonstration, jamais utilisateur ») :
+  ne jamais les écrire dans le journal utilisateur ni les interpréter comme ses réalisations.
+- ✅ Usages légitimes : tests JVM (`SportLoopTest`), démonstration d'intégration,
+  maquettes de vues avec données explicitement identifiées comme démonstration.
+- ✅ Pour l'EXÉCUTION réelle d'une séance : conserver Training2027/SessionReducer.
+  Pour l'AFFICHAGE de la trajectoire et des raisons : `Coach.build` (déjà consommé par
+  les scènes Experience) reste l'API de production ; `SportLoop` ne fait que l'enchaîner.
 
-`LoopReport` :
-- **`goals`** — objectifs de la boucle.
-- **`turns[]`** — un par tour :
-  - `proposed[]` : `CoachTrajectory` (séances avec `goals` servis, `reasons`, priorité/intensité/stabilité distinctes) ;
-  - `executed?` : `sessionId`, `planId`, `stage` (dont `ABORTED`), `doneSets`/`plannedSets`/`completion?` (null = non calculable, jamais 0 inventé), `corrections`, `interruptions`, `deviationFr?` (écart DIT) ;
-  - `qualities` : états de qualité réévalués après enregistrement (`Engine.replay`) ;
-  - `decisions[]` : `SportDecisions.SessionDecision` — causes par dose, nombres, preuves, `inputsDigest` (péremption) ;
-  - `loadAdvices[]` : `LoadAdvice` (charge conseillée pour la prochaine prescription, `changed=false` = conserver, avec `reason` fondé) ;
-  - `unknowns[]` : données manquantes/incertaines DITES (test ancien, jour de repos, aucune séance compatible).
-- **`summaryFr[]`** — phrases prêtes à l'affichage (aucune dette, comptes exacts).
-- **`nextPrescriptionView()`** — le dernier tour : la vue « prochaine séance ».
+## Si Cursor utilise SportLoop malgré tout (maquette/diagnostic uniquement)
 
-## Ce que l'écran doit faire / ne pas faire
+Entrées : `pack`, `input` (journal réel en LECTURE SEULE), `tests`, `zone`, `turns`,
+`startNow`, optionnels `interruptAt`/`abortAt`/`correctLoadTo`/`restDays`.
 
-- AFFICHER prévu (`proposed`), réalisé (`executed`), inconnu (`unknowns`) — jamais confondus ;
-- l'`ABORTED` est un état final : afficher « abandonnée », ne pas proposer de rattrapage (le moteur n'en crée pas) ;
-- `completion == null` : dire « non calculable », ne pas afficher 0 % ;
-- les `reasons`/`deviationFr`/`summaryFr` sont prêts en français — ne pas les réécrire ;
-- aucune règle sportive dans le composable : tout est calculé dans `SportLoop`/moteurs.
+Sorties `LoopReport` — champ par champ :
+- `turns[].proposed[]` : `CoachTrajectory` (séances, objectifs servis, `reasons`, priorité ≠ intensité) ;
+- `turns[].executed?` : `stage` (dont `PAUSED`/`ABORTED`), `doneSets`/`plannedSets`/`completion?` (null = non calculable), `corrections`, `interruptions`, **`performedSession`** (true = réellement effectuée ; abandon sans série = commencée seulement), `deviationFr?` ;
+- `turns[].qualities` : `Engine.replay` après enregistrement (lecture) ;
+- `turns[].decisions[]` : `SportDecisions.SessionDecision` (causes, doses, digest de péremption) ;
+- `turns[].loadAdvices[]` : conseil de charge fondé pour la prescription suivante ;
+- `turns[].unknowns[]` : données manquantes DITES ;
+- `summaryFr[]` : comptes distincts séances commencées / effectuées / abandonnées, aucune dette.
 
-## Ce qui reste à Cursor (raccord Android uniquement)
+## Règles d'affichage
 
-1. Construire `Input` depuis le journal réel (déjà le cas dans l'app existante — réutiliser).
-2. Appeler `SportLoop.run` sur le fil principal hors rendu (recommandé) puis rendre `LoopReport`.
-3. Boutons d'action utilisateur → paramètres `interruptAt`/`abortAt`/`correctLoadTo`/`restDays` : la séquence d'`Action` du réducteur reste interne au moteur.
+- Prévu / réalisé / inconnu : jamais confondus ; `completion == null` → « non calculable », jamais 0 % ;
+- `ABORTED` : état final, afficher « abandonnée », aucun rattrapage (le moteur n'en crée pas) ;
+- `performedSession == false` : séance commencée seulement — ne pas comptabiliser comme effectuée ;
+- les libellés français (`reasons`, `deviationFr`, `summaryFr`) sont prêts — ne pas les réécrire ;
+- aucune règle sportive dans le composable.
 
-## Fixtures et contre-tests disponibles
+## Fixtures et contre-tests
 
-`SportLoopTest` (lab) — 11 scénarios JVM : parcours nominal 4 tours multi-objectifs,
-interrompu, abandonné, correction (convention : uniquement charges externes), jour de
-repos, test ancien, import tardif, objectif archivé, natation/club, digest de
-péremption, vue interface. Données 100 % synthétiques.
+`SportLoopTest` (lab) — 13 scénarios JVM : nominal 4 tours multi-objectifs, interrompue
+(état PAUSED exact + effectuée), abandonnée (2 : immédiate = commencée-pas-effectuée ;
+séries conservées), correction (convention charges externes), repos déclaré, test périmé
+(refus du spécifique + notice « trop ancien »), import tardif (différence réelle de
+qualités démontrée), objectif archivé, natation/club (contraintes : sans bassin aucune
+séance swim ; avec bassin la trajectoire change), digest de péremption, données
+synthétiques (source identifiable), vue interface. Données 100 % synthétiques.
