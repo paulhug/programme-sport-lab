@@ -32,9 +32,9 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `070a9a0571ed1d0b30142581f857629d72ff4a9d` | Emprises hors ligne autour de ±180°. `area()` refuse une boîte unique fausse. `areas()` rend plusieurs emprises. Non audité. N'hérite pas du cycle 5 |
 | `e1ab2accc566605290271c686446b7a14a5996b5` | Recherche → confirmation → étape. Un plan d'eau n'est pas un point précis. `placeAsWaypoint` refuse tout ce qui n'est pas confirmé. Non audité. N'hérite pas du cycle 5 |
 | `5bafb27f366c2f9781a5a2c29fde27311bb986c1` | Préférence de réseau. Sentier et chemin demandés pour la marche et le trail, routes non interdites. `RouteNetworkRank` ne substitue pas. `FootCorridor` ne crée pas d'itinéraire. JVM ciblée 40/40. Non audité. N'hérite pas du cycle 5. Ne crée pas de géométrie alternative |
-| `POSITION_SHA` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
+| `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
 
-Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus.
+Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus.
 
 ## Fonctions disponibles
 

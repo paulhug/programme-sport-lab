@@ -1,6 +1,6 @@
 # Protocole Cursor — écart visuel d'environ 200 m
 
-12 octobre 2026. Branche labo `grok/outdoor-finalisation-2027`. Ne pas modifier cette branche. Ne pas fusionner.
+12 octobre 2026. Branche labo `grok/outdoor-finalisation-2027`, SHA `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb`. Ne pas modifier cette branche. Ne pas fusionner.
 Le classeur `PositionFidelity` ne remplace pas `OutdoorPositionDiagnostic`. Il dit seulement si deux points déjà connus sont le même endroit, un écart plus grand que le rayon, un ordre d'axes inversé, ou un décalage d'écran à un zoom donné.
 
 ## À mesurer sur Galaxy, sans inventer de référence

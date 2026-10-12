@@ -1,6 +1,6 @@
 # G46-MAP-02 — précision annoncée et fidélité de position
 
-Le SHA métier de `PositionFidelity` est nommé dans `HANDOFF.md`. Il n'hérite pas du cycle 5, ni de `5bafb27`.
+Le SHA métier est `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb`. Il n'hérite pas du cycle 5, ni de `5bafb27`.
 Ce lot ne crée pas de géométrie d'itinéraire. Il ne reprend pas la préférence de réseau (`5bafb27`) : cette préférence ne fabrique pas un autre tracé.
 Aucune position de téléphone, ni aucun point de terrain, n'est inventée. La latitude 44,660355 utilisée dans les tests est celle d'une réponse IGN déjà enregistrée.
 
