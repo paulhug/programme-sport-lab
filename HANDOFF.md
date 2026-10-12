@@ -219,3 +219,11 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 ## G16 — Décision vie privée du propriétaire (v8) et extension de la qualification Android (11/10/2026 22:21–)
 - v8 : `ActivityStore`, `LocationPolicy.Session` avec service de premier plan pendant une session volontaire, `RECORDED` accepté ; tests `OwnerDecisionV8Test`.
 - **Android (12/10, 00:45)** : émulateur logiciel probe34 (`-accel off`, API 34). Instrumentés exécutés : 5, dont 4 verts. Le rouge est la campagne LocationManager : 0 position reçue, cause non établie. Permission révoquée : vert. Preuves dans `docs/grok/evidence/android-emulator/` ; détails et point de reprise dans QUALIFICATION-FAMILY6 §10. KVM n’a pas été retenté (même noyau). pilot34 n’a jamais été touché.
+
+## G17 — finalisation métier des sorties (12/10/2026)
+
+- Branche nouvelle `grok/outdoor-finalisation-2027`, partie de `0a588e9`. `grok/outdoor-2027` et la PR #3 ne sont pas déplacés.
+- Aucun rapport d'audit P0/P1 Outdoor trouvé. Les moteurs déjà qualifiés (guidage, GPX hostile, PMTiles, magasin d'activités) ne sont pas réécrits.
+- Ajout `com.programmesport.outing` : parcours à boucles explicites, enregistrement volontaire, journal sans purge, suivi séparé du plan, GPX sans altitude inventée, lien calendrier/statistique.
+- JVM exécuté : `OutingTest` 15/15. Suite complète, Robolectric, instrumentés : non exécutés.
+- Contrats : `docs/grok/outing/CONTRACT.md`, `HANDOFF-MISTRAL.md`, `HANDOFF-CURSOR.md`.

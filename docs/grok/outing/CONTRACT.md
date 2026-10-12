@@ -1,0 +1,50 @@
+# Contrat — sorties Outdoor
+
+Branche `grok/outdoor-finalisation-2027`. Le SHA audité `0a588e9` de `grok/outdoor-2027` n'est pas modifié.
+
+## Parcours
+
+`CoursePlan` assemble des tronçons dont la géométrie est déjà fournie (trace, GPX, résultat d'un routeur).
+
+- `LINK` : liaison, une fois, ou répétée explicitement.
+- `LOOP` : `repeats` multiplie la distance. La géométrie reste stockée une fois.
+- `OUT_AND_BACK` : l'aller fourni est compté à l'aller et au retour. Aucun chemin retour n'est inventé.
+- Moins de deux points : `pathAbsent`, distance nulle au sens « inconnue », pas une ligne droite.
+- Dénivelé seulement sur les paires qui ont deux altitudes. Sinon `elevationPartial` ou null.
+- La longitude est ramenée à ±180° pour la distance. Les coordonnées reçues ne sont pas réécrites.
+
+Il n'y a pas de plafond à 50 km. Un itinéraire de 250 km fourni est accepté.
+
+## Enregistrement
+
+`ActivityRecorder.start` est obligatoire. Avant cela, aucune position n'est acceptée.
+
+`accept` conserve chaque échantillon. `JUMP`, `GAP` (plus de 30 s), `LOW_ACCURACY` (> 40 m), `OUT_OF_ORDER`, `DUPLICATE` et `INVALID` ne comptent pas dans la distance. Un trou ne relie pas les deux bords.
+
+La vitesse instantanée n'est publiée que si la précision est ≤ 15 m, l'intervalle est entre 1 et 8 s, et la vitesse reste sous le plafond du sport. L'allure n'existe que pour la marche, la randonnée, la course et le trail.
+
+Les heures sont des instants. Un changement de fuseau ne rallonge pas la durée.
+
+## Fichiers
+
+`OutingStore` écrit le parcours, le résumé et le journal brut. Rien n'expire. `deleteRecording` et `deletePlan` sont les seules suppressions.
+
+## Suivi
+
+`CourseFollow` projette une position sur le parcours prévu. La géométrie du plan n'est pas remplacée par la trace réelle. Sans géométrie, il n'annonce pas un chemin.
+
+## GPX
+
+`GpxExchange` n'écrit pas d'altitude absente et refuse un DTD. L'empreinte sert à ne pas importer deux fois le même fichier.
+
+## Autres familles
+
+`FamilyLink` rapproche une séance de calendrier seulement si le jour et le sport coïncident. Un VTT ou un vélo reste `CYCLE`, jamais une course. Ce module ne crée pas la séance dans le calendrier.
+
+## Cartes
+
+Aucun fond TOP25 n'est fourni. Les tuiles PMTiles déjà présentes dans le labo restent la voie hors ligne, sous leur licence. Le relief absent n'est pas inventé.
+
+## Android
+
+Cursor raccorde la permission, le service de premier plan et l'écran. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée.
