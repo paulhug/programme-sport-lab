@@ -358,11 +358,22 @@ object SportHistory {
         val imported = counted.count { a -> a.sources.any { it.origin == Origin.IMPORTED } }
         // Fusion CANONIQUE sur TOUTES les observations (imports ET saisies locales) :
         // un import Samsung Health correspondant à une séance déjà enregistrée est fusionné,
-        // jamais compté deux fois ; le compte de déduplication dit combien l'import a
-        // recouvert une saisie existante.
+        // jamais compté deux fois. Le compte de déduplication ne compte QUE les fusions
+        // impliquant au moins un import — deux saisies manuelles proches ne sont pas des
+        // « imports dédupliqués » (correction durcissement : sémantique du compteur).
         val fusion = ActivityFusion.reconcile(
             counted.map { RawActivityObservation("${it.id}:raw", it, null, null, null, it.at) }
         )
+        // Chaque observation brute porte l'id "<idActivité>:raw" dans le canonique fusionné
+        // (rawObservationIds) : un groupe fusionné qui contient un import au-delà de sa
+        // première observation représente un import dédupliqué (recouvrement d'une saisie
+        // existante ou d'un import déjà connu).
+        val importRawIds = counted.filter { a -> a.sources.any { it.origin == Origin.IMPORTED } }
+            .map { "${it.id}:raw" }.toSet()
+        val deduplicatedImports = fusion.canonical.count { canonical ->
+            val raws = canonical.rawObservationIds
+            raws.size > 1 && raws.any { it in importRawIds }
+        }
         val anomalies = mutableListOf<String>()
         val incomplete = mutableListOf<String>()
         counted.filter { it.state == ActivityState.COMPLETED && it.duration == null }.forEach {
@@ -374,7 +385,7 @@ object SportHistory {
         val visibleGoals = input.goals.filter { it.status !in setOf(GoalStatus.ARCHIVED, GoalStatus.ABANDONED) }
         return SportHistoryReport(
             entries = counted.size,
-            coverage = Coverage(counted.size, incomplete, imported, counted.size - fusion.canonical.size),
+            coverage = Coverage(counted.size, incomplete, imported, deduplicatedImports),
             totalsBySport = counted.map { it.sport }.distinct().sorted().map { volume(it, counted) },
             global = volume(null, counted),
             records = records(counted, now),
