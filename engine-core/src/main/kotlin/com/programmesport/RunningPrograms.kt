@@ -92,7 +92,15 @@ object RunningPrograms {
             .maxWithOrNull(compareBy<Activity>{it.at}.thenBy{it.id})
         // A recorded continuous run includes all of its running time. Do not add the
         // jogging warmup/cooldown on top, nor round a short tolerated run up to 20 min.
-        val normal = (recent?.duration ?: 1200L).coerceAtMost(3600L).toInt()
+        // Plafond (défaut démontré, correction 12/10/2026) : 60 min restent la limite
+        // pour les distances jusqu'à 21 km inclus — mais un objectif LONG (protocole
+        // RUN_TIME >= 30 km) exige des sorties longues réelles : le plafond monte alors
+        // au RÉEL le plus long démontré, cap dur 150 min (2 h 30), JAMAIS extrapolé.
+        // Sans réalisé long, le plafond reste 60 min : aucune sortie longue inventée.
+        val longGoal = protocol.guided?.mode == BenchmarkMode.RUN_TIME &&
+            (protocol.guided?.distanceM ?: 0.0) >= 30_000.0
+        val cap = if (longGoal) 9_000L else 3_600L
+        val normal = (recent?.duration ?: 1200L).coerceAtMost(cap).toInt()
         val near = goal.deadline?.let { GoalDates.days(it,now) in 0..3 } == true
         val returnPercent = recovery.volumePercent ?: 100
         val returned = (normal * returnPercent / 100).coerceAtLeast(300)

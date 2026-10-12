@@ -95,7 +95,12 @@ object GripPrograms {
             .filter { r ->
                 r.protocol == protocol.id && r.version == protocol.version && r.at in 0..now &&
                     BenchmarkReducer.validResult(r) && r.context == "standardized" && r.warmupDone && r.respected &&
-                    r.deviations.isEmpty() && r.attempt == r.id &&
+                    r.deviations.isEmpty() &&
+                    // Alignement sur le validateur canonique (défaut démontré 12/10/2026) :
+                    // BenchmarkReducer.validResult accepte attempt=null (test standardisé
+                    // sans tentative individuelle) — GripPrograms l'exigeait == r.id et
+                    // ignorait donc un test valide. attempt renseigné doit rester == id.
+                    (r.attempt == null || r.attempt == r.id) &&
                     r.seconds?.let { it > 0 && it.isFinite() } == true && r.value == r.seconds
             }
             .distinctBy { it.id }
