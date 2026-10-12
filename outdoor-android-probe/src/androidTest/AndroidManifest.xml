@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- APK de TEST uniquement (sonde isolée) : permissions nécessaires à la campagne de localisation simulée sur émulateur. -->
+<!-- APK de TEST uniquement. Ces permissions ne sont pas celles de l'application produit. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <application>
+        <service
+            android:name="com.programmesport.probe.ProbeLocationService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+    </application>
 </manifest>

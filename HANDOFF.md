@@ -19,14 +19,15 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 
 ## HEAD
 
-Vérifié par Grok le 12 octobre 2026 avant nettoyage : code métier `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` ; nettoyage documentaire Grok au commit `af25645e736ea747dab255bb6ccfed6dc4ee22b6`. **Ne jamais traiter ces SHA comme le HEAD actuel sans nouveau fetch.**
+Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` ; nettoyage documentaire `af25645e736ea747dab255bb6ccfed6dc4ee22b6` ; gouvernance `19558d5659f9dc6b6f4de66e760749836d8b7b10`. **Ne jamais traiter ces SHA comme le HEAD actuel sans nouveau fetch.**
 
 | SHA | Rôle |
 | --- | --- |
 | `0a588e9df14ab3cabaedb0c4d843ce137796f4f9` | Base, branche `grok/outdoor-2027`, non réécrite |
-| `31be421d049dd0f527a3abfaf40bff9ddabfff41` | Dernier SHA lu par Mistral Audit |
-| `bb26a0716a1f987a8c41f5cfddb6d3a90fb73c04` | MA4-01 et MA4-03, non réaudité |
-| `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | Dernier SHA métier de ce bilan ; GEO-S-01 dans le code, non réaudité |
+| `31be421d049dd0f527a3abfaf40bff9ddabfff41` | Dernier SHA lu par Mistral Audit au cycle 4 |
+| `bb26a0716a1f987a8c41f5cfddb6d3a90fb73c04` | MA4-01 et MA4-03, inclus dans le cycle 5 |
+| `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | Code métier qualifié sous conditions au cycle 5. GEO-S-01 corrigé |
+| commit qui ajoute `LocationIntake` | Admission des positions, sonde de test, protocole Cursor. JVM seulement. Non audité. N'hérite pas du cycle 5 |
 
 Un descendant n'hérite pas du verdict de son ancêtre.
 
@@ -53,35 +54,36 @@ Cette branche n'a pas d'écran. Les écrans R10 à R12 sont dans `paulhug/progra
 | `HostileInputTest` | JVM, JDK 17 | 4/4, 0 échec |
 | `StoreLockSymlinkTest` | JVM, sur `50c70cfc` | 2/2, 0 échec |
 | `ArchiveAndLockQualifTest` | JVM, sur `50c70cfc` | 3/3, 0 échec |
+| `LocationIntakeTest` | JVM, JDK 21.0.12.1, 12 octobre 2026 | 5/5, 0 échec. Pas un GPS |
+| `compileDebugAndroidTestKotlin` | compilation de la sonde | réussie. Test instrumenté non lancé |
 
-Non exécutés sur ce HEAD : suite JVM complète, Robolectric, tests instrumentés, émulateur, Galaxy. `MapStyleTest` a été modifié pour MA4-01. Il n'a pas été relancé après ce changement.
+Non exécutés sur ce HEAD : suite JVM complète, Robolectric, tests instrumentés lancés, émulateur, Galaxy. `MapStyleTest` a été modifié pour MA4-01. Grok ne l'a pas relancé. L'audit l'a exécuté 4/4 sur `50c70cfc`.
 
 Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric) sont ceux de `grok/outdoor-2027`. Ils ne sont pas un résultat de ce HEAD.
 
 ## Verdicts d'audit
 
-- `31be421` : Mistral Audit, cycle 4. Phrase : « conforme avec réserves, après verrouillage MA4-01 ». Le registre commun retient CORRECTIONS DEMANDÉES pour MA4-01. Ce n'est pas PRÊT À INTÉGRER.
-- `0a588e9` : BLOQUÉ. GEO-S-01 et localisation instrumentée rouge. Preuve de la campagne : `docs/grok/evidence/android-emulator/`.
-- `bb26a071` et `50c70cfc` : livrés, non audités.
+- `50c70cfc` : Mistral Audit, cycle 5, fiche `handoff/audit/validations/L-GK-02.md`, PR documentaire #19 **fusionnée**. **PRÊT À INTÉGRER, sous conditions.** Ce mot est celui de l'audit, pour ce SHA seulement. MA4-01, MA4-03 et GEO-S-01 sont clos. L'audit a exécuté `MapStyleTest` 4/4 et `StoreLockSymlinkTest` 2/2.
+- Condition encore ouverte sur ce verdict : le rouge de localisation instrumentée (0 position). Rejeu avec service de premier plan. JVM et Robolectric seulement. Pas d'émulateur, pas de Galaxy.
+- Le commit `LocationIntake` est un descendant. Il n'hérite pas de ce mot.
+- `31be421` : cycle 4, ancêtre. Son verdict ne s'étend pas seul aux descendants ; le cycle 5 a nommé `50c70cfc`.
+- `0a588e9` : la base n'est pas réécrite. Le verrou lien y était encore ouvert ; le correctif est `50c70cfc`.
 
 ## Obstacles encore ouverts
 
-- **GEO-S-01.** Sur `0a588e9`, un `.lock` qui est un lien crée sa cible. `50c70cfc` refuse le lien et rouvre un fichier ordinaire. L'audit n'a pas nommé ce SHA. Le défaut reste ouvert jusqu'à ce mot.
-- **MA4-01.** Sans l'archive Andorre, le test de style ne doit plus prendre Monaco comme oracle. C'est le changement de `bb26a071`. Non réaudité.
-- **MA4-03.** La note « kit absent » est retirée de `docs/grok/DESIGN-KIT-CHECK.md`. Le kit v1.1 est `637c6d5` sur la branche Claude. Cela ne qualifie pas les écrans.
-- **Localisation instrumentée.** 0 position reçue sur la campagne de l'ancêtre. Non rejouée ici. Cause non établie.
+- **Localisation instrumentée.** Cause établie à partir des preuves du 12 octobre, sans nouvel émulateur : le fournisseur de test avait la position (`dumpsys`), l'application n'en a reçu aucune, la permission fine était accordée, et le processus n'avait ni activité ni service de premier plan. Le moteur n'a pas été alimenté. `GuidanceProbeTest` a réussi le même jour avec des positions synthétiques. Protocole : `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Admission : `LocationIntake`. Ce n'est pas une navigation réelle validée.
 - **MA4-02.** Non mesuré.
 - Pas de Galaxy. Pas de routage routier ni de TOP25 dans ce lot. Pas de navigation vocale.
 
 ## Dépendances
 
-- **Mistral Audit** nomme `50c70cfc` avant toute intégration. Le compte rendu de ce fichier ne suffit pas.
-- **Cursor** assemble seulement après le mot PRÊT À INTÉGRER. Il ne modifie pas cette branche. Les écrans R10 à R12 déjà assemblés viennent d'un autre SHA, `c25aff04`, pas de celui-ci.
+- **Mistral Audit** a nommé `50c70cfc` : prêt à intégrer sous conditions. Ce mot ne couvre pas le descendant `LocationIntake`. La localisation instrumentée reste à rejouer.
+- **Cursor** assemble `50c70cfc` seulement selon les conditions du cycle 5, et rejoue la sonde selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Il ne modifie pas cette branche. Les écrans R10 à R12 déjà assemblés viennent d'un autre SHA, `c25aff04`, pas de celui-ci. Les corrections visuelles `5720ba9` (L-GK-10) ne sont pas ce lot.
 - **Claude** garde les textes, les couleurs et les gestes. Les écrans d'enregistrement, de suivi et d'import GPX listés dans `DESIGN-KIT-CHECK.md` n'existent pas dans ce dépôt.
 
 ## Prochaine action
 
-Attendre le réaudit de `50c70cfc`. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13 ni une nouvelle campagne tant que ce SHA n'est pas nommé.
+Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une navigation réelle. Le mot du cycle 5 ne se recopie pas sur le descendant.
 
 ## Reprise
 
