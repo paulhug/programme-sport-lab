@@ -14,6 +14,11 @@ Moteur sportif déterministe, trajectoire multi-objectifs, course/force/grip, r�
 - Rapport et scénario du cycle : [durcissement](docs/evidence/mistral-sport/DURCISSEMENT-12-FAMILLES-HANDOFF.md) et [matrice](docs/evidence/mistral-sport/DURCISSEMENT-12-FAMILLES-MATRICE.md). Leurs affirmations sont datées, pas un verdict sur le HEAD présent.
 
 
+## Livraisons récentes (auteur)
+
+- **L-ML-07** (`f6b78da`) : sortie longue 30/42 km suit le RÉEL démontré (cap dur 150 min), GripPrograms accepte hang_max sans attempt, 9 tests LongRunProgressionTest, 1 536 tests verts annoncés — **qualification indépendante en attente**.
+- **L-ML-08** (HEAD courant) : progression longitudinale course. Frontière objectif long abaissée à 21 km (15 km garde le plafond 60 min) ; base = plus longue sortie DÉMONTRÉE (la plus récente ne rabaisse jamais un fait plus long, raison explicite). 8 simulations LongitudinalRunningProgressionTest (semi 10 sem, marathon 12 sem, interruption 2 sem, semaine contrainte natation/club/musculation, échéance rapprochée, débutant, calibration +10 %/110 %, prescription non réalisée jamais comptée). Exécution réelle : **1 579 tests JVM, 0 échec** (1 563 hérités + 16 nouveaux/revus ; modules domain-model, engine-core, content, map-v2, route-safety-v2, route-export-v2). Android non exécuté (SDK absent) — ne pas confondre. **Qualification indépendante en attente.**
+
 ## Verdicts récents (12 octobre 2026)
 
 - **L-ML-04** (`2e6cba8`) : **PRÊT À INTÉGRER sous conditions** — Mistral Audit a exécuté 1 566 tests indépendants, zéro échec ; SPORT-S-01/02 clôturés par l'audit.

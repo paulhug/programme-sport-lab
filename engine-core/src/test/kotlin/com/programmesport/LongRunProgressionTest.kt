@@ -7,9 +7,11 @@ import org.junit.Test
  * PROGRESSION FONCTIONNELLE course — sortie longue pour objectifs 30/42 km.
  * Défaut démontré par sonde avant correction : un coureur avec un footing continu
  * RÉCENT de 100 min préparant un 42 km ne se voyait proposer que 48 min de course
- * principale (plafond 60 min). Correction : pour un protocole RUN_TIME >= 30 km,
- * le plafond monte au RÉEL le plus long démontré (cap dur 150 min, jamais extrapolé) ;
- * sans objectif long ou sans réalisé long, le plafond reste 60 min.
+ * principale (plafond 60 min). Correction L-ML-07 : pour un protocole RUN_TIME >= 30 km,
+ * le plafond monte au RÉEL le plus long démontré (cap dur 150 min, jamais extrapolé).
+ * Correction L-ML-08 : frontière abaissée à 21 km (un semi exige une sortie longue)
+ * et la base devient la plus longue sortie démontrée (la plus récente ne rabaisse
+ * jamais un fait plus long) ; sous 21 km ou sans réalisé, le plafond reste 60 min.
  */
 class LongRunProgressionTest {
 
@@ -87,18 +89,25 @@ class LongRunProgressionTest {
     }
 
     @Test
-    fun `30km - l'objectif long est reconnu dès 30 km (frontière exacte)`() {
-        val g30 = Goal("g30", "30 km", "run", "run_30k_seconds", 9000.0, "s", 1.0,
-            now + 70L * day, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
-        val plan = easyPlan(listOf(g30), listOf(easyFooting(6000)))
-        assertTrue("30 km : le réalisé long est suivi", mainRunSeconds(plan) > 4800)
-        // Frontière basse : 21 km reste plafonné à 60 min.
+    fun `21km - l'objectif long est reconnu dès 21 km (frontière L-ML-08)`() {
         val g21 = Goal("g21", "21 km", "run", "run_21k_seconds", 6300.0, "s", 1.0,
             now + 70L * day, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
         val plan21 = easyPlan(listOf(g21), listOf(easyFooting(6000)))
         assertTrue(
-            "21 km : plafond 60 min (frontière)",
-            plan21.steps.filter { it.exercise == "run" }.sumOf { it.seconds ?: 0 } <= 3600,
+            "21 km : le réalisé long est suivi dès 21 km (frontière)",
+            mainRunSeconds(plan21) > 4800,
+        )
+        val g30 = Goal("g30", "30 km", "run", "run_30k_seconds", 9000.0, "s", 1.0,
+            now + 70L * day, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
+        val plan = easyPlan(listOf(g30), listOf(easyFooting(6000)))
+        assertTrue("30 km : le réalisé long est suivi", mainRunSeconds(plan) > 4800)
+        // Frontière basse : 15 km garde le plafond 60 min.
+        val g15 = Goal("g15", "15 km", "run", "run_15k_seconds", 4500.0, "s", 1.0,
+            now + 70L * day, GoalStatus.ACTIVE, now, now, lowerIsBetter = true)
+        val plan15 = easyPlan(listOf(g15), listOf(easyFooting(6000)))
+        assertTrue(
+            "15 km : plafond 60 min conservé (obtenu ${plan15.steps.filter { it.exercise == "run" }.sumOf { it.seconds ?: 0 }})",
+            plan15.steps.filter { it.exercise == "run" }.sumOf { it.seconds ?: 0 } <= 3600,
         )
     }
 
