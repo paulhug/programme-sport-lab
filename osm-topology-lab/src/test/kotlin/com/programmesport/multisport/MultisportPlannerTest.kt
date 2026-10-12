@@ -5,6 +5,8 @@ import com.programmesport.RouteMath
 import com.programmesport.RunMode
 import com.programmesport.multisport.MultisportPlanner.State
 import java.io.File
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -58,10 +60,12 @@ class MultisportPlannerTest {
         val p2 = MultisportPlanner.plan(p1.itinerary, requests, router, p1)
         assertEquals(0, p2.serviceCalls); assertEquals(listOf(State.KEPT_MANUAL, State.REUSED, State.REUSED), p2.results.map { it.state })
         assertEquals(Multisport.fingerprint(p1.itinerary), Multisport.fingerprint(p2.itinerary))
-        // La course change (variante trail) : seul s3 est redemandé ; le vélo est réutilisé.
+        // La course change de mode (trail). La nouvelle préférence n'a pas de réponse enregistrée :
+        // injoignable, l'ancienne géométrie n'est pas réutilisée, rien n'est inventé.
         val req3 = requests + ("s3" to requests.getValue("s3").copy(mode = RunMode.TRAIL))
         val p3 = MultisportPlanner.plan(p2.itinerary, req3, router, p2)
-        assertEquals(1, p3.serviceCalls); assertEquals(State.REUSED, p3.results[1].state); assertEquals(State.ROUTED, p3.results[2].state)
+        assertEquals(1, p3.serviceCalls); assertEquals(State.REUSED, p3.results[1].state); assertEquals(State.UNREACHABLE, p3.results[2].state)
+        assertTrue(p3.itinerary.segments[2].geometry.isEmpty())
         // Un calcul lancé pour l'ancienne demande et arrivé après l'édition n'est pas publiable.
         assertFalse(MultisportPlanner.publishable(p2, p3.itinerary, req3))
         assertTrue(MultisportPlanner.publishable(p3, p3.itinerary, req3))
@@ -96,15 +100,15 @@ class MultisportPlannerTest {
     }
 
     @Test fun `variantes - comparaison factuelle, variantes identiques dites, sans recommandation`() {
-        val v = MultisportPlanner.variants(skeleton(), "s3", requests.getValue("s3"), listOf("standard" to RunMode.EASY, "chemins ruraux préférés" to RunMode.TRAIL), ContractRouter(ReplayTransport(recorded)))
-        val c = v.comparison!!
-        println("VARIANTES ${c.differencesFr} | inconnus ${c.unknownsFr}")
-        assertNull(c.recommended)
-        assertTrue(c.endpointsMatch)
-        // Réalité enregistrée : la préférence « chemin rural » ne change rien ici (8 434,3 m dans les deux réponses).
-        val a = (v.variants[0].outcome as RouteOutcome.Routed).route; val b = (v.variants[1].outcome as RouteOutcome.Routed).route
-        assertEquals(a.distanceM, b.distanceM, 0.5)
-        assertTrue(c.differencesFr.first().startsWith("Tracés identiques"))
+        val v = MultisportPlanner.variants(skeleton(), "s3", requests.getValue("s3"), listOf("standard" to RunMode.EASY, "sentier préféré" to RunMode.TRAIL), ContractRouter(ReplayTransport(recorded)))
+        assertTrue(v.variants[0].outcome is RouteOutcome.Routed)
+        assertTrue("la nouvelle URL trail n'est pas dans l'enregistrement du 11/10", v.variants[1].outcome is RouteOutcome.Unreachable)
+        assertNull(v.comparison)
+        val easy = File(dir, "ign-guillestre-montdauphin-aller-retour.json").readText()
+        val old = File(dir, "ign-guillestre-montdauphin-aller-retour-trail.json").readText()
+        val easyGeom = Json.parseToJsonElement(easy).jsonObject["geometry"]
+        val oldGeom = Json.parseToJsonElement(old).jsonObject["geometry"]
+        assertEquals(easyGeom, oldGeom)
     }
 
     @Test fun `limites de service par discipline`() {
