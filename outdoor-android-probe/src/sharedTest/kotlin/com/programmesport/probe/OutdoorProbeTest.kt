@@ -181,7 +181,11 @@ class OutdoorProbeTest {
         val ar = RunningRoute("a", "a", across[0], across, 8500.0, null, null, mode = RunMode.EASY, computedAt = 0, imported = true)
         Env.log("antiméridien sans segments explicites : ${RouteIndex(ar).lengthM} m, legs ${RouteIndex(ar).legs.size}")
         assertEquals(10_645.0, RouteIndex(ar).lengthM, 5.0)   // 4,27 + 2,13 + 4,27 km, jamais ~40 000 km
-        assertEquals(listOf(1), OfflineCorridor.plan(ar, 250).uncrossableEdges)
+        val dateline = OfflineCorridor.plan(ar, 250)
+        assertTrue(dateline.uncrossableEdges.isEmpty())
+        assertTrue(dateline.parts.any { it.bounds.west > 170 } && dateline.parts.any { it.bounds.east < -170 })
+        assertTrue(dateline.parts.none { it.bounds.west < -170 && it.bounds.east > 170 })
+        assertEquals(1.0, OfflineCorridor.coveredFraction(ar, dateline.parts.map { it.bounds }), 0.0)
     }
 
     @Test

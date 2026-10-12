@@ -28,6 +28,8 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `bb26a0716a1f987a8c41f5cfddb6d3a90fb73c04` | MA4-01 et MA4-03, inclus dans le cycle 5 |
 | `50c70cfc9356d6cb0dbfdbf63db278a602cf1721` | Code métier qualifié sous conditions au cycle 5. GEO-S-01 corrigé |
 | `e13251bece83f581194561bd9e08662f4961be92` | Admission `LocationIntake`, sonde de test, protocole Cursor. JVM 5/5. Instrumentation compilée, non lancée. Non audité. N'hérite pas du cycle 5 |
+| `715d2cc1edf459b238c733d576a7c454c16447c6` | Nomme le SHA d'admission. Non audité. Le rejeu Android de L-GK-11 reste à faire |
+| (commit de ce document) | Emprises hors ligne autour de ±180°. `area()` refuse une boîte unique fausse. `areas()` rend plusieurs emprises. Non audité. Lire `git rev-parse HEAD` |
 
 Un descendant n'hérite pas du verdict de son ancêtre.
 
@@ -56,6 +58,12 @@ Cette branche n'a pas d'écran. Les écrans R10 à R12 sont dans `paulhug/progra
 | `ArchiveAndLockQualifTest` | JVM, sur `50c70cfc` | 3/3, 0 échec |
 | `LocationIntakeTest` | JVM, JDK 21.0.12.1, 12 octobre 2026 | 5/5, 0 échec. Pas un GPS |
 | `compileDebugAndroidTestKotlin` | compilation de la sonde | réussie. Test instrumenté non lancé |
+| `OfflineAntimeridianTest` | JVM, JDK 21.0.12.1, 12 octobre 2026, 16:39 UTC | 10/10, 0 échec. 20 000 points : 52,4 ms, 1 emprise. 400 franchissements : 9,5 ms, 2 emprises |
+| `OfflineCoverageTest` | JVM, même passe | 5/5, 0 échec |
+| `WorldFixturesTest` | JVM, même JDK, 16:42 UTC | 10/10, 0 échec. Taveuni : 2 emprises, 1,569 km² |
+| `OfflineCorridorTest` | JVM, 16:47 UTC | 2/2, 0 échec. Vélo 210 km inchangé. Antiméridien : deux côtés, mise à jour stable |
+| `OfflineCorridorUpdateTest` | JVM, 16:47 UTC | 1/1, 0 échec |
+| `compileDebugUnitTestKotlin` (sonde) | compilation | réussie. `OutdoorProbeTest` non exécuté |
 
 Non exécutés sur ce HEAD : suite JVM complète, Robolectric, tests instrumentés lancés, émulateur, Galaxy. `MapStyleTest` a été modifié pour MA4-01. Grok ne l'a pas relancé. L'audit l'a exécuté 4/4 sur `50c70cfc`.
 
@@ -65,25 +73,26 @@ Les totaux des cycles G1 à G16 (plus de 1 400 tests JVM, campagnes Robolectric)
 
 - `50c70cfc` : Mistral Audit, cycle 5, fiche `handoff/audit/validations/L-GK-02.md`, PR documentaire #19 **fusionnée**. **PRÊT À INTÉGRER, sous conditions.** Ce mot est celui de l'audit, pour ce SHA seulement. MA4-01, MA4-03 et GEO-S-01 sont clos. L'audit a exécuté `MapStyleTest` 4/4 et `StoreLockSymlinkTest` 2/2.
 - Condition encore ouverte sur ce verdict : le rouge de localisation instrumentée (0 position). Rejeu avec service de premier plan. JVM et Robolectric seulement. Pas d'émulateur, pas de Galaxy.
-- `e13251bece83f581194561bd9e08662f4961be92` est un descendant. Il n'hérite pas de ce mot. Le HEAD courant peut être ce SHA ou un commit documentaire posé dessus : le lire par `git rev-parse HEAD`.
+- `e13251bece83f581194561bd9e08662f4961be92` est un descendant. Il n'hérite pas de ce mot. Le commit documentaire `715d2cc1edf459b238c733d576a7c454c16447c6` non plus. Le lot antiméridien posé ensuite n'hérite pas davantage. Lire `git rev-parse HEAD`.
 - `31be421` : cycle 4, ancêtre. Son verdict ne s'étend pas seul aux descendants ; le cycle 5 a nommé `50c70cfc`.
 - `0a588e9` : la base n'est pas réécrite. Le verrou lien y était encore ouvert ; le correctif est `50c70cfc`.
 
 ## Obstacles encore ouverts
 
 - **Localisation instrumentée.** Cause établie à partir des preuves du 12 octobre, sans nouvel émulateur : le fournisseur de test avait la position (`dumpsys`), l'application n'en a reçu aucune, la permission fine était accordée, et le processus n'avait ni activité ni service de premier plan. Le moteur n'a pas été alimenté. `GuidanceProbeTest` a réussi le même jour avec des positions synthétiques. Protocole : `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Admission : `LocationIntake`. Ce n'est pas une navigation réelle validée.
+- **Antiméridien.** `OfflineMapGeometry.area` refuse une emprise unique qui serait fausse ou mondiale. `areas` rend une emprise par côté, chacune ≤ 500 km². `MapBounds` n'est pas changé. Un manifeste reste une seule emprise : `OfflineCoverage` ne couvre pas les deux côtés avec un seul paquet. Contrat : `docs/grok/OFFLINE-ANTIMERIDIAN.md`. Pas de tuiles. Pas de téléphone.
 - **MA4-02.** Non mesuré.
 - Pas de Galaxy. Pas de routage routier ni de TOP25 dans ce lot. Pas de navigation vocale.
 
 ## Dépendances
 
-- **Mistral Audit** a nommé `50c70cfc` : prêt à intégrer sous conditions. Ce mot ne couvre pas `e13251bece83f581194561bd9e08662f4961be92` ni un descendant. La localisation instrumentée reste à rejouer.
-- **Cursor** assemble `50c70cfc` seulement selon les conditions du cycle 5, et rejoue la sonde selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Il ne modifie pas cette branche. Les écrans R10 à R12 déjà assemblés viennent d'un autre SHA, `c25aff04`, pas de celui-ci. Les corrections visuelles `5720ba9` (L-GK-10) ne sont pas ce lot.
+- **Mistral Audit** a nommé `50c70cfc` : prêt à intégrer sous conditions. Ce mot ne couvre pas `e13251bece83f581194561bd9e08662f4961be92`, ni `715d2cc`, ni le lot antiméridien. La localisation instrumentée reste à rejouer.
+- **Cursor** assemble `50c70cfc` seulement selon les conditions du cycle 5, et rejoue la sonde selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne autour de ±180°, le raccord est `docs/grok/OFFLINE-ANTIMERIDIAN.md` : plusieurs paquets, jamais une boîte de −180° à 180°. Il ne modifie pas cette branche. Les écrans R10 à R12 déjà assemblés viennent d'un autre SHA, `c25aff04`, pas de celui-ci. Les corrections visuelles `5720ba9` (L-GK-10) ne sont pas ce lot.
 - **Claude** garde les textes, les couleurs et les gestes. Les écrans d'enregistrement, de suivi et d'import GPX listés dans `DESIGN-KIT-CHECK.md` n'existent pas dans ce dépôt.
 
 ## Prochaine action
 
-Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une navigation réelle. Le mot du cycle 5 ne se recopie pas sur le descendant.
+Cursor rejoue `EmulatorLocationCampaignTest` selon `docs/grok/LOCATION-VALIDATION-CURSOR.md`. Pour le hors ligne, il suit `docs/grok/OFFLINE-ANTIMERIDIAN.md` sans fusionner ce SHA. Ne pas réécrire `grok/outdoor-2027`. Ne pas lancer R13. Ne pas présenter un test JVM comme une carte validée sur téléphone. Le mot du cycle 5 ne se recopie pas sur le descendant.
 
 ## Reprise
 

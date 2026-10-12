@@ -33,12 +33,29 @@ class OfflineCorridorTest {
     }
 
     @Test
-    fun `antimeridien - arete de franchissement rapportee, jamais couverte`() {
+    fun `antimeridien - deux cotes couverts, aucune emprise mondiale, mise a jour stable`() {
         val pts = listOf(GeoPoint(-16.8, 179.95), GeoPoint(-16.8, 179.99), GeoPoint(-16.8, -179.99), GeoPoint(-16.8, -179.95))
         val r = RunningRoute("a", "a", pts[0], pts, pts.zipWithNext().sumOf { RouteMath.distance(it.first, it.second) }, null, null, mode = RunMode.EASY, computedAt = 0, imported = true)
+        val before = r.points.toList()
         val plan = OfflineCorridor.plan(r, 250)
         println("CORRIDOR antiméridien : ${plan.parts.size} paquets, arêtes non couvrables ${plan.uncrossableEdges}")
-        assertEquals(listOf(1), plan.uncrossableEdges)
-        assertTrue(plan.parts.none { it.fromPoint <= 1 && it.toPoint >= 2 })
+        assertTrue(plan.uncrossableEdges.isEmpty())
+        assertEquals(before, r.points)
+        val crossing = plan.parts.filter { it.fromPoint == 1 && it.toPoint == 2 }
+        assertTrue(crossing.size >= 2)
+        assertTrue(crossing.none { it.bounds.east - it.bounds.west > 2 })
+        assertTrue(crossing.any { it.bounds.west > 170 } && crossing.any { it.bounds.east < -170 })
+        assertTrue(plan.parts.none { it.bounds.west < -170 && it.bounds.east > 170 })
+        assertEquals(1.0, OfflineCorridor.coveredFraction(r, plan.parts.map { it.bounds }), 0.0)
+        val again = OfflineCorridor.update(r, plan.parts.map { it.bounds }, 250)
+        assertTrue("ajoutes=${again.added.parts.size} obsoletes=${again.obsolete.size} nonCouverts=${again.uncoveredPoints} gardes=${again.keep.size}/${plan.parts.size}", again.added.parts.isEmpty() && again.obsolete.isEmpty() && again.uncoveredPoints == 0)
+        val near = listOf(GeoPoint(-16.8, -179.999), GeoPoint(-16.8, -179.995))
+        val edge = RunningRoute("n", "n", near[0], near, near.zipWithNext().sumOf { RouteMath.distance(it.first, it.second) }.coerceAtLeast(1.0), null, null, mode = RunMode.EASY, computedAt = 0, imported = true)
+        val spill = OfflineCorridor.plan(edge, 500)
+        assertTrue(spill.uncrossableEdges.isEmpty() && spill.parts.size >= 2)
+        assertTrue(spill.parts.any { it.bounds.east > 179 })
+        assertEquals(1.0, OfflineCorridor.coveredFraction(edge, spill.parts.map { it.bounds }), 0.0)
+        val spillAgain = OfflineCorridor.update(edge, spill.parts.map { it.bounds }, 500)
+        assertTrue("débordement ajoutes=${spillAgain.added.parts.size} obsoletes=${spillAgain.obsolete.size} nonCouverts=${spillAgain.uncoveredPoints}", spillAgain.added.parts.isEmpty() && spillAgain.obsolete.isEmpty() && spillAgain.uncoveredPoints == 0)
     }
 }

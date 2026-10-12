@@ -46,8 +46,10 @@ JVM 17, Kotlin stdlib, `kotlinx-serialization-json` (déjà au produit), modules
 - Index installés par `PlaceIndexStore` : fichier temporaire + `fsync` + SHA-256 + validation **par projection** (aucune copie
   en tas) + renommage atomique ; retour arrière d'un cran ; corruption détectée à l'ouverture.
 - Un index **projeté** ouvert survit à une mise à jour puis à la purge de son fichier (inode conservé, testé).
-- Couverture offline : `OfflineCoverage.check` dans `Report.offline` ; trace ±180° : `OfflineCorridor` découpe, les arêtes
-  traversantes sont listées (`uncrossableEdges`), jamais une emprise mondiale (constat Work « MapBounds non traversante »).
+- Couverture offline : `OfflineCoverage.check` dans `Report.offline` ; un manifeste a toujours **une** emprise
+  (`MapBounds`, `west < east`, pas de boîte qui se referme). Un parcours ou une marge qui franchit ±180° se prépare
+  avec `OfflineMapGeometry.areas` / `OfflineCorridor.plan` : plusieurs paquets, jamais une emprise mondiale.
+  `uncrossableEdges` ne sert plus à signaler l'antiméridien. Détail : `docs/grok/OFFLINE-ANTIMERIDIAN.md`.
 
 ## 5. Budgets mesurés (JVM hôte, JDK 17 ; **pas** des mesures Galaxy)
 
