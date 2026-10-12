@@ -14,7 +14,7 @@ import com.programmesport.SourcesScenes.SourcesSceneFr
  * confidentialité toujours dits.
  */
 @Composable
-internal fun Sources2027(
+internal fun HealthSources2027(
     scene: SourcesSceneFr,
     onOpenConsent: (connectorId: String) -> Unit,
 ) {

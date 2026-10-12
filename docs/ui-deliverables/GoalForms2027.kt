@@ -25,7 +25,7 @@ import com.programmesport.GoalFormScenes.GoalFormSceneFr
  * de correction silencieuse.
  */
 @Composable
-internal fun GoalForm2027(
+internal fun GoalForms2027(
     scene: GoalFormSceneFr,
     draftValues: Map<String, String>,
     onField: (id: String, value: String) -> Unit,

@@ -36,7 +36,7 @@ import com.programmesport.DataGuardScenes.RestoreReviewFr
  * effet réel (jamais de succès affiché à l'avance).
  */
 @Composable
-internal fun DataManagement2027(
+internal fun Backup2027(
     status: BackupStatusFr,
     restoreReview: RestoreReviewFr?,
     eraseRequest: EraseRequestFr?,
