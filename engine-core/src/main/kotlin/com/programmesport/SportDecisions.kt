@@ -119,19 +119,33 @@ object SportDecisions {
         // Empreinte cryptographique (SHA-256) : String.hashCode possède des collisions
         // triviales (ex. "Aa"/"BB" = 2112) qui rendaient deux objectifs distincts
         // interchangeables dans une même décision (revue Work O).
+        // SPORT-S-01 (corrigé) : le séparateur `§` n'est pas protégé — un identifiant ou un
+        // nom contenant lui-même `§` pouvait fusionner avec le champ suivant et produire
+        // deux journaux distincts sous une même empreinte. Chaque valeur est désormais
+        // encodée longueur-préfixe : aucune sous-chaîne d'entrée ne peut changer la frontière.
         val canonical = StringBuilder()
-        fun add(value: String) { canonical.append(value).append('\n') }
+        fun add(value: String) {
+            canonical.append(value.length).append(':').append(value).append('\n')
+        }
         add("v:" + pack.version)
         add("n:$now")
         add("pace:" + input.settings.easyPace)
         add("maxmin:" + input.settings.coachMaxMinutes)
         add("avail:" + input.settings.availability.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" })
         input.activities.sortedBy { it.id }.forEach { a ->
-            add("a:${a.id}@${a.at}:${a.sport}:${a.context}:${a.duration}:${a.distanceM}:${a.rpe}:${a.state}:" +
-                "targets=" + a.targets.joinToString("|") { "${it.id}\u00a7${it.exercise}\u00a7${it.sets}\u00a7${it.reps}\u00a7${it.seconds}\u00a7${it.distanceM}\u00a7${it.load}\u00a7${it.rest}\u00a7${it.tempo}\u00a7${it.rir}\u00a7${it.perSide}\u00a7${it.paceLow}\u00a7${it.paceHigh}\u00a7${it.hard}" } + ":" +
-                "sets=" + a.sets.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.exercise}:${it.reps}:${it.seconds}:${it.load}:${it.rir}:${it.rpe}:${it.techniqueOk}:${it.perSide}" })
+            add("a:" + listOf(a.id, a.at.toString(), a.sport, a.context, a.duration.toString(), a.distanceM.toString(), a.rpe.toString(), a.state.toString()).joinToString("\u0001") { it })
+            add("a-targets:" + a.targets.joinToString("\u0002") { listOf(it.id, it.exercise, it.sets.toString(), it.reps.toString(), it.seconds.toString(), it.distanceM.toString(), it.load.toString(), it.rest.toString(), it.tempo.toString(), it.rir.toString(), it.perSide.toString(), it.paceLow.toString(), it.paceHigh.toString(), it.hard.toString()).joinToString("\u0001") })
+            add("a-sets:" + a.sets.sortedBy { it.id }.joinToString("\u0002") { listOf(it.id, it.exercise, it.reps.toString(), it.seconds.toString(), it.load.toString(), it.rir.toString(), it.rpe.toString(), it.techniqueOk.toString(), it.perSide.toString()).joinToString("\u0001") })
         }
-        input.goals.sortedBy { it.id }.forEach { g -> add("g:${g.id}\u00a7${g.name}\u00a7${g.quality}\u00a7${g.metric}\u00a7${g.target}\u00a7${g.unit}\u00a7${g.priority}\u00a7${g.deadline}\u00a7${g.status}\u00a7${g.created}\u00a7${g.baseline}\u00a7${g.baselineAt}\u00a7${g.lowerIsBetter}") }
+        // SPORT-S-02 (corrigé) : `exerciseTarget` (exercice visé, mesure, CHARGE, répétitions,
+        // fenêtre, latéralité) influençait la prescription mais pas l'empreinte : deux objectifs
+        // de charge différente (60 kg et 65 kg) étaient interchangeables dans une décision.
+        input.goals.sortedBy { it.id }.forEach { g ->
+            add("g:" + listOf(g.id, g.name, g.quality, g.metric, g.target.toString(), g.unit, g.priority.toString(), g.deadline.toString(), g.status.toString(), g.created.toString(), g.baseline.toString(), g.baselineAt.toString(), g.lowerIsBetter.toString()).joinToString("\u0001"))
+            g.exerciseTarget?.let { t ->
+                add("g-target:" + listOf(t.exercise, t.measure.toString(), t.load.toString(), t.reps.toString(), t.windowSeconds.toString(), t.perSide.toString()).joinToString("\u0001"))
+            }
+        }
         input.pain.sortedBy { it.id }.forEach { p -> add("p:${p.id}:${p.zone}:${p.rules}:${p.status}:${p.redFlag}:${p.until}") }
         input.equipment.sortedBy { it.id }.forEach { e -> add("e:${e.id}:${e.confirmed}:" + e.values.joinToString(",")) }
         tests.sortedBy { it.id }.forEach { t -> add("t:${t.id}:${t.protocol}:${t.version}:${t.value}:${t.at}:${t.respected}:${t.context}") }
