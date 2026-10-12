@@ -1,6 +1,6 @@
 # G46-MAP-01 — pourquoi le sentier n'apparaît pas
 
-12 octobre 2026. Même moteur IGN `bdtopo-pgr`, profil piéton, optimisation shortest. Pas un second moteur. G46 n'est pas clos : certains corridors n'ont pas d'autre tracé.
+12 octobre 2026. Code `15d8b15ecab08b74e5a512d438eb3be7996a05d4`. Même moteur IGN `bdtopo-pgr`, profil piéton, optimisation shortest. Pas un second moteur. G46 n'est pas clos : certains corridors n'ont pas d'autre tracé.
 
 ## Cause
 
