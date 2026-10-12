@@ -98,9 +98,7 @@ Contre-épreuves Work : `review/WorkCounterexamplesTest.kt` (CE1–CE3 corrigés
 | `alignTrack(planned, observed)` | `alongM` par point (null = hors itinéraire), événements `OFF_ROUTE`/`SKIPPED`/`BACKTRACK`/`AMBIGUOUS_START`, `coveredFraction` | continuité le long du parcours : au 3e tour d'un circuit → 3e tour (l'appel naïf `RouteIndex.locate` sans indice se trompe sur > 90 % des points, démontré) ; aller-retour, huit, ±180°, pause longue au passage de tour. 210 km / 8 400 points : 160 ms (JVM). |
 | `explainDistance(planned, observed?, declared?)` | longueurs 2D/3D planifiées et observées, part du bruit (lissage déclaré), sensibilité à l'échantillonnage, mètres hors itinéraire et planifiés sautés, textes FR | composantes **mesurées**, null si non mesurables (pas d'altitude → 3D inconnue) ; aucune constante de correction. |
 
-Limites connues : une très longue portion hors itinéraire élargit la fenêtre de continuité (3 × distance parcourue) — au retour,
-un tour suivant pourrait être plus proche de l'attendu ; signalé par `SKIPPED`, jamais caché. Pas d'heures utilisées pour
-l'alignement (v3 possible si Work adopte le sidecar des heures reçues).
+Limites : la longueur d'un détour n'avance plus le tour attendu (correctif du 12/10 : avant, le retour sur un circuit de 2 513 m par tour était placé à 5 256 m, 3e tour, sans `SKIPPED`). Un trou d'enregistrement sans point intermédiaire et avec des heures reçues écartées d'au moins 60 s reste `SIGNAL_GAP`. Sans ces heures, le même trou est `SKIPPED`. Une avance planifiée pendant que la trace est hors itinéraire n'entre pas dans `coveredFraction`. Un demi-tour échantillonné est `BACKTRACK` seulement après plus de `backtrackM` (40 m) de recul cumulé. Aucune position n'est inventée. `times = null` ne crée pas d'heure.
 
 ## 10. v3 (11/10/2026, ~21:10 Paris) — magasin d'index durci, heures GPS facultatives
 

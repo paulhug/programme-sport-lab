@@ -125,4 +125,57 @@ class TrackAlignmentTest {
         assertTrue(TrackAlignment.align(r, obs, times = obs.map { null }).events.any { it.kind == Kind.SKIPPED })
         try { TrackAlignment.align(r, obs, times = times.drop(1)); org.junit.Assert.fail() } catch (_: IllegalArgumentException) {}
     }
+
+    /** Détour plus long qu'un demi-tour : le retour reste sur le passage quitté. */
+    @Test fun `retour apres long ecart sur un circuit - le tour suivant n'est pas invente`() {
+        val lap = circle(44.65, 6.78, 400.0); val r = route(lap + lap.drop(1) + lap.drop(1)); val L = RouteIndex(r).lengthM / 3
+        val obs = observe(r, noise = 0.0); val leave = 20; val here = obs[leave]
+        val steps = 200
+        val detour = (1..steps).map { GeoPoint(here.lat + it * 2e-4, here.lon + it * 2e-4) } +
+            (steps - 1 downTo 1).map { GeoPoint(here.lat + it * 2e-4, here.lon + it * 2e-4) }
+        val with = obs.take(leave + 1) + detour + obs.drop(leave + 1)
+        val res = TrackAlignment.align(r, with)
+        val rejoin = leave + detour.size + 1
+        val along = res.alongM[rejoin]
+        assertTrue("retour à ${along} m, tour ${L}", along != null && along < L - 50)
+        val offCount = res.events.filter { it.kind == Kind.OFF_ROUTE }.sumOf { it.toObs - it.fromObs + 1 }
+        assertTrue("hors itinéraire $offCount / ${detour.size}", offCount > detour.size / 2)
+        assertTrue(res.events.any { it.kind == Kind.OFF_ROUTE })
+        assertTrue(res.events.none { it.kind == Kind.SIGNAL_GAP })
+        assertTrue(res.events.none { it.kind == Kind.SKIPPED && (it.toM ?: 0.0) - (it.fromM ?: 0.0) > L * 0.5 })
+        assertTrue(monotone(res.alongM))
+        assertTrue(res.alongM.filterNotNull().max() > 3 * L - 80)
+        assertEquals(with.size, res.alongM.size)
+        val holeCut = (L * 0.7 / 10.0).toInt()
+        val hole = obs.take(leave + 1) + obs.drop(holeCut)
+        val t0 = java.time.Instant.parse("2026-10-12T08:00:00Z")
+        val continuous = hole.indices.map { t0.plusSeconds(it * 3L) }
+        val gapped = hole.indices.map { i -> t0.plusSeconds(if (i <= leave) i * 3L else i * 3L + 600) }
+        assertTrue(TrackAlignment.align(r, hole, times = continuous).events.any { it.kind == Kind.SKIPPED })
+        assertTrue(TrackAlignment.align(r, hole, times = gapped).events.any { it.kind == Kind.SIGNAL_GAP })
+        assertTrue(TrackAlignment.align(r, hole).events.none { it.kind == Kind.SIGNAL_GAP })
+        val back = TrackAlignment.align(r, hole)
+        assertTrue("raccord au premier passage", (back.alongM[leave + 1] ?: 9e9) < L)
+    }
+
+    @Test fun `aller-retour - long ecart ne bascule pas sur le retour`() {
+        val out = (0..200).map { GeoPoint(44.65 + it * 1e-4, 6.78) }; val r = route(out + out.reversed().drop(1)); val half = RouteIndex(r).lengthM / 2
+        val obs = observe(r, noise = 0.0); val leave = 30; val here = obs[leave]
+        val steps = 160
+        val detour = (1..steps).map { GeoPoint(here.lat, here.lon + it * 3e-4) } + (steps - 1 downTo 1).map { GeoPoint(here.lat, here.lon + it * 3e-4) }
+        val with = obs.take(leave + 1) + detour + obs.drop(leave + 1)
+        val res = TrackAlignment.align(r, with); val along = res.alongM[leave + detour.size + 1]
+        assertTrue("retour à $along, moitié $half", along != null && along < half)
+        assertTrue(res.alongM.filterNotNull().max() > half)
+        assertTrue(monotone(res.alongM))
+    }
+
+    @Test fun `demi-tour sur une ligne - recul signale, pas de point invente`() {
+        val line = (0..80).map { GeoPoint(44.65 + it * 1e-4, 6.78) }; val r = route(line)
+        val obs = observe(r, noise = 0.0); val res = TrackAlignment.align(r, obs + obs.asReversed().drop(1))
+        assertTrue(res.events.any { it.kind == Kind.BACKTRACK })
+        assertTrue(res.alongM.last()!! < 80)
+        assertEquals(obs.size * 2 - 1, res.alongM.size)
+        assertTrue(res.alongM.none { it == null })
+    }
 }
