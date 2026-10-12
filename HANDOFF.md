@@ -235,3 +235,8 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 - Sonde DTD sur `MultisportGpx.read` : marqueur non ressorti, non retenu comme faille.
 - JVM : `OutingTest` 15, `HostileInputTest` 4, 0 échec. Suite complète, Robolectric, instrumentés : non exécutés.
 - Fiche : `docs/grok/audit/LOT-SEC-01.md`.
+
+## Design — kit Claude non publié (12/10/2026)
+
+- Issue `paulhug/programme-sport` #7 relue. Aucun HANDOFF design. `docs/design-system/` absent.
+- Aucune interface ajoutée. Note : `docs/grok/DESIGN-KIT-CHECK.md`.
