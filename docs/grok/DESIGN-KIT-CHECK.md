@@ -1,13 +1,13 @@
-# Kit design Claude — contrôle du 12/10/2026
+# Kit design Claude — contrôle du 12/10/2026, note mise à jour
 
 Issue de coordination : `paulhug/programme-sport` #7.
-Branche annoncée de Claude : `claude/youthful-faraday-jfif52` à `c469764d5635`.
+Le kit v1.1 est publié : `docs/design/DESIGN-UX-HANDOFF-2027.md` sur `claude/youthful-faraday-jfif52` à `637c6d5`.
+Il n'y a pas de dossier `docs/design-system/`. La phrase « le kit n'est pas encore publié » est périmée.
 
-`docs/design-system/` est absent de cette branche, de `main`, et du labo. Les cinq commentaires de l'issue ne contiennent pas de HANDOFF design. La dernière livraison Claude est la famille 12, pas le kit esthétique.
+Cette branche de laboratoire n'ajoute toujours aucun écran. Les règles visuelles ne sont pas inventées ici.
+Les écrans R10 à R12 sont sur `paulhug/programme-sport`, PR #10, pas dans ce dépôt.
 
-Aucun écran n'a été ajouté. Les règles visuelles ne sont pas inventées.
-
-Écrans Outdoor encore ouverts pour Claude, lorsque le kit existera :
+Écrans Outdoor encore ouverts pour Claude :
 
 - préparation d'un parcours : départ, arrivée, points, boucle, répétition, aller-retour ;
 - enregistrement : démarrage, pause, reprise, arrêt ;

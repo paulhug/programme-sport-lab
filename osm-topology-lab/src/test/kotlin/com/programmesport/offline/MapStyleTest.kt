@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,19 +54,18 @@ class MapStyleTest {
         assertEquals("courbes : réservées, désactivées", "none", c["layout"]!!.jsonObject["visibility"]!!.jsonPrimitive.content)
     }
 
-    @Test fun `style - valeurs de filtres presentes dans les tuiles reelles (Andorre si disponible, sinon Monaco)`() {
-        val f = File(System.getProperty("user.home"), "data/osm/andorra-z14.pmtiles")
-        val t = if (f.isFile) PmTiles.open(f) else monaco
+    @Test fun `style - schema verrouille, pistes Andorre seulement si l archive est presente`() {
+        val schema = setOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service", "track", "path", "rail", "wood", "grass", "farmland", "rock", "ice", "sand")
+        style["layers"]!!.jsonArray.forEach { l -> classValues(l, "class").forEach { v -> assertTrue("valeur $v inconnue", v in schema) } }
+        val andorra = File(System.getProperty("user.home"), "data/osm/andorra-z14.pmtiles")
+        Assume.assumeTrue("Archive Andorre absente : Monaco n'a pas de classe track, donc il ne sert pas d'oracle.", andorra.isFile)
+        val t = PmTiles.open(andorra)
         val seen = HashMap<String, MutableMap<String, MutableSet<String>>>()
         t.entries().forEach { e -> val (z, x, y) = PmTiles.idToZxy(e.tileId)
             val raw = t.tile(z, x, y)!!; val mvt = if (t.header.tileCompression == 2) java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw
             MvtInspect.layers(mvt).forEach { l -> l.values.forEach { (k, v) -> seen.getOrPut(l.name) { HashMap() }.getOrPut(k) { HashSet() } += v } } }
         val trans = seen["transportation"]!!
-        println("STYLE transportation class=${trans["class"]?.sorted()} subclass=${trans["subclass"]?.sorted()}")
-        val outdoor = listOf("track", "path"); outdoor.forEach { assertTrue("$it absent des tuiles", it in trans["class"]!!) }
-        // Toute valeur de filtre class du style doit être une valeur que tilemaker PEUT écrire (vue ici ou listée dans le schéma).
-        val schema = setOf("motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service", "track", "path", "rail", "wood", "grass", "farmland", "rock", "ice", "sand")
-        style["layers"]!!.jsonArray.forEach { l -> classValues(l, "class").forEach { v -> assertTrue("valeur $v inconnue", v in schema) } }
+        listOf("track", "path").forEach { assertTrue("$it absent des tuiles", it in trans["class"]!!) }
     }
 
     @Test fun `surcouche GeoJSON - troncons non relies, depart, arrivee, manoeuvres, coupure a 180 degres`() {
