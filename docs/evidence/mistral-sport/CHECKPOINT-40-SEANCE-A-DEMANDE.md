@@ -110,3 +110,62 @@ pour ne pas écrire deux fois le même jour.
   avec suggestion de mobilité ?
 - Le rappel « la séance Coach prévue n'est ni manquée ni à rattraper » doit-il être
   visible dans l'UI ou rester dans les reasons du moteur ?
+
+## Contrôle de direction (obligation de livraison vérifiable)
+
+- **SHA du commit de livraison** : `8c5f4c0bf995026b6c13b3b28d6d2e37499bab46`
+  (code et tests). Le commit du présent rapport de contrôle est le suivant sur la même branche — il suit celui-ci, voir `git log mistral/sport-2027` ; le SHA courant s'obtient par `git ls-remote origin mistral/sport-2027`.
+- **Branche** : `mistral/sport-2027` (branche exclusive d'écriture Mistral, aucune autre branche touchée).
+- **PR** : [#4 — SPORT 2027](https://github.com/paulhug/programme-sport-lab/pull/4), actualisée,
+  jamais fusionnée automatiquement, jamais passée « prête » sans qualification Work.
+- **Checkpoint** : `docs/evidence/mistral-sport/CHECKPOINT-40-SEANCE-A-DEMANDE.md` (ce fichier).
+- **Fichiers modifiés/créés** : `engine-core/src/main/kotlin/com/programmesport/SessionOnDemand.kt` (créé),
+  `engine-core/src/test/kotlin/com/programmesport/SessionOnDemandTest.kt` (créé),
+  `HANDOFF.md` (checkpoint 40 ajouté), le présent fichier (créé).
+  **Aucun** fichier moteur existant ni modèle de données modifié.
+
+### Tests réellement exécutés — aucun
+
+- **Aucun test n'a été exécuté dans cette session** : l'environnement de rédaction ne
+  dispose d'aucun JDK (`java`/`javac` absents, pas de sudo, installation réseau interdite).
+  `gradle :engine-core:test --tests 'com.programmesport.SessionOnDemandTest'` n'a pas
+  pu être lancé. Aucun test écrit n'est présenté comme exécuté ; aucune « non-régression
+  1 245 tests » n'est revendiquée pour ce lot.
+- Vérification faite : revue statique ligne à ligne contre les modèles (`Model.kt`),
+  les moteurs réutilisés (`Coach`, `CoachRecovery`, `PlateauResponse`, `Validator`,
+  `AnatomicalLoad`) et le pack réel (`ContentPack.load()`) ; durées estimées recalculées
+  indépendamment (Full Body 33 min, mobilité 19 min, course 29 min pour budget 30) ;
+  incompatibilité `Equipment.allows` détectée et corrigée avant commit. Cela ne remplace
+  pas une exécution.
+
+### Anomalies restantes et risques connus
+
+- Les 21 tests JVM sont **non exécutés** : risque d'erreurs de compilation ou
+  d'assertions à rejouer. Aucune autre anomalie connue dans le périmètre livré.
+- Risque produit : le comportement « séance modérée uniquement quand la récupération
+  est suspendue » est un choix moteur prudent ; si la direction veut un refus complet
+  dans ce cas, c'est un arbitrage explicite, pas un bug.
+
+### Prêt / à vérifier / bloqué
+
+- **Prêt à intégrer (après exécution des tests)** : le contrat `SessionOnDemand` et les
+  21 tests — aucun modèle destructeur, aucune dépendance nouvelle.
+- **Nécessite une vérification** : exécution complète `gradle :engine-core:test` sur une
+  machine outillée (Work ou CI du lab) avant fusion ; qualification Android par Work.
+- **Bloqué** : rien côté moteur. L'UI « Changer ma séance » (Cursor/Work) et les choix
+  d'habillage (Claude) restent hors de ce mandat.
+
+### Dépendances envers d'autres agents
+
+- **Work/Cursor** : intégration du contrat Kotlin au bouton « Changer ma séance » depuis
+  Aujourd'hui (extrait de code dans ce fichier) ; exécution des tests JVM si session
+  outillée disponible.
+- **Claude** : décisions UX listées ci-dessus.
+- **Grok** : aucune.
+
+### Prochaine action concrète recommandée
+
+1. Exécuter `gradle :engine-core:test` (Work ou session outillée) — attendu : 21 verts,
+   0 rouge, non-régression sur les 1 245 tests existants.
+2. Work câble le bouton « Changer ma séance » sur `SessionOnDemand.propose`.
+3. Claude tranche les 4 décisions UX listées.
