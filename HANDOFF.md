@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 44 — correctif ciblé : erreur de compilation demonstratedSets
+- Rapport Work (docs/evidence/work/SPORT-LAB43-20261014.md) : compilation du cp43 échouée (unresolved reference: r dans demonstratedSets), aucun test exécuté.
+- Correctif une ligne : `.map { filtered -> filtered to a.id }` — le paramètre est déclaré dans sa propre portée ; sélection des séries et association à l'activité source inchangées. Aucune autre occurrence du même défaut dans le fichier. Aucune modification de politique de volume, de sécurité, de catalogue ni du contrat public.
+- **Aucun test exécuté (sans JDK).** Banc Work prêt à rejouer : SessionOnDemandTest (39), Qualification (3), Volume (4).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-44-CORRECTIF-COMPILATION-DEMONSTRATEDSETS.md`.
+
 ### Checkpoint 43 — volume démontré, faisabilité et composition multidisciplinaire
 - Requalification Cursor (PR #66 3eb5e98) : 96/99, 3 contre-épreuves volume rouges. Correction de la CLASSE de problème : politique de volume « démontré » — sans exposition comparable, dose catalogue exacte en un passage (capacité inconnue = référence, ni débutant ni permission) ; avec E séries démontrées, plafond ceil(E×1,5) borné catalogue+3/+2 ; passages multiples seulement si CHAQUE exercice principal est démontré ; hard ≤ 2 passages. Fin des 14 séries de squats / 320 mollets sans historique.
 - Sécurité : compléments filtrés par douleur/matériel AVANT insertion (douleur épaule ne fait plus tomber squat/bridge/mollets) ; minimum annoncé = premier budget réellement faisable (rejoué) ; structure monotone (une minute de plus ne retire jamais un passage).

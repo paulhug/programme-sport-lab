@@ -562,7 +562,7 @@ object SessionOnDemand {
                     r.exercise == exercise && r.block == Block.MAIN &&
                         r.at <= now && r.context !in setOf("pain", "light", "illness") &&
                         r.techniqueOk != false
-                }.map { r to a.id }
+                }.map { filtered -> filtered to a.id }
             }
             .groupBy { it.second }
             .maxByOrNull { it.value.first().first.at }
