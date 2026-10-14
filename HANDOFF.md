@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 41 — correction des 10 échecs de la séance à la demande (qualification Cursor)
+- Qualification Cursor réelle : moteur importé et compilé sur le produit (PR #66 paulhug/programme-sport, cfad65d0), 21 tests exécutés — 10 échecs. Diagnostic confirmé : pushup/pullup sont hard=true dans le pack ; stepSafetyErrors refuse un exercice difficile sans exposition MAIN ≤ 28 j ; le plan assemblé violait la règle.
+- Correctif : strengthTemplate sélectionne en amont — socle modéré foundation (wall_pushup, squat, bridge) + calf ; pushup/pullup réservés aux expositions MAIN réelles (pullup exige barre confirmée + scap_pull). filterPain examine TOUS les blocs (échauffement inclus). filterHardWork retire les étapes difficiles servant un objectif suspendu et le dit. Aucune protection commune modifiée, aucun catalogue touché, aucun calibration forcé.
+- Tests : 23 (21 adaptés avec justifications dans le checkpoint, 2 nouveaux : hard admis avec exposition réelle ; hard retiré si objectif suspendu). **Non exécutés dans la session (sans JDK) — rejeu Cursor requis.**
+- Détail complet : `docs/evidence/mistral-sport/CHECKPOINT-41-CORRECTION-SEANCE-DEMANDE.md`.
+
 ### Checkpoint 40 — séance alternative à la demande (P0 Experience 2027)
 - Base : checkpoint 39 (881530f). Nouveau chantier Experience au-dessus des familles 1-5.
 - Code : `SessionOnDemand` — séance alternative à la demande (STRENGTH/RUN/MOBILITY/CALISTHENICS, budget 10-180 min, exclusions disciplinaires, sans matériel). Pure fonction : aucun journal, aucune activité, aucun objectif modifié ; aucune charge inventée (exposition réalisée comparable ou « poids du corps » + méthode RIR explicite) ; sécurité Coach à l'identique (red flag, douleurs, anatomie, récupération, périodisation, Validator) ; aucun contournement. Contrat Kotlin minimal documenté pour le bouton « Changer ma séance » (Work).
