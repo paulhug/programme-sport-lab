@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 40 — séance alternative à la demande (P0 Experience 2027)
+- Base : checkpoint 39 (881530f). Nouveau chantier Experience au-dessus des familles 1-5.
+- Code : `SessionOnDemand` — séance alternative à la demande (STRENGTH/RUN/MOBILITY/CALISTHENICS, budget 10-180 min, exclusions disciplinaires, sans matériel). Pure fonction : aucun journal, aucune activité, aucun objectif modifié ; aucune charge inventée (exposition réalisée comparable ou « poids du corps » + méthode RIR explicite) ; sécurité Coach à l'identique (red flag, douleurs, anatomie, récupération, périodisation, Validator) ; aucun contournement. Contrat Kotlin minimal documenté pour le bouton « Changer ma séance » (Work).
+- Contre-tests : 7 contre-épreuves de la recette + bornes (18 tests JVM, SessionOnDemandTest).
+- **Tests JVM écrits mais NON exécutés dans cette session : environnement sans JDK (pas de java/javac, pas de sudo, installation réseau interdite). Exécution `gradle :engine-core:test` requise avant fusion.** Détail complet : `docs/evidence/mistral-sport/CHECKPOINT-40-SEANCE-A-DEMANDE.md`.
+- Décisions UX relevées pour Claude : emplacement/libellé du bouton, affichage des blockers, visibilité du rappel « rien à rattraper ».
+
 ### Checkpoint 39 — d340c13 : levée des blocages Work O prouvée + livraison finale familles 1-5 (ENCHAÎNÉ)
 
 - HEAD réel : d340c13 sur mistral/sport-2027.
