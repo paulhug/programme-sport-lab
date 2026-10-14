@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 43 — volume démontré, faisabilité et composition multidisciplinaire
+- Requalification Cursor (PR #66 3eb5e98) : 96/99, 3 contre-épreuves volume rouges. Correction de la CLASSE de problème : politique de volume « démontré » — sans exposition comparable, dose catalogue exacte en un passage (capacité inconnue = référence, ni débutant ni permission) ; avec E séries démontrées, plafond ceil(E×1,5) borné catalogue+3/+2 ; passages multiples seulement si CHAQUE exercice principal est démontré ; hard ≤ 2 passages. Fin des 14 séries de squats / 320 mollets sans historique.
+- Sécurité : compléments filtrés par douleur/matériel AVANT insertion (douleur épaule ne fait plus tomber squat/bridge/mollets) ; minimum annoncé = premier budget réellement faisable (rejoué) ; structure monotone (une minute de plus ne retire jamais un passage).
+- Disciplines : course plafonnée à la sortie démontrée ×1,25 (30' prudentes sans historique — plus de 162' inventées) ; mobilité = dose catalogue ; calisthenics sans passages de hard.
+- Contrat public inchangé — raccord Android intact. Aucune protection commune ni catalogue modifiés ; estimateur inchangé.
+- Tests : 39 (31 conservés + 8 nouveaux : plafond 20..180, expositions partielles, stabilité 16..60, complément épaule, minimum rejoué, course prudente, mobilité stable). **Non exécutés (sans JDK) — rejeu Cursor requis, SessionOnDemandVolumeTest doit passer.**
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-43-VOLUME-DEMONTRE.md`.
+
 ### Checkpoint 42 — composition adaptative des séances à la demande
 - Requalification Cursor (PR #66 d85b477) : 23/23+3/3+37/37+21/21 verts, 3 contre-épreuves de qualification ROUGES. Trois défauts corrigés : (A) filterHardWork évalue Coach.serves sur l'ÉTAPE, pas le plan — une pompe ne part plus pour un objectif jambes suspendu ; (B) la composition VISE réellement le budget (passages 1..4, séries plafonnées +3 modéré/+2 difficile, compléments réels au-delà de 40 min, réduction des derniers passages d'abord) : 45 min sans historique produit 45 min ; notice d'écart à deux nombres dès estimated<budget ; (C) notice « étape difficile retirée » émise seulement si un retrait a eu lieu.
 - Couverture honnête : aucun tirage modéré sans matériel dans le catalogue — l'écart est DIT (« couverture incomplète assumée »), jamais masqué ni comblé par invention.
