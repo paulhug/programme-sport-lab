@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 42 — composition adaptative des séances à la demande
+- Requalification Cursor (PR #66 d85b477) : 23/23+3/3+37/37+21/21 verts, 3 contre-épreuves de qualification ROUGES. Trois défauts corrigés : (A) filterHardWork évalue Coach.serves sur l'ÉTAPE, pas le plan — une pompe ne part plus pour un objectif jambes suspendu ; (B) la composition VISE réellement le budget (passages 1..4, séries plafonnées +3 modéré/+2 difficile, compléments réels au-delà de 40 min, réduction des derniers passages d'abord) : 45 min sans historique produit 45 min ; notice d'écart à deux nombres dès estimated<budget ; (C) notice « étape difficile retirée » émise seulement si un retrait a eu lieu.
+- Couverture honnête : aucun tirage modéré sans matériel dans le catalogue — l'écart est DIT (« couverture incomplète assumée »), jamais masqué ni comblé par invention.
+- Contrat public inchangé (propose/accept/decline, SessionOnDemandRequest, filterHardWork) — le raccord Android de Cursor n'a rien à refaire.
+- Tests : 29 (23 conservés + 3 contre-épreuves Cursor + durées 20/90/120 + échantillonnage 15..180 + matériel restreint + notice-sans-action). **Non exécutés (sans JDK) — rejeu Cursor requis, les 3 contre-épreuves doivent passer.**
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-42-COMPOSITION-ADAPTATIVE.md`.
+
 ### Checkpoint 41 — correction des 10 échecs de la séance à la demande (qualification Cursor)
 - Qualification Cursor réelle : moteur importé et compilé sur le produit (PR #66 paulhug/programme-sport, cfad65d0), 21 tests exécutés — 10 échecs. Diagnostic confirmé : pushup/pullup sont hard=true dans le pack ; stepSafetyErrors refuse un exercice difficile sans exposition MAIN ≤ 28 j ; le plan assemblé violait la règle.
 - Correctif : strengthTemplate sélectionne en amont — socle modéré foundation (wall_pushup, squat, bridge) + calf ; pushup/pullup réservés aux expositions MAIN réelles (pullup exige barre confirmée + scap_pull). filterPain examine TOUS les blocs (échauffement inclus). filterHardWork retire les étapes difficiles servant un objectif suspendu et le dit. Aucune protection commune modifiée, aucun catalogue touché, aucun calibration forcé.
