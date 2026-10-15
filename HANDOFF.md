@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 45 — demande de séance depuis une conversation
+- Constat Galaxy : « Full Body 45 min » → « j'ai tout le matériel » → « Oui » ne produisait aucune séance. Livré `SessionOnDemandConversation` (module pur) : état conversationnel typé immutable (discipline, durée, matériel, exclusions — fusion par tour, jamais de redemande), déclenchement de SessionOnDemand.propose dès que le nécessaire est réuni (recette Galaxy : séance complète au PREMIER tour), rendu intégral (blocs, doses, repos, tempo, RIR, allures min/km, charges avec convention ET provenance, poids du corps explicite, retour au calme, écart de durée honnête avec les deux nombres).
+- Trois issues : Ask (UNE question ciblée), Offered (séance complète + facts pour Gemma + summary de repli), Refused (bloqueurs nommés). Le modèle explique, ne recalcule pas, n'enregistre rien — acceptation uniquement via SessionOnDemandBridge (inchangé).
+- 13 tests de continuité/transition (recette 3 tours, idempotence, une-question-à-la-fois, exclusion durable, rendu complet, journal intact, transition par acceptation hôte). **Non exécutés (sans JDK) — rejeu requis.** Raccord Cursor minimal documenté (2 appels, aucun changement du bridge).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-45-SEANCE-DEPUIS-CONVERSATION.md`.
+
 ### Checkpoint 44 — correctif ciblé : erreur de compilation demonstratedSets
 - Rapport Work (docs/evidence/work/SPORT-LAB43-20261014.md) : compilation du cp43 échouée (unresolved reference: r dans demonstratedSets), aucun test exécuté.
 - Correctif une ligne : `.map { filtered -> filtered to a.id }` — le paramètre est déclaré dans sa propre portée ; sélection des séries et association à l'activité source inchangées. Aucune autre occurrence du même défaut dans le fichier. Aucune modification de politique de volume, de sécurité, de catalogue ni du contrat public.
