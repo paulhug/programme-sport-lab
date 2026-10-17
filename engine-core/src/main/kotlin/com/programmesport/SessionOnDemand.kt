@@ -23,10 +23,16 @@ enum class SessionFocus(val label: String) {
     GENERAL_STRENGTH("Renforcement général"),
     ;
 
-    /** Qualités ciblées par ce focus — fondées sur les transferts du catalogue. */
+    /**
+     * Qualités ciblées par ce focus — fondées sur les transferts du catalogue.
+     * FULL_BODY vise poussée, tirage et jambes : la couverture honnête d'un vrai
+     * full body. Sans sélection de matériel, `propose` conserve le squelette
+     * foundation du cp46 — ces qualités ne servent QUE lorsque le squelette
+     * focus est explicitement mobilisé (focus exprimé ou matériel de séance).
+     */
     internal val targetQualities: Set<String>
         get() = when (this) {
-            FULL_BODY -> emptySet()
+            FULL_BODY -> setOf("push", "pull", "legs")
             UPPER_BODY -> setOf("push", "pull")
             LOWER_BODY -> setOf("legs")
             PUSH -> setOf("push")
@@ -37,7 +43,7 @@ enum class SessionFocus(val label: String) {
     /** Zones anatomiques attendues pour que le focus soit HONNÊTE. */
     internal val expectedZones: Set<String>
         get() = when (this) {
-            FULL_BODY -> emptySet()
+            FULL_BODY -> setOf("epaule", "coude", "poignet", "hanche", "genou", "cheville")
             UPPER_BODY -> setOf("epaule", "coude", "poignet")
             LOWER_BODY -> setOf("hanche", "genou", "cheville")
             PUSH -> setOf("epaule", "coude")
@@ -223,33 +229,44 @@ object SessionOnDemand {
         val periodizationByGoal = goals.associateBy { it.id }.mapValues { CoachPeriodization.review(it.value, now) }
         val recoveryByGoal = goals.associateBy { it.id }.mapValues { CoachRecovery.review(pack, input, it.value, now) }
 
-        // 0bis. Matériel EFFECTIF de la séance : inventaire confirmé ∩ matériel déclaré
-        //    pour la séance courante. Le choix de séance ne modifie JAMAIS
-        //    l'inventaire permanent ; « avec haltères » n'est pas « salle équipée ».
-        val confirmedIds = input.equipment.filter { it.confirmed }.map { it.id }.toSet()
+        // 0bis. Matériel de la SÉANCE COURANTE (47B) : une sélection explicite est une
+        //    CONFIRMATION valable pour cette séance uniquement — elle ne requiert PAS
+        //    une écriture préalable dans l'inventaire permanent (contrat raccord
+        //    Work 46 : le sportif choisit ce qu'il a là où il s'entraîne). Pure
+        //    fonction : rien n'est écrit dans le profil, ni maintenant ni jamais.
+        //    - vide : disponibilité = inventaire permanent confirmé (cp46 exact) ;
+        //    - non vide : disponibilité = les ids déclarés présents AU CATALOGUE
+        //      (un id inconnu du pack n'est jamais inventé ni mobilisé) ; le reste
+        //      de l'inventaire permanent est ÉCARTÉ pour cette séance — le choix
+        //      décrit le contexte réel du jour.
+        val permanentConfirmedIds = input.equipment.filter { it.confirmed }.map { it.id }.toSet()
+        val sessionIds = request.sessionEquipment.intersect(pack.equipment.map { it.id }.toSet())
+        val unknownIds = request.sessionEquipment - sessionIds
+        if (unknownIds.isNotEmpty())
+            notices += "Matériel déclaré inconnu du catalogue (${unknownIds.joinToString()}) : il n'est ni inventé ni mobilisé. Sélectionnez un matériel existant dans l'application."
         val effectiveEquipmentIds: Set<String> =
-            if (request.sessionEquipment.isEmpty()) confirmedIds
-            else confirmedIds.intersect(request.sessionEquipment)
+            if (request.sessionEquipment.isEmpty()) permanentConfirmedIds else sessionIds
         if (request.sessionEquipment.isNotEmpty()) {
-            val unknown = request.sessionEquipment - confirmedIds
-            if (unknown.isNotEmpty())
-                notices += "Matériel demandé non confirmé dans l'inventaire permanent (${unknown.joinToString()}) : il n'est PAS mobilisé pour cette séance. Confirmez-le dans le matériel si vous souhaitez l'utiliser."
-            val active = request.sessionEquipment.intersect(confirmedIds)
-            notices += if (active.isNotEmpty())
-                "Matériel de la séance : ${active.joinToString()} — seuls les exercices compatibles avec CE matériel sont sélectionnés ; l'inventaire permanent reste inchangé."
+            notices += if (sessionIds.isNotEmpty())
+                "Matériel de la séance : ${sessionIds.joinToString()} — confirmation valable pour CETTE séance uniquement ; l'inventaire permanent n'est pas modifié. Les exercices sont sélectionnés sur ce matériel en priorité."
             else
-                "Matériel de la séance : aucune intersection avec l'inventaire confirmé — la sélection retombe sur les exercices au poids du corps uniquement."
+                "Matériel de la séance : aucun matériel déclaré n'existe au catalogue — la sélection se limite au poids du corps, honnêtement."
+            val notPermanent = sessionIds - permanentConfirmedIds
+            if (notPermanent.isNotEmpty())
+                notices += "Matériel utilisé sans confirmation permanente (${notPermanent.joinToString()}) : valable pour cette séance ; confirmez-le dans le matériel si vous l'utilisez régulièrement."
         }
 
         // 1. Squelette disciplinaire : étapes réelles du catalogue, sélection fondée sur
         //    les expositions (un exercice difficile exige une référence réelle).
         //    TYPE DE SÉANCE (mission 47) : le focus est un choix DISTINCT de la
         //    discipline — null = comportement cp46 conservé à l'identique.
+        //    47B : une sélection EXPLICITE de matériel mobilise aussi le squelette
+        //    focus (Full Body compris) — sinon le matériel demandé serait ignoré.
         val focus = request.effectiveFocus()
-        val focused = focus != SessionFocus.FULL_BODY
+        val focused = focus != SessionFocus.FULL_BODY || sessionIds.isNotEmpty()
         val skeleton: Plan? = when (request.kind) {
             SessionKind.STRENGTH, SessionKind.CALISTHENICS -> when {
-                focused -> focusSkeleton(pack, input, now, focus, effectiveEquipmentIds)
+                focused -> focusSkeleton(pack, input, now, focus, effectiveEquipmentIds, sessionIds)
                 request.gymSetup -> gymSkeleton(strengthSkeleton(pack, input, now))
                 else -> strengthSkeleton(pack, input, now)
             }
@@ -344,8 +361,27 @@ object SessionOnDemand {
 
         // 7. Sécurité Coach appliquée à l'identique — aucun contournement de la demande.
         val validator = Validator(pack)
+        // 47B : la validation reçoit la vue MATÉRIEL DE SÉANCE — le matériel déclaré
+        // pour cette séance y est confirmé (pure vue, aucune écriture permanente) ;
+        // sans sélection, l'inventaire permanent confirmé est utilisé tel quel.
+        val sessionEquipmentView: List<Equipment> =
+            if (request.sessionEquipment.isEmpty()) input.equipment
+            else {
+                // La vue de séance CONFIRME le matériel déclaré pour cette séance en
+                // conservant ses caractéristiques d'origine (valeurs, tare, bandes) :
+                // une confirmation de séance n'invente jamais de capacité.
+                val catalogIds = pack.equipment.map { it.id }.toSet()
+                val declared = request.sessionEquipment.intersect(catalogIds)
+                input.equipment.map { eq ->
+                    when {
+                        eq.id in declared -> eq.copy(confirmed = true)
+                        // Hors de la sélection de séance : écarté pour CETTE séance.
+                        else -> eq.copy(confirmed = false)
+                    }
+                }
+            }
         val errors = loaded.steps.flatMap { engine.stepSafetyErrors(it, input, loaded.calibration, rec.qualities) } +
-            validator.errors(loaded, input.equipment)
+            validator.errors(loaded, sessionEquipmentView)
         if (errors.isNotEmpty()) {
             blockers += errors.distinct().map { "Sécurité : $it" }
             return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
@@ -569,6 +605,7 @@ object SessionOnDemand {
         now: Long,
         focus: SessionFocus,
         availableIds: Set<String>,
+        requestedIds: Set<String> = emptySet(),
     ): Plan? {
         val foundation = pack.templates.firstOrNull { it.id == "foundation" } ?: return null
         val warmup = foundation.steps.filter { it.block == Block.WARMUP }.toMutableList()
@@ -578,7 +615,6 @@ object SessionOnDemand {
 
         val covered = focus.targetQualities
         val expectedZones = focus.expectedZones
-        if (covered.isEmpty()) return null
 
         fun covers(exercise: com.programmesport.Exercise): Boolean {
             val byQuality = exercise.transfers.any { (q, v) -> q in covered && v > 0 }
@@ -589,9 +625,6 @@ object SessionOnDemand {
         fun equipmentOk(exercise: com.programmesport.Exercise): Boolean =
             exercise.equipment.all { it in availableIds }
 
-        // Catalogue : candidats du focus, modérés ou hard avec exposition réelle,
-        // matériel réellement disponible. Le poids du corps est préféré ; les
-        // équipés viennent ensuite — tri stable, déterministe.
         // Difficulté RÉELLE tirée du pack : un exercice est « hard » si le catalogue
         // le prescrit ainsi dans ses templates (ex. pullup, pushup). Sans exposition
         // MAIN réelle de moins de 28 jours, il n'entre pas — la loi « référence
@@ -602,20 +635,56 @@ object SessionOnDemand {
             .map { it.exercise }
             .toSet()
 
-        val candidates = pack.exercises
-            .filter { covers(it) && equipmentOk(it) }
-            .filter { it.id !in hardExercises || hasRecentMainExposure(input, it.id, now) }
-            .sortedWith(
-                compareBy<com.programmesport.Exercise> { it.equipment.isNotEmpty() }
-                    .thenBy { it.id in hardExercises }
-                    .thenBy { it.id },
-            )
-        if (candidates.isEmpty()) return null
+        // 47B — LE MATÉRIEL DÉCLARÉ EST RÉELLEMENT UTILISÉ :
+        // une séance « avec haltères » demandée explicitement ne devient jamais
+        // silencieusement une séance au poids du corps. Pour CHAQUE qualité ciblée
+        // par le focus, un exercice ÉQUIPÉ du matériel demandé est retenu en
+        // priorité dès qu'un candidat compatible et autorisé existe ; le poids du
+        // corps ne vient qu'en complément (et jamais comme évitement du matériel).
+        fun equipped(exercise: com.programmesport.Exercise): Boolean =
+            exercise.equipment.isNotEmpty() && exercise.equipment.all { it in requestedIds }
+
+        fun eligible(exercise: com.programmesport.Exercise): Boolean =
+            covers(exercise) && equipmentOk(exercise) &&
+                (exercise.id !in hardExercises || hasRecentMainExposure(input, exercise.id, now))
+
+        fun mainQuality(exercise: com.programmesport.Exercise): String? =
+            covered.filter { (exercise.transfers[it] ?: 0.0) > 0 }.maxByOrNull { exercise.transfers[it] ?: 0.0 }
+
+        val eligiblePool = pack.exercises.filter { eligible(it) }
+        if (eligiblePool.isEmpty()) return null
+
+        // Sélection : par qualité couverte, l'exercice ÉQUIPÉ du matériel demandé
+        // d'abord (le plus gros transfert vers cette qualité), puis complément
+        // poids du corps pour la variété — l'équilibre du focus est préservé :
+        // chaque qualité reste représentée, et le matériel demandé est travaillé
+        // dès que le catalogue le permet.
+        val chosen = mutableListOf<com.programmesport.Exercise>()
+        covered.forEach { quality ->
+            // 47B : le meilleur transfert vers la qualité d'abord (id en départage
+            // stable) — le matériel demandé produit l'effet attendu : l'exercice
+            // ÉQUIPÉ le plus pertinent pour la qualité, pas le premier venu.
+            val equippedForQuality = eligiblePool
+                .filter { equipped(it) && (it.transfers[quality] ?: 0.0) > 0 }
+                .sortedWith(compareBy<com.programmesport.Exercise> { -(it.transfers[quality] ?: 0.0) }.thenBy { it.id })
+            val best = equippedForQuality.firstOrNull() ?: eligiblePool
+                .filter { (it.transfers[quality] ?: 0.0) > 0 }
+                .sortedWith(compareBy<com.programmesport.Exercise> { -(it.transfers[quality] ?: 0.0) }.thenBy { it.id })
+                .firstOrNull()
+            if (best != null && best !in chosen) chosen += best
+        }
+        // Complément (variété) : sans doublon, pool trié stable.
+        eligiblePool
+            .sortedWith(compareBy<com.programmesport.Exercise> { it.equipment.isNotEmpty() }.thenBy { it.id })
+            .filter { it !in chosen }
+            .take((4 - chosen.size).coerceAtLeast(0))
+            .forEach { chosen += it }
+        if (chosen.isEmpty()) return null
 
         // Dose prudente de démarrage : 2 × 8-10, RIR 3, repos complet — une série
         // ordinaire n'est pas un test maximal. Les expositions réelles plafonnent
         // ensuite via compose/sessionCap (lois cp43/46 inchangées).
-        val mains = candidates.take(4).mapIndexed { index, ex ->
+        val mains = chosen.take(4).mapIndexed { index, ex ->
             Step(
                 id = "od-focus-${focus.name.lowercase()}-$index",
                 exercise = ex.id,
@@ -732,11 +801,14 @@ object SessionOnDemand {
         request: SessionOnDemandRequest,
         notices: MutableList<String>,
     ): Plan {
+        // 47B : la sélection de séance est une CONFIRMATION valable pour cette séance
+        // uniquement — pas d'exigence d'écriture permanente. Ids inconnus du
+        // catalogue : jamais mobilisés.
+        val catalogIds = pack.equipment.map { it.id }.toSet()
         val confirmedIds = input.equipment.filter { it.confirmed }.map { it.id }.toSet()
-        // Matériel EFFECTIF : inventaire confirmé ∩ matériel déclaré pour cette séance.
         val availableIds: Set<String> =
             if (request.sessionEquipment.isEmpty()) confirmedIds
-            else confirmedIds.intersect(request.sessionEquipment)
+            else request.sessionEquipment.intersect(catalogIds)
         var steps = base.steps
         base.steps.filter { it.block == Block.MAIN }.forEach { step ->
             val required = pack.exercises.find { it.id == step.exercise }?.equipment.orEmpty()

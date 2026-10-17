@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 47B — correction ciblée de la sélection du matériel
+- **Défauts corrigés** (confirmés dans le code cp47) : focusSkeleton laissait le poids du corps devant le matériel demandé ; le Full Body ignorait sessionEquipment ; le matériel de séance exigeait une confirmation permanente (intersect réducteur).
+- **Sémantique 47B (contrat raccord Work 46, PR #86)** : `sessionEquipment` non vide = CONFIRMATION valable pour cette séance uniquement — utilisée en priorité par qualité du focus, sans aucune écriture dans le profil ; ids inconnus du catalogue jamais mobilisés (notice) ; inventaire permanent écarté pour la séance.
+- **Contre-épreuves** : `SessionEquipmentSelectionTest` (10, assertions positives — un test ne peut pas réussir parce que la liste d'exercices équipés est vide) + régressions complètes : **1430 tests, 0 échec**. Deux assertions cp47 fixant l'ancien comportement défectueux ont été renforcées vers l'usage effectif.
+- **Stabilité** : moteur stable, aucune mission 48 démarrée — il attend l'intégration Android. Contrat Work/Cursor inchangé dans les signatures ; voir `docs/evidence/mistral-sport/CHECKPOINT-47B-CORRECTION-SELECTION-MATERIEL.md` pour les règles du paramètre.
+
 ### Checkpoint 47 — personnalisation réelle des séances
 - **Types de séances** : `SessionFocus` (FULL_BODY défaut = cp46 exact, UPPER_BODY, LOWER_BODY, PUSH, PULL, GENERAL_STRENGTH) — choix DISTINCT de la discipline, sélection fondée zones/transferts réels : un focus « haut du corps » ne contient AUCUN exercice de jambes, « bas du corps » aucune poussée/tirage, poussée/tirage disjoints (testés). Refus honnête si le type ne peut pas être couvert — jamais un Full Body renommé.
 - **Matériel par séance** : `sessionEquipment` (ids catalogue) borne la sélection à l'inventaire confirmé ∩ matériel déclaré, SANS toucher l'inventaire permanent (testé) ; « avec haltères » n'est pas « salle équipée » ; machine indisponible → alternative compatible réelle du même type ou bloqueur nommé.

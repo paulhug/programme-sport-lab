@@ -248,9 +248,17 @@ class SessionOnDemandConversationTest {
         assertTrue(s3.gymSetup)
         val offered = t3 as OnDemandConversationTurn.Offered
         assertTrue(offered.proposal.request.gymSetup)
-        // La proposition contient du travail à machine avec charges inconnues dites :
-        // le fact nomme l'exercice (rendu français) et dit l'inconnue typée.
-        assertTrue(offered.facts.any { it.startsWith("Charge Tirage vertical") && it.contains("inconnue") && it.contains("lat_machine") })
+        // 47B : le matériel déclaré est RÉELLEMENT utilisé — au moins un exercice
+        // équipé du matériel de séance, avec sa charge inconnue typée dite.
+        val equippedSteps = offered.proposal.plan!!.plan.steps.filter { s ->
+            s.block == Block.MAIN && s.load.kind == LoadKind.EQUIPMENT_UNKNOWN &&
+                s.load.equipment in offered.proposal.request.sessionEquipment
+        }
+        assertTrue(
+            "au moins un exercice du matériel déclaré attendu : ${offered.proposal.plan!!.plan.steps.filter { it.block == Block.MAIN }.map { it.exercise }}",
+            equippedSteps.isNotEmpty(),
+        )
+        assertTrue(offered.facts.any { it.contains("inconnue") && it.contains("séance uniquement") || it.contains("valable pour") })
     }
 
     @Test

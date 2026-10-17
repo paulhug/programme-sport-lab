@@ -181,7 +181,7 @@ class SessionFocusTest {
             request(focus = SessionFocus.UPPER_BODY, sessionEquipment = setOf("unconfirmed_thing")),
         )
         assertTrue(p.blockers.joinToString(" | "), p.blockers.isEmpty())
-        assertTrue(p.notices.any { it.contains("aucune intersection") })
+        assertTrue(p.notices.any { it.contains("inconnu du catalogue") })
         // Seuls des exercices sans matériel entrent.
         assertTrue(
             "poids du corps attendu : ${mains(p)}",
