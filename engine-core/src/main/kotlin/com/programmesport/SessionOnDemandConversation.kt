@@ -99,9 +99,27 @@ object SessionOnDemandConversation {
         "etirement" to SessionKind.MOBILITY,
         "assouplissement" to SessionKind.MOBILITY,
         "footing" to SessionKind.RUN,
-        "sortie" to SessionKind.RUN,
         "courir" to SessionKind.RUN,
         "course" to SessionKind.RUN,
+        // Mission 49 — disciplines multisport reconnues du pack.
+        "randonnee" to SessionKind.WALK,
+        "marche" to SessionKind.WALK,
+        "marcher" to SessionKind.WALK,
+        "velo" to SessionKind.BIKE,
+        "cyclisme" to SessionKind.BIKE,
+        "natation" to SessionKind.SWIM,
+        "nage" to SessionKind.SWIM,
+        "nager" to SessionKind.SWIM,
+        "hyrox" to SessionKind.HYROX,
+        "hybride" to SessionKind.HYROX,
+        "ruck" to SessionKind.RUCK,
+        "rucking" to SessionKind.RUCK,
+        "marche avec charge" to SessionKind.RUCK,
+        "escalade" to SessionKind.CLIMB,
+        "grimpe" to SessionKind.CLIMB,
+        // « sortie » reste AMBIGUË : « sortie longue »/« sortie vélo » se collent au
+        // type ou à la discipline explicites ; seule, elle ne force plus la course —
+        // le sport doit être nommé.
     )
     private val NO_ACCENTS = Regex("[àâäéèêëîïôöùûüç]")
     private fun String.unaccented(): String {

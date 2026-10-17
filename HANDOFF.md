@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 49 — séance libre multisport (branche indépendante vibe/multisport-49-ef47ff)
+- **SessionKind étendu** : WALK, BIKE, SWIM, HYROX, RUCK, CLIMB — squelettes RÉELS via `MultisportOnDemand` (pur) : marche/rando bornée par le démontré avec terrain inconnu dit ; ruck avec charge portée DÉMONTRÉE (carriedKg repris) ou INCONNUE (méthode + saisie, jamais 0 kg) ; vélo endurance sans aucune puissance inventée (travail ciblé refusé honnêtement) ; natation en piscine surveillée confirmée uniquement, aucune distance inventée ; HYROX = réutilisation PURE de HyroxPrograms (objectif actif requis, aucun empilement) ; escalade = prescription refusée honnêtement, pratique libre enregistrable distinguée.
+- **Correctif découvert par contre-épreuve** : le squelette focus (matériel de séance 47B compris) est borné à la musculation — une sélection de matériel ne déroute plus les disciplines non-musculation.
+- **Matériel de séance 47B honoré sur les sports équipés** : déclarer "bike"/"pool" dans sessionEquipment suffit (testé natation avec bassin du jour uniquement).
+- **Tests** : 20 nouveaux (`MultisportOnDemandTest`) ; 1463 exécutés, 0 échec. Rétrocompatibilité 46/47B/48 exacte. Conversation : randonnée, vélo, natation, hyrox, ruck, escalade reconnus.
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49-SEANCE-LIBRE-MULTISPORT.md`. PR #8 et la branche stable 47B ne sont pas touchées.
+
 ### Checkpoint 48 — séances de course à la demande, types réels (branche dédiée vibe/run-sessions-48-ef47ff)
 - **Types réels dans la demande libre** : `RunSessionsOnDemand.Kind` (EASY défaut = cp46 exact, TEMPO, THRESHOLD, SHORT_INTERVALS, LONG_INTERVALS, VMA, LONG_RUN) via `SessionOnDemandRequest.runKind` (optionnel) et `propose(..., tests)` (optionnel). Réutilise RunTrainingZones (Léger mesuré / Cooper estimatif, jamais de VMA inventée) — pas de second moteur. Le type change réellement la prescription (structures et fenêtres d'allure distinctes, testé).
 - **Correctif sortie longue** : plus de 70 min fixes ni VMA exigée — durée bornée par la dernière sortie démontrée × 1,25 et le budget ; sans base de 40 min démontrée, refus explicatif avec la voie de progression. Une demande de 35 min ne reçoit jamais 70.

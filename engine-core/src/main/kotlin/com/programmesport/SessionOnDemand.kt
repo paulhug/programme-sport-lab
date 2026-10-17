@@ -144,6 +144,13 @@ enum class SessionKind(val sport: String, val label: String) {
     RUN("run", "Course"),
     MOBILITY("mobility", "Mobilité"),
     CALISTHENICS("strength", "Calisthenics"),
+    /** Mission 49 — séance libre multisport : les disciplines reconnues du pack. */
+    WALK("walk", "Marche / randonnée"),
+    BIKE("bike", "Vélo"),
+    SWIM("swim", "Natation"),
+    HYROX("hyrox", "HYROX / hybride"),
+    RUCK("ruck", "Marche avec charge (ruck)"),
+    CLIMB("climb", "Escalade"),
 }
 
 enum class SessionProposalState { PROPOSED, ACCEPTED, REFUSED }
@@ -271,7 +278,11 @@ object SessionOnDemand {
         //    47B : une sélection EXPLICITE de matériel mobilise aussi le squelette
         //    focus (Full Body compris) — sinon le matériel demandé serait ignoré.
         val focus = request.effectiveFocus()
-        val focused = focus != SessionFocus.FULL_BODY || sessionIds.isNotEmpty()
+        // Le squelette focus (matériel de séance compris) ne concerne que la
+        // MUSCULATION : les autres disciplines (course, multisport...) ont leurs
+        // propres moteurs — une sélection de matériel ne doit pas les dérouter.
+        val strengthLike = request.kind == SessionKind.STRENGTH || request.kind == SessionKind.CALISTHENICS
+        val focused = strengthLike && (focus != SessionFocus.FULL_BODY || sessionIds.isNotEmpty())
         val skeleton: Plan? = when (request.kind) {
             SessionKind.STRENGTH, SessionKind.CALISTHENICS -> when {
                 focused -> focusSkeleton(pack, input, now, focus, effectiveEquipmentIds, sessionIds)
@@ -284,6 +295,31 @@ object SessionOnDemand {
                 else -> runTemplate(input, budget, now)
             }
             SessionKind.MOBILITY -> pack.templates.firstOrNull { it.id == "mobility" }
+            // Mission 49 — séance libre multisport : squelettes RÉELS par discipline,
+            // réutilisant les moteurs existants (aucune deuxième architecture).
+            SessionKind.WALK, SessionKind.RUCK, SessionKind.BIKE, SessionKind.SWIM -> {
+                val report = MultisportOnDemand.build(pack, input, now, request.kind, budget, effectiveEquipmentIds)
+                notices += report.notices
+                if (report.plan == null) blockers += report.blockers
+                report.plan
+            }
+            SessionKind.HYROX -> {
+                // Réutilisation PURE de HyroxPrograms : stations réelles, alternance
+                // course/force, standards jamais extrapolés. L'objectif hyrox actif
+                // est requis — aucun deuxième programme empilé, aucune séance fictive.
+                val hyrox = HyroxPrograms.build(pack, input, now)
+                if (hyrox.plan == null) {
+                    blockers += hyrox.blockers.ifEmpty { listOf("Le format hybride requiert un objectif hyrox actif : créez-le pour obtenir les stations réelles ; aucune séance fictive n'est inventée.") }
+                    null
+                } else hyrox.plan
+            }
+            SessionKind.CLIMB -> {
+                // Le catalogue n'a AUCUNE fiche d'escalade techniquement définie :
+                // prescription structurée refusée honnêtement ; la pratique libre
+                // reste enregistrable — distinction explicite, rien d'inventé.
+                blockers += "Escalade : le catalogue ne définit aucune fiche technique d'escalade permettant une prescription structurée sûre (aucune compétence d'escalade supposée). La pratique libre d'escalade reste enregistrable dans le journal ; une prescription structurée exigerait des fiches techniques réelles au catalogue."
+                null
+            }
         }
         if (skeleton == null) {
             if (request.runKind != null && request.runKind != RunSessionsOnDemand.Kind.EASY) {
@@ -366,8 +402,11 @@ object SessionOnDemand {
             // Course typée (mission 48) : le squelette VENU DE RunSessionsOnDemand
             // est le plan réel — les allures chiffrées des efforts ne sont JAMAIS
             // recomposées ni écrasées ; les filtres de sécurité l'ont déjà traversé.
-            SessionKind.RUN -> recoveryFiltered
-            SessionKind.MOBILITY -> recoveryFiltered
+            // Mission 49 : les squelettes multisport et hyrox sont aussi des plans
+            // RÉELS déjà filtrés (douleurs, matériel) par leurs moteurs — composés
+            // tels quels, jamais recomposés.
+            SessionKind.RUN, SessionKind.MOBILITY, SessionKind.WALK, SessionKind.RUCK,
+            SessionKind.BIKE, SessionKind.SWIM, SessionKind.HYROX, SessionKind.CLIMB -> recoveryFiltered
         }
 
         if (Coach.estimateMinutes(composed) > budget) {
