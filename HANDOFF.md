@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 48 — séances de course à la demande, types réels (branche dédiée vibe/run-sessions-48-ef47ff)
+- **Types réels dans la demande libre** : `RunSessionsOnDemand.Kind` (EASY défaut = cp46 exact, TEMPO, THRESHOLD, SHORT_INTERVALS, LONG_INTERVALS, VMA, LONG_RUN) via `SessionOnDemandRequest.runKind` (optionnel) et `propose(..., tests)` (optionnel). Réutilise RunTrainingZones (Léger mesuré / Cooper estimatif, jamais de VMA inventée) — pas de second moteur. Le type change réellement la prescription (structures et fenêtres d'allure distinctes, testé).
+- **Correctif sortie longue** : plus de 70 min fixes ni VMA exigée — durée bornée par la dernière sortie démontrée × 1,25 et le budget ; sans base de 40 min démontrée, refus explicatif avec la voie de progression. Une demande de 35 min ne reçoit jamais 70.
+- **Conversation** : « fractionné court de 40 minutes », « finalement une course facile de 35 minutes » (dernier type ET dernière durée explicites remplacent l'acquis — la durée re-dite met à jour), « tempo plutôt qu'un footing ». Refus des types VMA sans test : explicite, avec la voie de calibration et l'offre de la course facile — aucune boucle.
+- **Côtes** : refus conservé sans relief réel ; contrat futur Outdoor documenté (parcours réel validé), jamais de pente fictive, GEO jamais requis pour le plat.
+- **Tests** : 13 nouveaux (`RunSessionsOnDemandTest`) ; 1443 exécutés, 0 échec. Réto-compatibilité : null/EASY = course facile cp46 identique.
+- **Branche dédiée** créée depuis 1085cd2 (47B stable) : Work intègre 47B sur mistral/sport-2027 sans changements concurrents. Détail : `docs/evidence/mistral-sport/CHECKPOINT-48-COURSE-A-DEMANDE.md`.
+
 ### Checkpoint 47B — correction ciblée de la sélection du matériel
 - **Défauts corrigés** (confirmés dans le code cp47) : focusSkeleton laissait le poids du corps devant le matériel demandé ; le Full Body ignorait sessionEquipment ; le matériel de séance exigeait une confirmation permanente (intersect réducteur).
 - **Sémantique 47B (contrat raccord Work 46, PR #86)** : `sessionEquipment` non vide = CONFIRMATION valable pour cette séance uniquement — utilisée en priorité par qualité du focus, sans aucune écriture dans le profil ; ids inconnus du catalogue jamais mobilisés (notice) ; inventaire permanent écarté pour la séance.

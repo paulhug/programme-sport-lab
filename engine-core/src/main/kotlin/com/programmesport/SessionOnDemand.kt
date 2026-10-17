@@ -114,6 +114,12 @@ data class SessionOnDemandRequest(
     /** Type de séance — DISTINCT de la discipline ; null = comportement cp46 (Full Body). */
     val focus: SessionFocus? = null,
     /**
+     * Type de séance de COURSE (mission 48) — DISTINCT de la discipline et du focus.
+     * null / EASY = course facile cp46 exact ; les autres types réels (tempo, seuil,
+     * fractionnés, VMA, sortie longue) réutilisent les zones et références du moteur.
+     */
+    val runKind: RunSessionsOnDemand.Kind? = null,
+    /**
      * Matériel déclaré POUR LA SÉANCE COURANTE (ids du catalogue, ex. "dumbbells",
      * "bar20", "lat_machine"). Vide = inventaire confirmé permanent. Ce choix ne
      ** modifie JAMAIS l'inventaire permanent* — il borne la sélection de la séance :
@@ -189,6 +195,8 @@ object SessionOnDemand {
         input: Input,
         now: Long,
         request: SessionOnDemandRequest,
+        /** Résultats de tests standardisés (mission 48) — optionnel : la référence VMA des types course en a besoin. */
+        tests: List<TestResult> = emptyList(),
     ): SessionOnDemandProposal {
         val blockers = mutableListOf<String>()
         val notices = mutableListOf<String>()
@@ -270,14 +278,25 @@ object SessionOnDemand {
                 request.gymSetup -> gymSkeleton(strengthSkeleton(pack, input, now))
                 else -> strengthSkeleton(pack, input, now)
             }
-            SessionKind.RUN -> runTemplate(input, budget, now)
+            SessionKind.RUN -> when {
+                request.runKind != null && request.runKind != RunSessionsOnDemand.Kind.EASY ->
+                    runOnDemand(pack, input, tests, now, request.runKind!!, budget, blockers, notices)
+                else -> runTemplate(input, budget, now)
+            }
             SessionKind.MOBILITY -> pack.templates.firstOrNull { it.id == "mobility" }
         }
         if (skeleton == null) {
-            blockers += if (focused) {
-                "Aucun exercice du catalogue ne couvre le type « ${focus.label} » avec le matériel réellement disponible (${if (effectiveEquipmentIds.isEmpty()) "aucun" else effectiveEquipmentIds.joinToString()}). Aucune séance « équivalente » n'est inventée : élargissez le matériel déclaré ou choisissez un autre type."
+            if (request.runKind != null && request.runKind != RunSessionsOnDemand.Kind.EASY) {
+                // Refus d'un type de course : la voie de calibration est DITE par les
+                // bloqueurs ci-dessus ; la course facile reste explicitement offerte
+                // comme alternative — aucune impasse, aucune boucle de confirmations.
+                blockers += "La course facile reste disponible : elle est toujours proposable prudemment, sans référence."
+                if (blockers.size == 1)
+                    blockers += "Le type de course « ${request.runKind.label} » ne peut pas être prescrit dans ce contexte."
+            } else if (focused) {
+                blockers += "Aucun exercice du catalogue ne couvre le type « ${focus.label} » avec le matériel réellement disponible (${if (effectiveEquipmentIds.isEmpty()) "aucun" else effectiveEquipmentIds.joinToString()}). Aucune séance « équivalente » n'est inventée : élargissez le matériel déclaré ou choisissez un autre type."
             } else {
-                "Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé."
+                blockers += "Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé."
             }
             return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
         }
@@ -344,7 +363,10 @@ object SessionOnDemand {
                         // la limite, les répétitions de passages sont exclues.
                         capped.copy(steps = capped.steps.filterNot { it.id.startsWith("od-r") && it.hard })
                     }
-            SessionKind.RUN -> runTemplate(input, budget, now)
+            // Course typée (mission 48) : le squelette VENU DE RunSessionsOnDemand
+            // est le plan réel — les allures chiffrées des efforts ne sont JAMAIS
+            // recomposées ni écrasées ; les filtres de sécurité l'ont déjà traversé.
+            SessionKind.RUN -> recoveryFiltered
             SessionKind.MOBILITY -> recoveryFiltered
         }
 
@@ -748,6 +770,34 @@ object SessionOnDemand {
             steps = core + main + suffix,
             reasons = if (default) listOf("Aucune allure enregistrée : plage prudente par défaut, dite comme telle ; aucune performance supposée.") else emptyList(),
         )
+    }
+
+    /**
+     * Adaptateur course typée (mission 48) : réutilise [RunSessionsOnDemand]
+     * (zones et références du moteur, jamais un second moteur). Les bloqueurs du
+     * type (référence VMA absente, sortie longue sans base démontrée, douleurs)
+     * sont propagés TELS QUELS — aucune dégradation silencieuse vers une course
+     * facile : le sportif voit la raison et la voie réelle.
+     */
+    internal fun runOnDemand(
+        pack: Pack,
+        input: Input,
+        tests: List<TestResult>,
+        now: Long,
+        kind: RunSessionsOnDemand.Kind,
+        budget: Int,
+        blockers: MutableList<String>,
+        notices: MutableList<String>,
+    ): Plan? {
+        val report = RunSessionsOnDemand.build(pack, input, tests, now, kind, budget)
+        notices += report.notices
+        if (report.plan == null) {
+            // Refus explicatif TEL QUEL : le sportif voit la raison exacte et la voie
+            // de calibration réelle — aucune dégradation silencieuse en course facile.
+            blockers += report.blockers
+            return null
+        }
+        return report.plan
     }
 
     // — filtrage contextuel —
