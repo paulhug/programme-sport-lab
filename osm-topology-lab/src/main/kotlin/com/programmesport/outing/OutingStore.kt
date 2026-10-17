@@ -19,6 +19,11 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
+/** Événement d'enregistrement. Le fichier des échantillons n'est pas mélangé avec ces lignes. */
+enum class OutingMarkKind { START, PAUSE, RESUME, STOP }
+
+data class OutingMark(val kind: OutingMarkKind, val timeMs: Long)
+
 /**
  * Traces et parcours locaux. Aucune purge automatique : seul [deleteRecording] ou [deletePlan] retire un fichier.
  * Le journal brut survit à un arrêt de processus.
@@ -65,10 +70,49 @@ class OutingStore(private val root: File) {
         return kept
     }
 
+    fun appendMark(id: String, mark: OutingMark) {
+        val file = File(dir("marks"), name(id))
+        file.parentFile.mkdirs()
+        check(!Files.isSymbolicLink(file.parentFile.toPath()))
+        check(!Files.isSymbolicLink(file.toPath())) { "Journal non sûr" }
+        val line = (markJson(mark) + "\n").toByteArray(StandardCharsets.UTF_8)
+        FileChannel.open(
+            file.toPath(),
+            setOf(
+                StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE,
+                StandardOpenOption.APPEND,
+                LinkOption.NOFOLLOW_LINKS,
+            ),
+        ).use { channel -> channel.write(java.nio.ByteBuffer.wrap(line)) }
+    }
+
+    fun readMarks(id: String): List<OutingMark> {
+        val file = File(dir("marks"), name(id))
+        if (!file.isFile || Files.isSymbolicLink(file.toPath())) return emptyList()
+        val kept = ArrayList<OutingMark>()
+        for (line in file.readLines()) {
+            if (line.isBlank()) continue
+            val mark = runCatching { parseMark(line) }.getOrNull() ?: break
+            kept += mark
+        }
+        return kept
+    }
+
+    /**
+     * Reprise des mesures que le fichier permet vraiment.
+     * [loadRecording] reste le fichier : son elapsed nul n'est pas une durée mesurée.
+     */
+    fun recover(id: String): RecordingRecovery.Report? {
+        val saved = loadRecording(id) ?: return null
+        return RecordingRecovery.from(saved, readMarks(id))
+    }
+
     fun deleteRecording(id: String): Boolean {
         val recording = Files.deleteIfExists(File(dir("recordings"), name(id)).toPath())
         val journal = Files.deleteIfExists(File(dir("journals"), name(id)).toPath())
-        return recording || journal
+        val marks = Files.deleteIfExists(File(dir("marks"), name(id)).toPath())
+        return recording || journal || marks
     }
 
     fun deletePlan(id: String): Boolean = Files.deleteIfExists(File(dir("plans"), name(id)).toPath())
@@ -156,6 +200,16 @@ private fun sampleJson(sample: GpsSample) = buildJsonObject {
     put("elevationM", sample.elevationM)
     put("use", sample.use.name)
 }.toString()
+
+private fun markJson(mark: OutingMark) = buildJsonObject {
+    put("kind", mark.kind.name)
+    put("timeMs", mark.timeMs)
+}.toString()
+
+private fun parseMark(text: String): OutingMark {
+    val o = Json.parseToJsonElement(text).jsonObject
+    return OutingMark(OutingMarkKind.valueOf(o["kind"]!!.jsonPrimitive.content), o["timeMs"]!!.jsonPrimitive.content.toLong())
+}
 
 private fun parseSample(text: String): GpsSample {
     val o = Json.parseToJsonElement(text).jsonObject
