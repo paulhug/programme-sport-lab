@@ -51,4 +51,4 @@ Avant le départ, `OfflinePreparation.assess` dit ce qui est lu sur l'appareil e
 
 ## Android
 
-L'assemblage du produit et les APK sont à Work. Les documents qui nommaient Cursor comme intégrateur final décrivent encore le comportement, pas le destinataire. `OutingChain` ne demande pas de permission et ne publie pas un tracé à la place du contrôleur. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée. Contrat : `docs/grok/G49-WORK.md`.
+L'assemblage du produit et les APK sont à Work. Les documents qui nommaient Cursor comme intégrateur final décrivent encore le comportement, pas le destinataire. `OutdoorUse` lit le plan, l'enregistrement et le diagnostic de tuiles sans second moteur. `OutingChain` ne demande pas de permission et ne publie pas un tracé à la place du contrôleur. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée. Contrat : `docs/grok/G49-WORK.md`.

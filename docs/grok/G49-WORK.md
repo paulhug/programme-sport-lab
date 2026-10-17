@@ -1,77 +1,56 @@
-# Raccord Work — chaîne G47/G48
+# Raccord Work — surface Outdoor G49
 
-17 octobre 2026. Branche `grok/g49-chaine-portable`. Code `eb81e3a8db500c511a81ef56142df550c33fac31`. Base `d5c3f0d3b2730ddcbe3687cb676b8de731df9ba5`. Ne pas modifier `grok/outdoor-finalisation-2027`. Ne pas intégrer ce module dans la Preview 0.48. Ne pas produire d'APK pour ce lot.
+17 octobre 2026. Branche `grok/g49-chaine-portable`. Code `fedf3ae7c0e6829b8ddfecf8a31e69c3900f35ba`. Base de la PR : `grok/outdoor-finalisation-2027` à `d5c3f0d3b2730ddcbe3687cb676b8de731df9ba5`, non déplacée. PR brouillon [#9](https://github.com/paulhug/programme-sport-lab/pull/9). Ne pas intégrer ce module dans la Preview 0.48. Ne pas produire d'APK.
 
-Ce SHA n'hérite d'aucun verdict. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-8-G49.md`.
+Ce SHA n'hérite d'aucun verdict. Il ne remplace pas G47 `6b4558fb3452009b042eed250b8682d6d39f1955` ni G48 `34ef9bac97463df57afb0164596f0a2a3ae6a68e`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-9-G49.md`.
 
-Les fichiers `G47-CURSOR.md` et `G48-CURSOR.md` décrivent encore le comportement. Le destinataire de l'assemblage est Work.
+Les fichiers `G47-CURSOR.md` et `G48-CURSOR.md` décrivent encore le comportement. Le destinataire de l'assemblage est Work. Claude choisit la présentation.
 
-## Qui décide
+## Appeler
 
-| Question | Appel | Ce que ce n'est pas |
+Dépendance : le module produit doit dépendre de `osm-topology-lab`, et aussi de `engine-core` et `domain-model` (`engine-core` n'est pas `api` du labo). Pas de nouveau moteur. `OutdoorFacade` n'est pas modifié : `CONTRACT_VERSION` reste 9. `OutdoorUse` est la lecture de ce lot, pas une version 10.
+
+| Besoin | Appel | Ne pas faire |
 | --- | --- | --- |
-| Le contrôleur a-t-il un résultat publiable ? | `OutingChain.offer(result, token)` | un calcul fait ici |
-| Quel tracé est courant ? | `hold.current()` | `archivedPoints` |
-| Que manque-t-il hors ligne ? | `OutingChain.assess` | un routage hors ligne |
-| Enregistrer | `OutingCycle` après `confirmDeparture` | un GPS ouvert par cette chaîne |
-| Reprendre les mesures | `OutingStore.recover` | `loadRecording().elapsedMs` |
-| Relire un GPX | `GpxExchange.intake` | une activité réalisée |
+| Distance, D+, durée d'un tracé déjà calculé | `OutdoorUse.plan(route)` | appliquer une allure de plat si `duration.kind` est `NOT_CALCULABLE` |
+| Boucle ou aller-retour déjà géométré | `OutdoorUse.plan(course)` | recopier la géométrie pour compter les tours ; la durée d'un `CoursePlan` est indisponible |
+| Modes réellement décrits | `OutdoorUse.modes()` | envoyer `prefer nature=sentier` ; ce n'est pas un routage |
+| Enregistrer | `OutdoorUse.Session(id, kind, plannedM, store)` puis `start`, `accept`, `pause`, `resume`, `stop` | afficher `plannedM` comme distance parcourue |
+| Reprendre | `store.recover(id)` | afficher `loadRecording(id).elapsedMs` (il reste 0) |
+| GPX | `OutdoorUse.export` / `OutdoorUse.intake` | traiter `FileOnly` comme une activité |
+| Carte locale | `OutdoorUse.offline(geometry, tiles = store)` | badge si `announceMapReady` est faux ; rien n'est téléchargé ni effacé |
+| Édition et jeton | `OutingChain.offer` | calculer un autre itinéraire dans cette chaîne |
 
-`offer` reçoit le tracé du contrôleur produit. Cette chaîne n'appelle ni IGN ni BRouter. Elle ne remplace pas `RouteController`.
+`Session.plannedM` est recopié seulement dans `Activity.plannedM`. `recordedM` vient du recorder.
 
-## Scénario démontré
+Si `ascentM` est absent et que chaque tronçon a un profil complet, `plan` pose la somme de `RouteMath.ascent` (hystérésis 3 m). Un profil incomplet reste `NOT_CALCULABLE`. Ce n'est pas un levé.
 
-`OutingChainScript.run` enchaîne, sur le run52 déjà fourni et le vélo `brouter-public-long-loop.json` :
+La durée n'est pas recalculée ici. 81 km / 4 588 m en course facile, après `RouteDuration.apply`, reste sans durée. La marche de la même fiche reste 100 428 s, classée `UNCERTAIN` faute de profil. La course route reste 29 160 s, `UNCERTAIN`, hors relief. Le vélo de la fixture longue reste `UNCERTAIN`.
 
-1. Le tracé reçu est publié avec son jeton.
-2. Déplacer une étape vers un autre point **déjà sur ce tracé** retire le parcours courant. Aucun nouveau tracé n'est calculé.
-3. L'ancien jeton est refusé. Le même tracé est aussi refusé tant que la demande ne correspond plus.
-4. Annuler l'édition rend le même tracé courant. `cancel` tue le jeton en vol sans le remplacer.
-5. Le départ est confirmé avant `start`. Le recorder est encore `IDLE`.
-6. Des positions du premier tronçon sont enregistrées. Un écart de 45 s est `GAP` et n'ajoute pas de mètres. Une position pendant la pause est `PAUSED` et n'ajoute pas de mètres.
-7. Fermer et rouvrir le magasin garde l'identifiant, la distance et le journal.
-8. L'export GPX relu est `FileOnly`. `realizedActivity` est faux. Un `RunningRoute` construit depuis ce fichier est `IMPORTED_NOT_RECALCULABLE`.
-9. Monaco au zoom 14 ne couvre ni le run52 ni le vélo. Le badge reste éteint. Le recalcul reste `NEEDS_NETWORK`.
+## Plateforme — à Work
 
-L'alignement n'a pas marqué `SIGNAL_GAP` : le point suivant reste sur le trait. L'absence de kilomètres vient du recorder, pas d'un raccourci détecté.
+| Sujet | Contrat |
+| --- | --- |
+| GPS | Le moteur ne demande aucune position. Work ouvre le fournisseur, après consentement, et passe les mesures à `Session.accept`. |
+| Permission | `offline(...).gps.permissionVerified` est toujours faux. Le badge téléphone n'est pas déduit du moteur. |
+| Service de premier plan | Absent ici. L'arrêt du processus ne complète pas une activité. Le journal survit si `OutingStore` a reçu les échantillons. |
+| Stockage | `OutingStore(répertoire privé)`. Pas de purge. `deleteRecording` retire aussi les marques. |
+| Tuiles | Passer le `TilePackStore` déjà installé. `VERIFIED` + intégrité `VALID` + tracé aligné : seul cas du badge. `PARTIAL`, `NOT_INSTALLED`, `UNUSABLE` et `STALE` restent sans badge. |
+| Recalcul | Toujours réseau, ou impossible si l'import n'est pas recalculable. Pas de routage hors ligne. |
+| UI | Claude. Ne pas montrer 15 km prévus quand l'activité en a mesuré d'autres. Ne pas remplir une altitude absente. |
 
-Les deux tronçons run52 restent séparés (`PlanAlignment`, 2 segments). Une boucle répétée quatre fois n'est vérifiée qu'une fois pour les tuiles.
+## Ce que ce lot complète
 
-## Reprise des mesures
+G47 et G48 restent. `OutdoorUse` ne les réécrit pas : il les lit. `OutingChain` et `RecordingRecovery` restent les objets du lot précédent, inclus dans ce SHA.
 
-| Grandeur | Source | Si elle manque |
-| --- | --- | --- |
-| Distance, temps de marche | fichier du résumé | non recalculés |
-| Durée écoulée | marques `START` et `STOP` | null, jamais 0 affiché comme mesure |
-| Vitesse moyenne, allure | quotient des deux valeurs du fichier, même règle que `ActivityRecorder` | null si le fichier ne les détermine pas |
-| Vitesse instantanée | absente du journal | toujours inconnue |
-| Dénivelé | rejeu des échantillons seulement s'il retrouve la même distance et le même temps de marche | null si une pause sans échantillon marqué rend le rejeu plus long |
+## Encore ouvert
 
-`loadRecording` n'est pas modifié : `elapsedMs` y vaut 0 parce que le résumé ne stocke pas l'horloge. Ne pas l'afficher.
+- Pas d'appareil Galaxy, pas d'émulateur, pas de MapLibre, pas d'instrumentation lancée pour ce lot.
+- Le graphe IGN n'est pas appelé. Une demande que le service ne peut pas garantir doit continuer à échouer chez le contrôleur, pas ici.
+- Un `CoursePlan` n'a pas de durée. Ne pas en fabriquer une.
+- La vitesse instantanée reprise d'un fichier est toujours inconnue.
+- Andorra et tout autre paquet absent ne sont pas téléchargés.
 
-## Dépendances de compilation
+## Chaîne déjà en place
 
-La chaîne est dans `osm-topology-lab`. Ce module déclare :
-
-- `api` `domain-model`
-- `implementation` `engine-core` (`ItineraryHold`, `OfflineCoverage`, `RouteMath`)
-- `api` `route-safety-v2` (le module, pas un appel de la chaîne)
-- `implementation` `map-v2` (`TrackAlignment` est dans le labo ; map-v2 est une dépendance du module)
-- `implementation` `route-export-v2` (le module, pas un appel de la chaîne)
-
-`engine-core`, `map-v2`, `route-safety-v2` et `route-export-v2` dépendent de `domain-model`. `route-safety-v2` et `route-export-v2` dépendent de `map-v2`.
-
-`outdoor-android-probe` est une bibliothèque Android, pas une application. Il dépend déjà de ces modules. Le test `OutingChainProbeTest` tourne en Robolectric SDK 34. Il n'ajoute pas de permission.
-
-Aucun de ces fichiers n'est `RouteController`, `AppModel` ou MapLibre.
-
-## Déjà là, ajouté, encore à faire
-
-| Déjà dans le produit | Ajouté dans ce lot | Encore à la charge de Work |
-| --- | --- | --- |
-| Contrôleur, publication, écran, MapLibre, permissions, service | `OutingChain`, `OutingChainScript`, `RecordingRecovery`, marques | Brancher l'écran sur `offer`, `assess`, `recover` |
-| Preview 0.48 sans ce module | Test Robolectric de la chaîne | Décider la prochaine Preview, pas la 0.48 |
-| Téléchargement de tuiles côté service déjà existant | Liste des tuiles manquantes, sans téléchargement | Lancer le téléchargement seulement sur action de la personne |
-| GPS du téléphone | Aucune position demandée ici | Consentement, permission, pas de trace de fond |
-
-Le badge carte, les licences et l'absence de routage hors ligne restent ceux de G48. Ne pas afficher « carte prête » si `announceMapReady` est faux. Ne pas présenter Monaco comme la carte du run52 ou du vélo.
+`OutingChainScript` enchaîne le run52 segmenté et `brouter-public-long-loop.json` : édition vers un point déjà sur le trait, jeton périmé refusé, annulation, départ confirmé avant `start`, trou et pause sans mètres, GPX `FileOnly`, Monaco qui ne couvre pas ces tracés, recalcul `NEEDS_NETWORK`. Les marques sont un fichier à part. Détail : checkpoint 8, toujours valable pour `eb81e3a8db500c511a81ef56142df550c33fac31`, inclus dans le code ci-dessus.
