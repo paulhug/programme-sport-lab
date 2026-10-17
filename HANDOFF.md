@@ -35,8 +35,9 @@ Vérifié par Grok le 12 octobre 2026 : code métier qualifié `50c70cfc9356d6cb
 | `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` | Fidélité de position. `PositionFidelity` compare deux points déjà connus. Un rayon de 4 m n'explique pas 200 m. Aucune coordonnée inventée ni réécrite. JVM `PositionFidelityTest` 8/8. Non audité. N'hérite pas du cycle 5 |
 | `1adc3c2aa96b3f04214f045880395d229e101b98` | Suivi sur parcours qui se recoupe. Un long détour ne fait plus sauter un tour. `coveredFraction` ignore l'avance non observée. Demi-tour cumulé signalé. JVM `TrackAlignmentTest` 12/12, `LiveGuidanceTest` 14/14, `DistanceExplainTest` 4/4. 210 km : 8 400 points, 162 ms. Non audité. N'hérite pas du cycle 5 |
 | `15d8b15ecab08b74e5a512d438eb3be7996a05d4` | Demande IGN supportée. `prefer nature=sentier` est un HTTP 400. Marche et trail demandent `prefer importance=6`. Guillestre → Ceillac : voirie 11 656 m → 2 844 m, +419 m. La boucle Guillestre reste 8 434,3 m : pas d'autre chemin. Non audité. N'hérite pas du cycle 5. Ne déclare pas G46 clos |
+| `847f90a2db771c81fbc4766bbe2a223704f00577` | Durée. 81 km et 4 588 m de D+ en course facile : plus de 29 160 s. Marche dense inchangée. Vélo et course sur route gardent leur repère, classe incertaine. `OutingFigures` distingue mesure, estimation, incertain et non calculable. Non audité. N'hérite pas du cycle 5 |
 
-Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `1adc3c2aa96b3f04214f045880395d229e101b98` non plus. `15d8b15ecab08b74e5a512d438eb3be7996a05d4` non plus.
+Un descendant n'hérite pas du verdict de son ancêtre. Le commit documentaire posé sur `e1ab2ac` non plus. `5bafb27f366c2f9781a5a2c29fde27311bb986c1` non plus. `5510c2d6feb788c1913c9ef9a18cc3592f6ddcfb` non plus. `1adc3c2aa96b3f04214f045880395d229e101b98` non plus. `15d8b15ecab08b74e5a512d438eb3be7996a05d4` non plus. `847f90a2db771c81fbc4766bbe2a223704f00577` non plus.
 
 ## Fonctions disponibles
 
