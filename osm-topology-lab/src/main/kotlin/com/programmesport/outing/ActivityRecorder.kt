@@ -134,11 +134,24 @@ class ActivityRecorder(val id: String, val kind: OutdoorKind) {
         }
         saved.forEach { sample ->
             samples += sample
-            if (sample.use == SampleUse.ACCEPTED || sample.use == SampleUse.STILL) {
-                if (lastAccepted == null) lastAccepted = sample
-                else apply(sample, sample.use)
+            when (sample.use) {
+                SampleUse.GAP, SampleUse.PAUSED -> {
+                    breakAnchor = true
+                    lastInstantSpeed = null
+                }
+                SampleUse.ACCEPTED, SampleUse.STILL -> {
+                    if (breakAnchor || lastAccepted == null) {
+                        lastAccepted = sample
+                        breakAnchor = false
+                        lastInstantSpeed = null
+                    } else apply(sample, sample.use)
+                }
+                else -> Unit
             }
         }
+        val first = saved.firstOrNull()?.timeMs
+        val last = saved.lastOrNull()?.timeMs
+        if (first != null && last != null && last >= first) elapsedMs = last - first
         phase = savedPhase
     }
 

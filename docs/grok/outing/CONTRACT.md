@@ -31,11 +31,13 @@ Les heures sont des instants. Un changement de fuseau ne rallonge pas la durée.
 
 ## Suivi
 
-`CourseFollow` projette une position sur le parcours prévu. La géométrie du plan n'est pas remplacée par la trace réelle. Sans géométrie, il n'annonce pas un chemin.
+`CourseFollow` projette une position sur le parcours prévu. La géométrie du plan n'est pas remplacée par la trace réelle. Sans géométrie, il n'annonce pas un chemin. Rester au point commun d'une boucle ne termine pas le tour suivant. L'aller-retour rebrousse la géométrie fournie.
+
+Pour une sortie enregistrée, la progression lue par Cursor est `OutingCycle.followUp`, pas ce curseur. Contrat : `docs/grok/G47-CURSOR.md`.
 
 ## GPX
 
-`GpxExchange` n'écrit pas d'altitude absente et refuse un DTD. L'empreinte sert à ne pas importer deux fois le même fichier.
+`GpxExchange` n'écrit pas d'altitude absente et refuse un DTD. L'empreinte sert à ne pas importer deux fois le même fichier. `intake` rend un fichier, jamais une activité réalisée.
 
 ## Autres familles
 

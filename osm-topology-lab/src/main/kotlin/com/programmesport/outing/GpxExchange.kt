@@ -12,6 +12,15 @@ sealed interface GpxRead {
     data class Invalid(val reasonFr: String) : GpxRead
 }
 
+sealed interface GpxIntake {
+    /** Fichier relu. Ce n'est pas une activité réalisée : pas de phase, pas de distance comptée. */
+    data class FileOnly(val track: GpxTrack) : GpxIntake {
+        val realizedActivity: Boolean get() = false
+    }
+
+    data class Rejected(val reasonFr: String) : GpxIntake
+}
+
 /** Import et export GPX. Aucune heure ni altitude absente n'est fabriquée. */
 object GpxExchange {
     fun write(samples: List<GpsSample>): String {
@@ -48,6 +57,12 @@ object GpxExchange {
         }
         if (points.isEmpty()) return GpxRead.Invalid("Aucune trace.")
         return GpxRead.Ok(GpxTrack(points, times, fingerprint(points, times)))
+    }
+
+    /** Même lecture que [read]. Le résultat ne peut pas être une [RecordingSummary]. */
+    fun intake(xml: String): GpxIntake = when (val read = read(xml)) {
+        is GpxRead.Ok -> GpxIntake.FileOnly(read.track)
+        is GpxRead.Invalid -> GpxIntake.Rejected(read.reasonFr)
     }
 
     fun fingerprint(points: List<GeoPoint>, times: List<Instant?>): String {

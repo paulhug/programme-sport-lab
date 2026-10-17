@@ -3,8 +3,12 @@ package com.programmesport.outing
 import com.programmesport.GeoPoint
 
 /**
- * Suivi d'un parcours déjà géométrisé. Le tracé réel n'est jamais recopié dans le parcours prévu.
+ * Curseur sur un parcours déjà géométrisé. Le tracé réel n'est jamais recopié dans le parcours prévu.
  * Sans géométrie, le suivi refuse de s'inventer un chemin.
+ *
+ * La recherche reste dans une fenêtre autour du curseur. Un point proche du départ commun d'une boucle
+ * ne termine pas le tour suivant : à égalité de distance, le passage attendu l'emporte sur l'extrémité.
+ * Un aller-retour rebrousse la géométrie fournie ; aucun chemin retour n'est ajouté.
  */
 class CourseFollow(val plan: CoursePlan) {
     data class Progress(
@@ -21,6 +25,8 @@ class CourseFollow(val plan: CoursePlan) {
     private var segmentAt = 0
     private var along = 0.0
     private var offCount = 0
+    private var progressInto = 0.0
+    private var inbound = false
     var offRoute: Boolean = false
         private set
 
@@ -32,30 +38,49 @@ class CourseFollow(val plan: CoursePlan) {
         }
         val stage = stages.getOrNull(stageAt)
             ?: return Progress(plan.distanceM, 0.0, null, false, true)
-        val best = nearest(stage.geometry, here, segmentAt)
+        val best = nearest(stage.geometry, here)
         val off = best.offsetM > 50.0
         offCount = if (off) offCount + 1 else 0
         if (offCount >= 3) offRoute = true
         if (!off && best.offsetM < 25.0) offRoute = false
         if (!off) {
-            segmentAt = best.segment
             val stageBase = plan.measures[stageAt].baseM ?: 0.0
             val into = best.alongOnStage
-            along = completedBefore(stageAt) + stageBase * repeatAt + into
-            if (into >= stageBase - 20.0) advance(stage)
+            val previous = progressInto
+            val snapToFarEnd = !inbound && previous < 20.0 && into >= stageBase - 20.0 && stageBase > 40.0
+            if (!snapToFarEnd) {
+                segmentAt = best.segment
+                along = traveled(stage, stageBase, into)
+                progressInto = into
+                when {
+                    stage.role == StageRole.OUT_AND_BACK && !inbound && into >= stageBase - 20.0 -> {
+                        inbound = true
+                        progressInto = stageBase
+                    }
+                    stage.role == StageRole.OUT_AND_BACK && inbound && into <= 20.0 && previous > 25.0 -> advance(stage)
+                    stage.role != StageRole.OUT_AND_BACK && into >= stageBase - 20.0 -> advance(stage)
+                }
+            }
         }
         val total = plan.distanceM
         val finished = stageAt >= stages.size
-        return Progress(along, if (finished) 0.0 else total - along, best.offsetM, offRoute, finished)
+        return Progress(along, if (finished) 0.0 else (total - along).coerceAtLeast(0.0), best.offsetM, offRoute, finished)
+    }
+
+    private fun traveled(stage: Stage, stageBase: Double, into: Double): Double {
+        val per = if (stage.role == StageRole.OUT_AND_BACK) stageBase * 2 else stageBase
+        val onTrip = if (inbound) stageBase + (stageBase - into) else into
+        return completedBefore(stageAt) + per * repeatAt + onTrip
     }
 
     private fun advance(stage: Stage) {
-        val base = plan.measures[stageAt].baseM ?: return
-        val repeats = if (stage.role == StageRole.OUT_AND_BACK) stage.repeats * 2 else stage.repeats
+        val counted = plan.measures[stageAt].countedM ?: return
         repeatAt += 1
         segmentAt = 0
-        if (repeatAt >= repeats) {
-            along = completedBefore(stageAt) + base * repeats
+        progressInto = 0.0
+        inbound = false
+        if (repeatAt >= stage.repeats) {
+            along = completedBefore(stageAt) + counted
             stageAt += 1
             repeatAt = 0
         }
@@ -69,38 +94,38 @@ class CourseFollow(val plan: CoursePlan) {
 
     private data class Hit(val segment: Int, val alongOnStage: Double, val offsetM: Double)
 
-    private fun nearest(points: List<GeoPoint>, here: GeoPoint, cursor: Int): Hit {
+    private fun nearest(points: List<GeoPoint>, here: GeoPoint): Hit {
         if (points.size < 2) return Hit(0, 0.0, Double.POSITIVE_INFINITY)
-        var from = (cursor - 8).coerceAtLeast(0)
-        var to = (cursor + 8).coerceAtMost(points.lastIndex - 1)
-        var hit = search(points, here, from, to)
-        if (hit.offsetM > 40.0) hit = search(points, here, 0, points.lastIndex - 1)
-        return hit
-    }
-
-    private fun search(points: List<GeoPoint>, here: GeoPoint, from: Int, to: Int): Hit {
-        var best = Hit(from, 0.0, Double.POSITIVE_INFINITY)
+        val from = (segmentAt - 8).coerceAtLeast(0)
+        val to = (segmentAt + 8).coerceAtMost(points.lastIndex - 1)
+        val hits = ArrayList<Hit>()
         var walked = 0.0
         for (i in 0 until points.lastIndex) {
             val a = points[i]
             val b = points[i + 1]
             val len = CoursePlan.metres(a, b)
             if (i in from..to && len > 0.0) {
-                val ax = 0.0
-                val ay = 0.0
                 val bx = east(a, b)
                 val by = north(a, b)
                 val hx = east(a, here)
                 val hy = north(a, here)
-                val t = ((hx * bx + hy * by) / (bx * bx + by * by)).coerceIn(0.0, 1.0)
-                val px = ax + t * bx
-                val py = ay + t * by
-                val offset = kotlin.math.hypot(hx - px, hy - py)
-                if (offset < best.offsetM) best = Hit(i, walked + t * len, offset)
+                val denom = bx * bx + by * by
+                val t = if (denom == 0.0) 0.0 else ((hx * bx + hy * by) / denom).coerceIn(0.0, 1.0)
+                val offset = kotlin.math.hypot(hx - t * bx, hy - t * by)
+                hits += Hit(i, walked + t * len, offset)
             }
             walked += len
         }
-        return best
+        if (hits.isEmpty()) return Hit(segmentAt, progressInto, Double.POSITIVE_INFINITY)
+        val expect = progressInto
+        val near = hits.filter {
+            it.offsetM <= 40.0 && it.alongOnStage >= expect - 40.0 && it.alongOnStage <= expect + 40.0
+        }
+        if (near.isNotEmpty()) {
+            val bestOffset = near.minOf { it.offsetM }
+            return near.filter { it.offsetM <= bestOffset + 8.0 }.minBy { kotlin.math.abs(it.alongOnStage - expect) }
+        }
+        return hits.minWith(compareBy<Hit> { it.offsetM }.thenByDescending { it.alongOnStage })
     }
 
     private fun east(origin: GeoPoint, point: GeoPoint): Double {
