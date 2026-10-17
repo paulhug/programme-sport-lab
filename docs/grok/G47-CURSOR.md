@@ -1,8 +1,8 @@
 # Raccord Cursor — modifier, suivre, enregistrer
 
-17 octobre 2026. Branche `grok/outdoor-finalisation-2027`. Ne pas modifier cette branche. Ne pas créer un second moteur. Ne pas redessiner les écrans Claude. L-GK-18 reste le contrat de durée : ce document ne le remplace pas.
+17 octobre 2026. Branche `grok/outdoor-finalisation-2027`. Code `6b4558fb3452009b042eed250b8682d6d39f1955`. Ne pas modifier cette branche. Ne pas créer un second moteur. Ne pas redessiner les écrans Claude. L-GK-18 reste le contrat de durée : ce document ne le remplace pas.
 
-Le SHA de code est celui nommé dans `docs/evidence/grok-outdoor/CHECKPOINT-6-G47.md`. Il n'hérite d'aucun verdict d'audit.
+Ce SHA n'hérite d'aucun verdict d'audit. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-6-G47.md`.
 
 ## Quel objet
 

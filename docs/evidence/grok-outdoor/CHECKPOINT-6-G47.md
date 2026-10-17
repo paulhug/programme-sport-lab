@@ -2,6 +2,8 @@
 
 17 octobre 2026. Branche `grok/outdoor-finalisation-2027`. Dépôt `paulhug/programme-sport-lab`.
 
+Code : `6b4558fb3452009b042eed250b8682d6d39f1955`. Les tests ci-dessous ont été exécutés sur cet arbre, avant le commit qui ne fait que nommer ce SHA. Ce SHA n'hérite d'aucun verdict.
+
 ## Mission
 
 Relier les composants déjà livrés pour modifier un itinéraire, suivre une sortie réelle et fermer un enregistrement. Ne pas les reconstruire. Ne pas inventer de géométrie, de position ou de progression.
