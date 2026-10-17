@@ -23,6 +23,7 @@ Clore G46 sans inventer de sentier là où le graphe n'en a pas. Empêcher qu'un
 - `engine-core/src/test/kotlin/com/programmesport/OutingFiguresTest.kt`
 - `osm-topology-lab/src/main/kotlin/com/programmesport/outing/PlanFigures.kt`
 - `osm-topology-lab/src/test/kotlin/com/programmesport/outing/PlanFiguresTest.kt`
+- `osm-topology-lab/src/test/kotlin/com/programmesport/multisport/CrossEngineChainTest.kt` (sélecteur de fixture, complément)
 - `docs/grok/G46-MAP-01-CLOTURE.md`
 - `docs/grok/OUTING-FIGURES-CURSOR.md`
 
@@ -46,7 +47,6 @@ JDK 17.0.20.1, Gradle 9.6.0, `--offline`, 17 octobre 2026.
 - Suite Gradle complète.
 - Android, MapLibre, Galaxy.
 - Nouvel appel IGN, BRouter ou OSM. La limite Guillestre est déjà démontrée.
-- `GradeSections` seul : le code n'a pas changé. Le corpus Queyras, qui l'appelle, est vert.
 
 ## Reste
 
@@ -63,3 +63,32 @@ Dépendance : Cursor ne modifie pas cette branche. Claude garde les écrans.
 - PR : https://github.com/paulhug/programme-sport-lab/pull/7
 
 Prochaine action : Mistral qualifie `847f90a`. Ne pas relancer la boucle Guillestre.
+
+## Complément, même jour, 12:46 UTC
+
+Rejeu des fixtures déjà versionnées. Aucun fichier ajouté, aucun appel réseau.
+
+`CrossEngineChainTest` échouait : deux réponses IGN sans contrainte (Guillestre → Mont-Dauphin et Guillestre → Ceillac) et le test en exigeait une seule. Il lit maintenant l'URL réellement demandée par le rejeu. Les corps restent ceux du 11 et du 12 octobre 2026.
+
+| Test | Heure UTC | Résultat |
+| --- | --- | --- |
+| `CrossEngineChainTest` | 12:46:13 | 2/2 |
+| `GradeSectionsTest` | 12:45:51 | 9/9 |
+| `GradeSectionsRealTerrainTest` | 12:45:51 | 3/3 |
+| `RouteProfileOutAndBackTest` | 12:45:52 | 1/1 |
+| `MapEngineTest` | 12:45:52 | 11/11 |
+| `ElevationQualityTest` | 12:44:13 | 4/4 |
+| `WorldFixturesTest` | 12:44:13 | 10/10 |
+| `OutdoorPipelineTest` | 12:44:09 | 4/4 |
+| `PlanningScenariosTest` | 12:44:09 | 5/5 |
+| `MultisportTest` | 12:44:09 | 8/8 |
+| `MultisportPlannerTest` | 12:44:09 | 5/5 |
+| `FootCorridorTest` | 12:44:13 | 3/3 |
+| `EndToEndQualifTest` | 12:44:11 | 2/2 |
+| `GpxFormatAdaptTest` | 12:41:45 | 4/4 |
+| `GpxImportTest` | 12:41:41 | 9/9 |
+| `GpxExportTest` | 12:41:41 | 2/2 |
+| `RouteTerrainTest` | 12:41:41 | 4/4 |
+| `RouteNetworkRankTest` | 12:41:41 | 7/7 |
+
+Le code de durée reste `847f90a2db771c81fbc4766bbe2a223704f00577`. Ce complément ne change que le choix de la réponse déjà enregistrée.

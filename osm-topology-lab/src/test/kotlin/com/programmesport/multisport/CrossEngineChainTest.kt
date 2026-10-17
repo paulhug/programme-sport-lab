@@ -69,8 +69,8 @@ class CrossEngineChainTest {
         assertTrue("aller-retour : profil couvert jusqu au bout", grades.coverage > 0.95)
         // 5. Restrictions : attributs réels de chaque réponse, via le pipeline mono-discipline.
         val bikeRoute = Multisport.toRoute(plan.itinerary.segments[1])!!
-        val bikeText = rec.entries.single { e -> e.key.startsWith("https://brouter.de") }.value
-        val runText = rec.entries.single { e -> e.key.contains("itineraire") && !e.key.contains("constraints") }.value
+        val bikeText = rec.getValue(replay.calls.single { it.startsWith("https://brouter.de") })
+        val runText = rec.getValue(replay.calls.single { it.contains("/itineraire?") })
         val bikeRep = OutdoorPipeline.report(bikeRoute, emptySet(), OutdoorPipeline.Input(ByteArray(0), at, ElevationQuality.Source.UNKNOWN,
             evidence = { rr -> listOf(EvidenceSources.brouter(bikeText, 0.0, RouteIndex(rr).lengthM)) }))
         val runRep = OutdoorPipeline.report(runRoute, emptySet(), OutdoorPipeline.Input(ByteArray(0), at, ElevationQuality.Source.DEM_IGN_RGE_ALTI,
