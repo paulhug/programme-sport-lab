@@ -118,17 +118,31 @@ class WorldFixturesTest {
     }
 
     @Test
-    fun `taveuni - antimeridien - aucune voie OSM ne franchit 180, longueur juste, hors ligne refuse`() {
+    fun `taveuni - antimeridien - longueur juste, une emprise refusee, plusieurs emprises petites`() {
         val ws = ways("taveuni")
         assertTrue(ws.all { w -> w.geometry.all { it.lon < -179.9 } || w.geometry.all { it.lon > 179.9 } })
         val (_, g) = chain("taveuni")
         val r = route(g)
         assertEquals(g.zipWithNext().sumOf { RouteMath.distance(it.first, it.second) }, RouteIndex(r).lengthM, 1e-6)
+        val prepared = r.copy(distanceM = maxOf(r.distanceM, 100.0), imported = true)
+        val refused = assertThrows(IllegalArgumentException::class.java) { OfflineMapGeometry.area(prepared, 500) }
+        assertTrue(refused.message, refused.message!!.contains("180"))
+        val boxes = OfflineMapGeometry.areas(prepared, 500)
+        fun km2(b: com.programmesport.MapBounds) = (b.east - b.west) * (b.north - b.south) * 111000 * 111000 * Math.cos(Math.toRadians((b.south + b.north) / 2)) / 1e6
+        println("WORLD Taveuni hors ligne : ${boxes.size} emprises, ${"%.3f".format(boxes.sumOf { km2(it) })} km²")
+        assertTrue(boxes.size >= 2 && boxes.all { it.valid() && km2(it) <= 500 })
+        assertTrue(boxes.sumOf { km2(it) } < 20)
+        assertTrue(prepared.points.all { p -> boxes.any { it.contains(p) } })
+        assertTrue(boxes.any { it.east > 179 })
+        assertEquals(g, prepared.points)
         // Tracé synthétique franchissant 180° (deux points réels de part et d'autre) : ~1 km, pas 40 000 km.
         val across = route(listOf(GeoPoint(-16.80, -179.995), GeoPoint(-16.80, 179.995)))
         assertTrue(RouteIndex(across).lengthM < 1_200)
-        // Limite prouvée : la zone hors ligne ne peut pas être préparée à moins de la marge de 180°.
-        assertThrows(IllegalArgumentException::class.java) { OfflineMapGeometry.area(r.copy(distanceM = maxOf(r.distanceM, 100.0), imported = true), 500) }
+        assertThrows(IllegalArgumentException::class.java) { OfflineMapGeometry.area(across, 500) }
+        val acrossBoxes = OfflineMapGeometry.areas(across, 500)
+        assertTrue(acrossBoxes.any { it.west > 170 } && acrossBoxes.any { it.east < -170 })
+        assertTrue(acrossBoxes.none { it.west < 0 && it.east > 0 })
+        assertTrue(across.points.all { p -> acrossBoxes.any { it.contains(p) } })
     }
 
     @Test

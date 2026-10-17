@@ -144,7 +144,8 @@ class GeoNamesIndex private constructor(
             code.startsWith("P.") -> Category.COMMUNE to Precision.AREA
             code in setOf("T.ISL", "T.ISLS", "T.ISLET", "T.ATOL") -> Category.LOCALITY to Precision.LOCALITY
             code.startsWith("T.") -> Category.NATURAL to Precision.FEATURE
-            code.startsWith("H.") -> Category.WATER to Precision.FEATURE
+            // Source, puits, cascade : points. Lac, mer, cours d'eau : étendue, jamais confirmable telle quelle.
+            code.startsWith("H.") -> Category.WATER to if (code in setOf("H.SPNG", "H.WLL", "H.FLLS")) Precision.FEATURE else Precision.AREA
             else -> Category.POI to Precision.FEATURE
         }
         private val LABELS = mapOf("P.PPLC" to "capitale", "P.PPLA" to "chef-lieu", "P.PPL" to "localité", "P.PPLX" to "quartier", "A.ADM1" to "région / État",

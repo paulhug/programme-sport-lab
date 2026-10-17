@@ -46,8 +46,10 @@ JVM 17, Kotlin stdlib, `kotlinx-serialization-json` (déjà au produit), modules
 - Index installés par `PlaceIndexStore` : fichier temporaire + `fsync` + SHA-256 + validation **par projection** (aucune copie
   en tas) + renommage atomique ; retour arrière d'un cran ; corruption détectée à l'ouverture.
 - Un index **projeté** ouvert survit à une mise à jour puis à la purge de son fichier (inode conservé, testé).
-- Couverture offline : `OfflineCoverage.check` dans `Report.offline` ; trace ±180° : `OfflineCorridor` découpe, les arêtes
-  traversantes sont listées (`uncrossableEdges`), jamais une emprise mondiale (constat Work « MapBounds non traversante »).
+- Couverture offline : `OfflineCoverage.check` dans `Report.offline` ; un manifeste a toujours **une** emprise
+  (`MapBounds`, `west < east`, pas de boîte qui se referme). Un parcours ou une marge qui franchit ±180° se prépare
+  avec `OfflineMapGeometry.areas` / `OfflineCorridor.plan` : plusieurs paquets, jamais une emprise mondiale.
+  `uncrossableEdges` ne sert plus à signaler l'antiméridien. Détail : `docs/grok/OFFLINE-ANTIMERIDIAN.md`.
 
 ## 5. Budgets mesurés (JVM hôte, JDK 17 ; **pas** des mesures Galaxy)
 
@@ -96,9 +98,7 @@ Contre-épreuves Work : `review/WorkCounterexamplesTest.kt` (CE1–CE3 corrigés
 | `alignTrack(planned, observed)` | `alongM` par point (null = hors itinéraire), événements `OFF_ROUTE`/`SKIPPED`/`BACKTRACK`/`AMBIGUOUS_START`, `coveredFraction` | continuité le long du parcours : au 3e tour d'un circuit → 3e tour (l'appel naïf `RouteIndex.locate` sans indice se trompe sur > 90 % des points, démontré) ; aller-retour, huit, ±180°, pause longue au passage de tour. 210 km / 8 400 points : 160 ms (JVM). |
 | `explainDistance(planned, observed?, declared?)` | longueurs 2D/3D planifiées et observées, part du bruit (lissage déclaré), sensibilité à l'échantillonnage, mètres hors itinéraire et planifiés sautés, textes FR | composantes **mesurées**, null si non mesurables (pas d'altitude → 3D inconnue) ; aucune constante de correction. |
 
-Limites connues : une très longue portion hors itinéraire élargit la fenêtre de continuité (3 × distance parcourue) — au retour,
-un tour suivant pourrait être plus proche de l'attendu ; signalé par `SKIPPED`, jamais caché. Pas d'heures utilisées pour
-l'alignement (v3 possible si Work adopte le sidecar des heures reçues).
+Limites : la longueur d'un détour n'avance plus le tour attendu (correctif du 12/10 : avant, le retour sur un circuit de 2 513 m par tour était placé à 5 256 m, 3e tour, sans `SKIPPED`). Un trou d'enregistrement sans point intermédiaire et avec des heures reçues écartées d'au moins 60 s reste `SIGNAL_GAP`. Sans ces heures, le même trou est `SKIPPED`. Une avance planifiée pendant que la trace est hors itinéraire n'entre pas dans `coveredFraction`. Un demi-tour échantillonné est `BACKTRACK` seulement après plus de `backtrackM` (40 m) de recul cumulé. Aucune position n'est inventée. `times = null` ne crée pas d'heure.
 
 ## 10. v3 (11/10/2026, ~21:10 Paris) — magasin d'index durci, heures GPS facultatives
 
@@ -167,3 +167,13 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 3. **Historique.** Aucun historique de positions en dehors des activités enregistrées volontairement. Les instantanés de reprise sont purgés à l'arrivée ou après 7 jours ; cette purge ne touche jamais une activité ni un GPX importé.
 - **Reste à Work :** déclarations du manifeste, permissions d'exécution, notification du service et suppression depuis l'interface. **Reste à Claude :** écrans d'explication.
 - Preuves : `OwnerDecisionV8Test` (4 tests).
+
+## 16. v9 (12/10/2026) — confirmation puis étape de parcours
+
+`OutdoorFacade.placeAsWaypoint(state, id, into, at)` → `PlaceRoutePoint.Inserted`.
+
+- Entrée : l'état de `PlacementFlow` **après** `Confirm`. Toute autre phase (`RESULTS`, `LOCATED`, `ADJUSTING`) est refusée, même si une confirmation plus ancienne est encore en mémoire ou si la carte a été déplacée.
+- Un résultat `AREA` (commune, plan d'eau, cours d'eau), `LOCALITY` ou `STREET` ne peut pas être marqué précis. Seuls `ADDRESS` et `FEATURE` (site, sommet, source) donnent `PRECISE_RESULT`. Le placement par la personne donne `USER_PLACED`, y compris sans aucun résultat.
+- La `RouteWaypoint` reçue a le point confirmé, sans altitude inventée. La provenance (`basis`, précision, groupe) est dans `Inserted.stop`, pas dans le modèle partagé `RouteWaypoint`.
+- Aucune ligne n'est tracée entre les étapes. Le routage, MapLibre et le stockage restent à Cursor. Ne pas lire `role=provisional` ni le centre de la carte comme départ.
+

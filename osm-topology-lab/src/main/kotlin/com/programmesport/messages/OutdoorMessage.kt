@@ -23,7 +23,9 @@ enum class OutdoorMessage(val textPrefix: String) {
     GPX_PARTS_INCOMPLETE("Parties manquantes, en double ou étrangères"),
     EXPORT_UNSTABLE("L'export GPX ne restitue pas exactement ce tracé"),
     EXPORT_LIGHTENED("Export proposé en version allégée :"),
-    PRACTICABILITY_NONE("Praticabilité non évaluée : aucune source d'attributs de voie fournie.");
+    PRACTICABILITY_NONE("Praticabilité non évaluée : aucune source d'attributs de voie fournie."),
+    PLACE_EMPTY_QUERY("Recherche vide : aucun lieu n'est proposé."),
+    PLACE_HOMONYM_COMMUNES("Plusieurs communes portent exactement ce nom :");
 
     companion object {
         /** Code d'un message émis ; null si le texte n'appartient pas au contrat (ex. notes d'autres modules). */

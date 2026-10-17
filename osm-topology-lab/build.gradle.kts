@@ -5,7 +5,7 @@ plugins { kotlin("jvm"); kotlin("plugin.serialization") }
 kotlin { jvmToolchain(17) }
 sourceSets.named("main") {
     kotlin.srcDir(rootProject.file("docs/source/platform"))
-    kotlin.include("OsmTopologyEvidence.kt", "com/programmesport/topology/**", "com/programmesport/compare/**", "com/programmesport/track/**", "com/programmesport/relief/**", "com/programmesport/pipeline/**", "com/programmesport/offline/**", "com/programmesport/multisport/**", "com/programmesport/place/**", "com/programmesport/messages/**", "com/programmesport/outdoor/**", "com/programmesport/nav/**", "com/programmesport/privacy/**")
+    kotlin.include("OsmTopologyEvidence.kt", "com/programmesport/topology/**", "com/programmesport/compare/**", "com/programmesport/track/**", "com/programmesport/relief/**", "com/programmesport/pipeline/**", "com/programmesport/offline/**", "com/programmesport/multisport/**", "com/programmesport/place/**", "com/programmesport/messages/**", "com/programmesport/outdoor/**", "com/programmesport/nav/**", "com/programmesport/privacy/**", "com/programmesport/outing/**")
 }
 dependencies {
     api(project(":domain-model")); implementation(project(":engine-core")); api(project(":route-safety-v2")); implementation(project(":map-v2"))

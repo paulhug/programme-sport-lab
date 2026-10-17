@@ -11,7 +11,8 @@ import kotlin.math.abs
  * au 3e tour d'un circuit, un point est rattaché au 3e tour. Aucune position inventée : hors tolérance → hors itinéraire.
  *
  * Sorties : distance le long de l'itinéraire par point (ou null), portions hors itinéraire, portions planifiées sautées,
- * retours en arrière, et points ambigus (plusieurs passages compatibles avec la continuité).
+ * retours en arrière cumulés au-delà de `backtrackM`, et points ambigus (plusieurs passages compatibles avec la continuité).
+ * La longueur d'un détour n'avance pas le tour attendu. `coveredFraction` ne compte pas une avance non observée.
  */
 object TrackAlignment {
     data class Options(val toleranceM: Double = 30.0, val backtrackM: Double = 40.0, val slackM: Double = 150.0)
@@ -40,10 +41,12 @@ object TrackAlignment {
         val out = ArrayList<Double?>(observed.size); val ev = mutableListOf<Event>()
         var prev: Double? = null; var prevObs: GeoPoint? = null; var gapSinceAligned = 0.0
         var offStart = -1; var covered = 0.0; var lastAlignedObs = 0
+        var retreat = 0.0; var retreatNoted = false
         observed.forEachIndexed { i, p ->
             gapSinceAligned += prevObs?.let { hav(it, p) } ?: 0.0
             prevObs = p
             val cands = idx.candidates(p, o.toleranceM).map { it.distanceM }
+            val wasOff = offStart >= 0
             val chosen: Double? = if (prev == null) {
                 // Départ : premier passage ; plusieurs passages distincts → ambiguïté signalée (pas de choix caché).
                 val passes = cands.sorted().fold(mutableListOf<Double>()) { acc, d -> if (acc.isEmpty() || d - acc.last() > 2 * o.toleranceM) acc += d; acc }
@@ -51,9 +54,14 @@ object TrackAlignment {
                 passes.firstOrNull()
             } else {
                 val expect = prev!! + gapSinceAligned
-                // Fenêtre de continuité : un peu en arrière (bruit) jusqu'à 3 × distance parcourue + marge en avant (un raccourci rejoint
-                // plus loin que la distance marchée ; un tour suivant reste hors fenêtre tant que la trace progresse).
-                cands.filter { it >= prev!! - o.backtrackM && it <= prev!! + 3 * gapSinceAligned + o.slackM }.minByOrNull { abs(it - expect) }
+                // Hors écart : la fenêtre suit la distance observée (un raccourci peut rejoindre jusqu'à 3 × cette distance).
+                // Après une portion hors itinéraire, cette distance n'est pas une progression : on reprend le passage
+                // le plus proche de la dernière position alignée, pas le tour que la longueur du détour rendrait « attendu ».
+                val window = cands.filter { it >= prev!! - o.backtrackM && it <= prev!! + 3 * gapSinceAligned + o.slackM }
+                if (wasOff) {
+                    val near = window.filter { it <= prev!! + o.slackM }
+                    if (near.isNotEmpty()) near.minBy { abs(it - prev!!) } else window.minByOrNull { it }
+                } else window.minByOrNull { abs(it - expect) }
             }
             if (chosen == null) {
                 if (offStart < 0) offStart = i
@@ -62,11 +70,23 @@ object TrackAlignment {
                 if (offStart >= 0) { ev += Event(Kind.OFF_ROUTE, offStart, i - 1, prev, chosen); offStart = -1 }
                 prev?.let { pv ->
                     val walked = gapSinceAligned
-                    val gapS = times?.let { t -> val a = t.getOrNull(lastAlignedObs); val b = t[i]; if (a != null && b != null) java.time.Duration.between(a, b).seconds else null }
-                    if (chosen - pv > walked + o.slackM / 2 && chosen - pv > 2 * o.toleranceM)
-                        ev += Event(if (gapS != null && gapS >= signalGapS) Kind.SIGNAL_GAP else Kind.SKIPPED, lastAlignedObs, i, pv, chosen)
-                    else if (chosen < pv - o.toleranceM) ev += Event(Kind.BACKTRACK, i - 1, i, pv, chosen)
-                    if (chosen > pv && chosen - pv <= walked + o.slackM / 2) covered += chosen - pv
+                    val jump = chosen - pv
+                    val shortcut = jump > walked + o.slackM / 2 && jump > 2 * o.toleranceM
+                    // Avance planifiée pendant que la trace était hors itinéraire : portion non observée, jamais couverte.
+                    val unobserved = wasOff && jump > 2 * o.toleranceM
+                    if (shortcut || unobserved) {
+                        val gapS = times?.let { t -> val a = t.getOrNull(lastAlignedObs); val b = t[i]; if (a != null && b != null) java.time.Duration.between(a, b).seconds else null }
+                        val recordedBetween = i - lastAlignedObs > 1
+                        ev += Event(if (!recordedBetween && gapS != null && gapS >= signalGapS) Kind.SIGNAL_GAP else Kind.SKIPPED, lastAlignedObs, i, pv, chosen)
+                    }
+                    if (chosen < pv) {
+                        retreat += pv - chosen
+                        if (retreat > o.backtrackM && !retreatNoted) {
+                            ev += Event(Kind.BACKTRACK, i - 1, i, pv, chosen)
+                            retreatNoted = true
+                        }
+                    } else { retreat = 0.0; retreatNoted = false }
+                    if (jump > 0 && !shortcut && !unobserved) covered += jump
                 }
                 prev = chosen; gapSinceAligned = 0.0; lastAlignedObs = i
                 out += chosen

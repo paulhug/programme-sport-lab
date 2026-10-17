@@ -12,7 +12,11 @@ object PlacementFlow {
     enum class Basis { USER_PLACED, PRECISE_RESULT }
 
     data class Provisional(val point: GeoPoint, val precision: PlaceSearch.Precision, val fromGroup: String)
-    data class Confirmed(val point: GeoPoint, val basis: Basis, val fromGroup: String?, val labelFr: String)
+    data class Confirmed(
+        val point: GeoPoint, val basis: Basis, val fromGroup: String?, val labelFr: String,
+        /** Précision du résultat d'origine. Un placement par la personne reste accepté même si elle était AREA. */
+        val precision: PlaceSearch.Precision,
+    )
 
     data class State(
         val phase: Phase = Phase.IDLE, val query: String = "", val results: List<PlaceSearch.Group> = emptyList(),
@@ -46,9 +50,10 @@ object PlacementFlow {
             Outcome(s.copy(phase = Phase.ADJUSTING, userPoint = e.point))
         Event.Confirm -> when {
             s.userPoint != null -> Outcome(s.copy(phase = Phase.CONFIRMED,
-                confirmed = Confirmed(s.userPoint, Basis.USER_PLACED, s.selected?.id, s.selected?.titleFr ?: "Point placé sur la carte")))
+                confirmed = Confirmed(s.userPoint, Basis.USER_PLACED, s.selected?.id, s.selected?.titleFr ?: "Point placé sur la carte",
+                    s.provisional?.precision ?: PlaceSearch.Precision.FEATURE)))
             s.provisional != null && s.provisional.precision in setOf(PlaceSearch.Precision.ADDRESS, PlaceSearch.Precision.FEATURE) ->
-                Outcome(s.copy(phase = Phase.CONFIRMED, confirmed = Confirmed(s.provisional.point, Basis.PRECISE_RESULT, s.selected?.id, s.selected!!.titleFr)))
+                Outcome(s.copy(phase = Phase.CONFIRMED, confirmed = Confirmed(s.provisional.point, Basis.PRECISE_RESULT, s.selected?.id, s.selected!!.titleFr, s.provisional.precision)))
             s.provisional != null -> Outcome(s, "Position approximative (${s.selected?.representative?.category?.fr}) : placez le point précisément sur la carte avant de confirmer")
             else -> Outcome(s, "Rien à confirmer")
         }

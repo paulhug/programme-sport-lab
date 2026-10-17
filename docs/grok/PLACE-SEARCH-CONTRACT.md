@@ -29,7 +29,10 @@ Fixtures : 6 réponses **réelles** du géocodage IGN Géoplateforme (11/10/2026
 `IDLE → RESULTS → LOCATED (repère provisoire) → ADJUSTING (placement par la personne) → CONFIRMED`.
 - `Browse` (déplacer la carte) ne change ni repère ni confirmation.
 - `Confirm` depuis un résultat AREA/LOCALITY/STREET est **refusé** (« placez le point précisément ») ; accepté pour une
-  adresse/un lieu ponctuel (`PRECISE_RESULT`) ou après placement (`USER_PLACED`).
+  adresse ou un lieu ponctuel (`FEATURE` : site, sommet, source) (`PRECISE_RESULT`) ou après placement (`USER_PLACED`).
+  Un lac, un étang ou un cours d'eau est `AREA`, pas `FEATURE` : son point fournisseur ne devient pas une étape.
+- `PlaceRoutePoint` / `OutdoorFacade.placeAsWaypoint` est le seul passage vers une `RouteWaypoint`. Phase `CONFIRMED`
+  obligatoire. Le centre de carte et le repère provisoire sont refusés. Aucune géométrie de parcours n'est créée.
 - `confirmed` est la seule valeur à enregistrer ; elle survit à une nouvelle recherche et à `Cancel`.
 
 ## Tests

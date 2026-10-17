@@ -167,4 +167,19 @@ class LiveGuidanceTest {
         println("NAV route=${(len / 1000).toInt()}km fixes=${f.size} build=${build.toInt()}ms feed=${ms.toInt()}ms (${"%.1f".format(java.util.Locale.ROOT, ms * 1000 / f.size)} µs/position) maneuvers=${g.maneuvers.size}")
         assertTrue(len > 200_000); assertEquals(State.FINISHED, u.last().state); assertTrue(ms * 1000 / f.size < 2_000)
     }
+
+    @Test fun `circuit - long ecart puis retour reste sur le meme tour`() {
+        val lap = circle(44.65, 6.78, 400.0); val r = route(lap + lap.drop(1) + lap.drop(1)); val L = RouteIndex(r).lengthM / 3
+        val g = LiveGuidance(r); val on = ride(r, to = 400.0); run(g, on)
+        val left = on.last()
+        val away = (1..80).map { i -> Fix(left.lat + i * 3e-4, left.lon + i * 3e-4, left.timeMs + i * 3_000L, 8.0) }
+        val back = (79 downTo 1).map { i -> Fix(left.lat + i * 3e-4, left.lon + i * 3e-4, away.last().timeMs + (80 - i) * 3_000L, 8.0) }
+        val off = run(g, away + back)
+        assertTrue(off.any { Alert.OFF_ROUTE in it.alerts })
+        val rest = run(g, ride(r, from = 400.0, t0 = back.last().timeMs + 3_000))
+        val resumed = rest.firstOrNull { it.alongM != null && (Alert.BACK_ON_ROUTE in it.alerts || Alert.REJOINED in it.alerts || it.state == State.ON_ROUTE) }
+        assertTrue("reprise ${resumed?.alongM} tour $L", resumed?.alongM != null && resumed.alongM!! < L)
+        assertEquals(State.FINISHED, rest.last().state)
+        assertTrue(rest.last().alongM!! > 3 * L - 80)
+    }
 }
