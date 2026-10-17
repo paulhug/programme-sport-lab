@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 49B — types de séances multisports (extension, même branche)
+- `MultisportOnDemand.MultisportSessionKind` : ENDURANCE (défaut = cp49 exact), INTERVALS (marche/vélo/ruck : efforts par durées 2-4 min, récupération 1-2 min, séries bornées par le démontré, intensité par perception — AUCUNE vitesse ni puissance inventée), HILLY_WALK (relief réel inconnu, aucun dénivelé inventé, GEO jamais requis). Natation : fractionné REFUSÉ honnêtement (aucune référence d'allure aquatique), endurance intacte.
+- Conversation : « plutôt fractionné » sur la discipline multisport établie, « randonnée vallonnée » porte WALK, dernier choix conservé ; « fractionné » contextuel (course → type cp48).
+- 10 nouveaux tests (`MultisportSessionTypeTest`) ; **1473 exécutés, 0 échec** ; Sport 48 intact (re-testé) ; rétrocompatibilité cp49 exacte (null=ENDURANCE).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49B-TYPES-MULTISPORT.md`.
+
 ### Checkpoint 49 — séance libre multisport (branche indépendante vibe/multisport-49-ef47ff)
 - **SessionKind étendu** : WALK, BIKE, SWIM, HYROX, RUCK, CLIMB — squelettes RÉELS via `MultisportOnDemand` (pur) : marche/rando bornée par le démontré avec terrain inconnu dit ; ruck avec charge portée DÉMONTRÉE (carriedKg repris) ou INCONNUE (méthode + saisie, jamais 0 kg) ; vélo endurance sans aucune puissance inventée (travail ciblé refusé honnêtement) ; natation en piscine surveillée confirmée uniquement, aucune distance inventée ; HYROX = réutilisation PURE de HyroxPrograms (objectif actif requis, aucun empilement) ; escalade = prescription refusée honnêtement, pratique libre enregistrable distinguée.
 - **Correctif découvert par contre-épreuve** : le squelette focus (matériel de séance 47B compris) est borné à la musculation — une sélection de matériel ne déroute plus les disciplines non-musculation.

@@ -59,6 +59,8 @@ data class OnDemandConversationState(
     val focus: SessionFocus? = null,
     /** Type de séance de COURSE demandé (« fractionné », « sortie longue »...) — mission 48. */
     val runKind: RunSessionsOnDemand.Kind? = null,
+    /** TYPE de séance MULTISPORT demandé (« fractionné vélo », « randonnée vallonnée ») — mission 49B. */
+    val multisportKind: MultisportOnDemand.MultisportSessionKind? = null,
     /** Matériel déclaré pour la séance courante (ids du catalogue) — ne touche pas l'inventaire permanent. */
     val sessionEquipment: Set<String> = emptySet(),
 )
@@ -148,6 +150,15 @@ object SessionOnDemandConversation {
         "course facile" to RunSessionsOnDemand.Kind.EASY,
         "footing" to RunSessionsOnDemand.Kind.EASY,
     )
+    /** Type multisport : « fractionné » après une discipline multisport déjà posée ; « randonnée vallonnée » explicite. */
+    private val MULTISPORT_TYPE_WORDS: List<Pair<String, MultisportOnDemand.MultisportSessionKind>> = listOf(
+        "randonnee vallonnee" to MultisportOnDemand.MultisportSessionKind.HILLY_WALK,
+        "terrain vallonne" to MultisportOnDemand.MultisportSessionKind.HILLY_WALK,
+        "fractionne" to MultisportOnDemand.MultisportSessionKind.INTERVALS,
+        "fractionne" to MultisportOnDemand.MultisportSessionKind.INTERVALS,
+        "intervals" to MultisportOnDemand.MultisportSessionKind.INTERVALS,
+        "endurance" to MultisportOnDemand.MultisportSessionKind.ENDURANCE,
+    )
     private val FOCUS_WORDS: List<Pair<String, SessionFocus>> = listOf(
         "full body" to SessionFocus.FULL_BODY,
         "haut du corps" to SessionFocus.UPPER_BODY,
@@ -229,6 +240,7 @@ object SessionOnDemandConversation {
             gymSetup = merged.gymSetup,
             focus = merged.focus,
             runKind = merged.runKind,
+            multisportKind = merged.multisportKind,
             sessionEquipment = merged.sessionEquipment,
             excludedSports = merged.excludedSports,
             at = now,
@@ -306,13 +318,32 @@ object SessionOnDemandConversation {
         if (kind == null && focus != null && focus != SessionFocus.FULL_BODY) kind = SessionKind.STRENGTH
         // Type de séance de course (mission 48) : le DERNIER choix explicite remplace
         // l'acquis — une proposition périmée est refaite quand un paramètre change.
+        // « Fractionné » est CONTEXTUEL : type course si le mot spécifique course le
+        // dicte (« fractionné court »...) ; pour une discipline multisport posée
+        // (vélo, marche, ruck), il devient le TYPE multisport — pas d'ambiguïté.
         var runKind = state.runKind
+        var runKindSaid = false
         for ((word, value) in RUN_KIND_WORDS) {
             if (Regex("\\b${Regex.escape(word)}").containsMatchIn(flat)) {
                 runKind = value
+                runKindSaid = true
                 // Un type de course porte sa discipline : la course devient le souhait.
                 if (kind == null || kind == SessionKind.RUN) kind = SessionKind.RUN
                 break
+            }
+        }
+        // Type multisport (mission 49B) : reconnu pour les disciplines multisport
+        // déjà posées (ou portées par le mot : « randonnée vallonnée » → WALK) ;
+        // le dernier choix explicite remplace l'acquis.
+        var multisportKind = state.multisportKind
+        val multisportKinds = setOf(SessionKind.WALK, SessionKind.RUCK, SessionKind.BIKE)
+        for ((word, value) in MULTISPORT_TYPE_WORDS) {
+            if (Regex("\\b${Regex.escape(word)}").containsMatchIn(flat)) {
+                if (kind in multisportKinds || (kind == null && !runKindSaid)) {
+                    multisportKind = value
+                    if (kind == null && value == MultisportOnDemand.MultisportSessionKind.HILLY_WALK) kind = SessionKind.WALK
+                    break
+                }
             }
         }
         // Matériel de séance : cumulatif sur la conversation, borné au poids du corps
@@ -323,7 +354,7 @@ object SessionOnDemandConversation {
             if (Regex("\\b${Regex.escape(word)}\\b").containsMatchIn(flat)) sessionEquipment += ids
         }
 
-        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt, gymSetup, focus, runKind, sessionEquipment)
+        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt, gymSetup, focus, runKind, multisportKind, sessionEquipment)
     }
 
     /** Rendu intégral : blocs, exercices, doses, repos, charges avec provenance, allures, retours au calme. */

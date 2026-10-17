@@ -36,7 +36,7 @@ class MultisportOnDemandTest {
     )
 
     private fun request(kind: SessionKind, minutes: Int) =
-        SessionOnDemandRequest(kind, minutes, false, false, null, null, emptySet(), emptySet(), now)
+        SessionOnDemandRequest(kind, minutes, false, false, null, null, null, emptySet(), emptySet(), now)
 
     private fun mains(p: SessionOnDemandProposal) =
         p.plan!!.plan.steps.filter { it.block == Block.MAIN }
@@ -269,7 +269,7 @@ class MultisportOnDemandTest {
         // ...mais le sportif a UN bassin aujourd'hui : déclaration de séance.
         val today = SessionOnDemand.propose(
             pack, noPool, now,
-            SessionOnDemandRequest(SessionKind.SWIM, 40, false, false, null, null, setOf("pool"), emptySet(), now),
+            SessionOnDemandRequest(SessionKind.SWIM, 40, false, false, null, null, null, setOf("pool"), emptySet(), now),
         )
         assertTrue(today.blockers.joinToString(" | "), today.blockers.isEmpty())
         assertNotNull(today.plan)
@@ -312,7 +312,7 @@ class MultisportOnDemandTest {
     fun `existing kinds keep their exact behaviour`() {
         val strength = SessionOnDemand.propose(
             pack, input(), now,
-            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, false, null, null, emptySet(), emptySet(), now),
+            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, false, null, null, null, emptySet(), emptySet(), now),
         )
         assertTrue(strength.blockers.isEmpty())
         assertEquals(

@@ -28,7 +28,7 @@ class RunSessionsOnDemandTest {
     )
 
     private fun request(kind: RunSessionsOnDemand.Kind?, minutes: Int) =
-        SessionOnDemandRequest(SessionKind.RUN, minutes, false, false, null, kind, emptySet(), emptySet(), now)
+        SessionOnDemandRequest(SessionKind.RUN, minutes, false, false, null, kind, null, emptySet(), emptySet(), now)
 
     /** Référence VMA : Luc Léger validé — même construction que RunTrainingZonesTest. */
     private fun legerTest(at: Long = now - 3 * day): TestResult {

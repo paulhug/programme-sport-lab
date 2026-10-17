@@ -33,6 +33,27 @@ object MultisportOnDemand {
 
     private const val DAY = 86_400_000L
 
+    /**
+     * TYPE de séance multisport (mission 49B) — DISTINCT de la discipline et des
+     * types course (RunSessionsOnDemand) et musculation (SessionFocus).
+     *
+     * - ENDURANCE : défaut = comportement cp49 exact (volume borné par le démontré) ;
+     * - INTERVALS : fractionné par DURÉES, honnêtement justifiable sans aucune
+     *   référence de vitesse personnelle : les efforts sont bornés en temps avec
+     *   une intensité décrite en conversation/RPE, jamais en km/h inventés. La
+     *   natation est EXCLUE : aucune référence d'allure aquatique n'existe au
+     *   catalogue, le fractionné y est refusé honnêtement avec la voie réelle ;
+     * - HILLY_WALK : randonnée vallonnée — le relief n'est pas connu : intensité
+     *   par perception (montée = conversation difficile acceptée), aucun dénivelé
+     *   inventé (le GEO n'est jamais requis).
+     */
+    enum class MultisportSessionKind(val label: String) {
+        ENDURANCE("Endurance"),
+        INTERVALS("Fractionné"),
+        HILLY_WALK("Randonnée vallonnée"),
+        ;
+    }
+
     /** Progression prudente : dernière sortie continue démontrée × 1,25. */
     private const val DEMONSTRATED_FACTOR = 1.25
 
@@ -59,6 +80,8 @@ object MultisportOnDemand {
         budget: Int,
         /** Disponibilité EFFECTIVE (47B) : inventaire confirmé ∩ matériel de séance déclaré. */
         effectiveEquipmentIds: Set<String> = input.equipment.filter { it.confirmed }.map { it.id }.toSet(),
+        /** TYPE de séance multisport — null/ENDURANCE = comportement cp49 exact. */
+        sessionType: MultisportSessionKind? = null,
     ): Report {
         val blockers = mutableListOf<String>()
         val notices = mutableListOf<String>()
@@ -66,10 +89,24 @@ object MultisportOnDemand {
         val activePain = input.pain.filter { it.status != "resolved" && (it.until == null || it.until!! > now) }
         if (activePain.any { it.redFlag }) blockers += "Signal d'alerte actif : aucune proposition d'effort."
         if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
+        val type = sessionType ?: MultisportSessionKind.ENDURANCE
+        // Fractionné en natation : AUCUNE référence d'allure aquatique au catalogue —
+        // refus honnête avec la voie réelle, jamais des durées « d'effort » inventées
+        // sans garde-fou de perception fiable dans l'eau.
+        if (type == MultisportSessionKind.INTERVALS && kind == SessionKind.SWIM) {
+            return Report(
+                null,
+                listOf(
+                    "Fractionné en natation : le catalogue ne définit aucune allure ni distance de référence en piscine permettant de borner honnêtement des efforts. Endurance en piscine surveillée reste proposable ; la pratique libre reste enregistrable.",
+                    "Voie réellement disponible : des fiches techniques de natation avec allures de référence (comme le Luc Léger pour la course) — aucune n'existe encore au catalogue.",
+                ),
+                emptyList(),
+            )
+        }
         return when (kind) {
-            SessionKind.WALK -> walk(input, now, budget, activePain, notices, ruck = false)
-            SessionKind.RUCK -> walk(input, now, budget, activePain, notices, ruck = true)
-            SessionKind.BIKE -> bike(input, now, budget, activePain, notices, effectiveEquipmentIds)
+            SessionKind.WALK -> walk(input, now, budget, activePain, notices, ruck = false, type)
+            SessionKind.RUCK -> walk(input, now, budget, activePain, notices, ruck = true, type)
+            SessionKind.BIKE -> bike(input, now, budget, activePain, notices, effectiveEquipmentIds, type)
             SessionKind.SWIM -> swim(input, now, budget, activePain, notices, effectiveEquipmentIds)
             else -> Report(null, emptyList(), emptyList()) // hyrox/climb gérés par propose
         }
@@ -89,6 +126,7 @@ object MultisportOnDemand {
         activePain: List<Pain>,
         notices: MutableList<String>,
         ruck: Boolean,
+        type: MultisportSessionKind,
     ): Report {
         val blockers = mutableListOf<String>()
         if (input.settings.availability["walk"]?.let { it != "active" } == true)
@@ -134,7 +172,7 @@ object MultisportOnDemand {
         }
 
         val id = if (ruck) "on-demand-ruck-$now" else "on-demand-walk-$now"
-        val instruction = buildString {
+        val baseInstruction = buildString {
             append("Marcher à un rythme permettant la conversation ; terrain inconnu : restez sur des chemins praticables, adaptez l'allure au relief réel, aucun terrain n'est simulé.")
             if (ruck) {
                 append(" ")
@@ -142,13 +180,51 @@ object MultisportOnDemand {
                 append(" Gardez le dos droit et les épaules relâchées ; arrêtez au premier signal de douleur.")
             }
         }
+
+        // Contenu RÉELLEMENT distinct par type (mission 49B) :
+        // - INTERVALS : marche rapide / récupération par DURÉES, intensité par
+        //   perception (marche rapide = conversation hachée), AUCUNE vitesse inventée ;
+        // - HILLY_WALK : randonnée vallonnée — perception en montée (conversation
+        //   difficile acceptée), aucun dénivelé inventé (le GEO n'est jamais requis) ;
+        // - ENDURANCE : comportement cp49 exact.
+        val mainSteps: List<Step> = when (type) {
+            MultisportSessionKind.INTERVALS -> {
+                val workSeconds = 120
+                val restSeconds = 120
+                val sets = ((mainSeconds / (workSeconds + restSeconds))).coerceIn(3, 8)
+                notices += "Fractionné en marche : $sets efforts de ${workSeconds / 60} min en marche rapide (conversation hachée), récupération ${restSeconds / 60} min en marche lente — borné par durées et perception, AUCUNE vitesse de référence inventée."
+                listOf(
+                    Step("$id-warm-walk", "walk", Block.MAIN, 1, seconds = (5 * 60).coerceAtMost(mainSeconds / 3), rest = 0,
+                        load = Load(LoadKind.BODYWEIGHT),
+                        instruction = "Marche d'échauffement à rythme facile, conversation possible.",
+                        purpose = "Élever la température avant les efforts."),
+                    Step("$id-fast-walk", "walk", Block.MAIN, sets, seconds = workSeconds, rest = restSeconds,
+                        load = Load(LoadKind.BODYWEIGHT),
+                        instruction = "$sets × ${workSeconds / 60} min en marche rapide : la conversation devient hachée, sans essoufflement incontrôlable ; récupération ${restSeconds / 60} min en marche lente. Aucune vitesse cible : la perception borne l'effort." +
+                            (loadNote?.let { " $it" } ?: ""),
+                        purpose = "Fractionné marche par durées et perception — aucune vitesse inventée" +
+                            (if (ruck) " ; charge portée démontrée ou inconnue dite, jamais inventée." else ".")),
+                )
+            }
+            MultisportSessionKind.HILLY_WALK -> {
+                notices += "Randonnée vallonnée : le relief réel est inconnu — l'intensité est bornée par perception (montée : conversation difficile acceptée ; descente : prudence, appuis sûrs), aucun dénivelé n'est inventé ni requis."
+                listOf(
+                    Step("$id-walk", "walk", Block.MAIN, 1, seconds = mainSeconds, rest = 0, load = Load(LoadKind.BODYWEIGHT),
+                        instruction = baseInstruction + " Terrain vallonné : en montée, acceptez que la conversation devienne difficile ; en descente, raccourcissez le pas et gardez des appuis sûrs. Aucun dénivelé cible : le relief réel décide.",
+                        purpose = "Randonnée vallonnée bornée par le niveau démontré ; intensité par perception, aucun terrain simulé."),
+                )
+            }
+            MultisportSessionKind.ENDURANCE -> listOf(
+                Step("$id-walk", "walk", Block.MAIN, 1, seconds = mainSeconds, rest = 0, load = Load(LoadKind.BODYWEIGHT),
+                    instruction = baseInstruction,
+                    purpose = if (ruck) "Marche avec charge bornée par le niveau démontré ; charge démontrée ou inconnue dite, jamais inventée."
+                    else "Marche d'endurance bornée par le niveau démontré et le budget."),
+            )
+        }
         val steps = listOf(
             Step("$id-ankle", "ankle", Block.WARMUP, 1, reps = 8, rest = 15, perSide = true,
                 instruction = "Mobiliser chaque cheville sans décoller le talon.", purpose = "Préparer les appuis."),
-            Step("$id-walk", "walk", Block.MAIN, 1, seconds = mainSeconds, rest = 0, load = Load(LoadKind.BODYWEIGHT),
-                instruction = instruction,
-                purpose = if (ruck) "Marche avec charge bornée par le niveau démontré ; charge démontrée ou inconnue dite, jamais inventée."
-                else "Marche d'endurance bornée par le niveau démontré et le budget."),
+        ) + mainSteps + listOf(
             Step("$id-hip", "hip_stretch", Block.MOBILITY, 1, seconds = 30, rest = 0, perSide = true,
                 instruction = "Étirement doux des fléchisseurs de hanche, sans forcer.", purpose = "Mobilité après marche."),
             Step("$id-breathe", "breathing", Block.COOLDOWN, 1, seconds = 120, rest = 0,
@@ -166,7 +242,7 @@ object MultisportOnDemand {
 
     // — vélo —
 
-    private fun bike(input: Input, now: Long, budget: Int, activePain: List<Pain>, notices: MutableList<String>, effectiveEquipmentIds: Set<String>): Report {
+    private fun bike(input: Input, now: Long, budget: Int, activePain: List<Pain>, notices: MutableList<String>, effectiveEquipmentIds: Set<String>, type: MultisportSessionKind): Report {
         val blockers = mutableListOf<String>()
         if ("bike" !in effectiveEquipmentIds)
             blockers += "Le vélo exige un vélo stationnaire confirmé (Exercices → Matériel, ou déclaré pour cette séance) ou une pratique libre enregistrée : aucune séance structurée n'est prescrite sans matériel confirmé."
@@ -192,13 +268,37 @@ object MultisportOnDemand {
         notices += "Endurance à intensité conversation uniquement : le catalogue ne définit aucune zone de puissance vélo, aucun travail ciblé n'est inventé ; une séance libre reste enregistrable à toute intensité réelle."
 
         val id = "on-demand-bike-$now"
+        // Contenu RÉELLEMENT distinct par type : INTERVALS = efforts bornés par
+        // DURÉES et perception (aucune puissance/watts inventés — le catalogue n'a
+        // pas de zones vélo), ENDURANCE = cp49 exact.
+        val mainSteps: List<Step> = when (type) {
+            MultisportSessionKind.INTERVALS -> {
+                val workSeconds = 240
+                val restSeconds = 120
+                val sets = (mainSeconds / (workSeconds + restSeconds)).coerceIn(3, 6)
+                notices += "Fractionné vélo : $sets efforts de ${workSeconds / 60} min à intensité soutenue (la conversation devient hachée), récupération ${restSeconds / 60} min facile — borné par durées et perception, AUCUNE puissance ni vitesse inventée."
+                listOf(
+                    Step("$id-warm-ride", "bike_easy", Block.MAIN, 1, seconds = (5 * 60).coerceAtMost(mainSeconds / 3), rest = 0,
+                        load = Load(LoadKind.BODYWEIGHT),
+                        instruction = "Pédalage d'échauffement à intensité facile, réglage de selle vérifié.",
+                        purpose = "Élever la température avant les efforts."),
+                    Step("$id-fast-ride", "bike_easy", Block.MAIN, sets, seconds = workSeconds, rest = restSeconds,
+                        load = Load(LoadKind.BODYWEIGHT),
+                        instruction = "$sets × ${workSeconds / 60} min à intensité soutenue : la conversation devient hachée, sans essoufflement incontrôlable ; récupération ${restSeconds / 60} min facile. Aucune puissance cible : la perception borne l'effort.",
+                        purpose = "Fractionné vélo par durées et perception — aucune valeur inventée."),
+                )
+            }
+            else -> listOf(
+                Step("$id-ride", "bike_easy", Block.MAIN, 1, seconds = mainSeconds, rest = 0,
+                    load = Load(LoadKind.BODYWEIGHT),
+                    instruction = "Pédaler à une intensité permettant la conversation ; réglage de selle vérifié. Aucune puissance cible n'est prescrite : le catalogue n'en définit pas.",
+                    purpose = "Endurance vélo bornée par le niveau démontré ; intensité conversation, aucune valeur inventée."),
+            )
+        }
         val steps = listOf(
             Step("$id-ankle", "ankle", Block.WARMUP, 1, reps = 8, rest = 15, perSide = true,
                 instruction = "Mobiliser chaque cheville sans décoller le talon.", purpose = "Préparer les appuis."),
-            Step("$id-ride", "bike_easy", Block.MAIN, 1, seconds = mainSeconds, rest = 0,
-                load = Load(LoadKind.BODYWEIGHT),
-                instruction = "Pédaler à une intensité permettant la conversation ; réglage de selle vérifié. Aucune puissance cible n'est prescrite : le catalogue n'en définit pas.",
-                purpose = "Endurance vélo bornée par le niveau démontré ; intensité conversation, aucune valeur inventée."),
+        ) + mainSteps + listOf(
             Step("$id-hip", "hip_stretch", Block.MOBILITY, 1, seconds = 30, rest = 0, perSide = true,
                 instruction = "Étirement doux des fléchisseurs de hanche, sans forcer.", purpose = "Mobilité après vélo."),
             Step("$id-breathe", "breathing", Block.COOLDOWN, 1, seconds = 120, rest = 0,

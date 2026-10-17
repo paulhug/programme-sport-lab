@@ -120,6 +120,13 @@ data class SessionOnDemandRequest(
      */
     val runKind: RunSessionsOnDemand.Kind? = null,
     /**
+     * TYPE de séance MULTISPORT (mission 49B) — endurance/fractionné/randonnée
+     * vallonnée pour walk, bike, ruck. null/ENDURANCE = comportement cp49 exact ;
+     * le fractionné est honnête par durées et perception (aucune vitesse inventée)
+     * et REFUSÉ pour la natation (aucune référence d'allure au catalogue).
+     */
+    val multisportKind: MultisportOnDemand.MultisportSessionKind? = null,
+    /**
      * Matériel déclaré POUR LA SÉANCE COURANTE (ids du catalogue, ex. "dumbbells",
      * "bar20", "lat_machine"). Vide = inventaire confirmé permanent. Ce choix ne
      ** modifie JAMAIS l'inventaire permanent* — il borne la sélection de la séance :
@@ -298,7 +305,7 @@ object SessionOnDemand {
             // Mission 49 — séance libre multisport : squelettes RÉELS par discipline,
             // réutilisant les moteurs existants (aucune deuxième architecture).
             SessionKind.WALK, SessionKind.RUCK, SessionKind.BIKE, SessionKind.SWIM -> {
-                val report = MultisportOnDemand.build(pack, input, now, request.kind, budget, effectiveEquipmentIds)
+                val report = MultisportOnDemand.build(pack, input, now, request.kind, budget, effectiveEquipmentIds, request.multisportKind)
                 notices += report.notices
                 if (report.plan == null) blockers += report.blockers
                 report.plan
