@@ -47,6 +47,8 @@ Pour une sortie enregistrée, la progression lue par Cursor est `OutingCycle.fol
 
 Aucun fond TOP25 n'est fourni. Les tuiles PMTiles déjà présentes dans le labo restent la voie hors ligne, sous leur licence. Le relief absent n'est pas inventé.
 
+Avant le départ, `OfflinePreparation.assess` dit ce qui est lu sur l'appareil et ce qui manque. Le badge carte n'est pas une emprise ni un fichier. Le recalcul reste en ligne. Contrat : `docs/grok/G48-CURSOR.md`. Cela ne remplace pas le cycle d'enregistrement.
+
 ## Android
 
 Cursor raccorde la permission, le service de premier plan et l'écran. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée.
