@@ -16,10 +16,19 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 46 — premier entraînement, données inconnues et évaluation initiale
+- **Verrou JDK levé** : JDK 17 Temurin + Gradle 9.6.0 (SHA vérifié) installés, wrapper `gradlew` complété — **les tests sont désormais réellement exécutables et exécutés** : `:engine-core:test :domain-model:test :content:test` = **1406 tests, 0 échec**.
+- **Checkpoint 45 rejoué tel quel** : 11/13 verts, 2 échecs réels (accent : « matériel »/« accès » ne matchaient pas) → correctif de désaccentuation ; les 13 tests de conversation passent, contre-épreuves et 1297 tests préexistants intacts.
+- **Séance « salle équipée »** (`gymSetup`, explicite) : tirage machine/poulie enfin constructible (aucun tirage modéré sans matériel au catalogue), poussée et jambes à machine — 2×8-10 RIR 3, aucune étape `hard`, uniquement sur revendication. Sans gymSetup : socle corps inchangé, aucune loi affaiblie. Composition testée 20/45/90/120 min, aucune logique spéciale 45.
+- **Charge inconnue typée** : `LoadKind.EQUIPMENT_UNKNOWN` (kg null, équipement identifié) — dite dans l'instruction avec saisie possible ; jamais 0 kg ni estimation mesurée ; refusée comme cible LOAD ; `ResultValidation` exigera la valeur réelle — le moteur n'apprend que du saisi. L'inconnue n'interdit jamais de s'entraîner.
+- **Première évaluation** (`FirstAssessment`, pur) : trois niveaux — repères sous-maximaux toujours proposables (prise en catégories simples, cm facultatifs, technique déclarée conservée) ; `StrictTestGate` exige une référence <7 j **sans impasse circulaire** (prochaine étape expliquée) ; maximal inchangé côté BenchmarkEngine. Réponse au blocage Galaxy « Tractions strictes MAX ».
+- Contrat Android : **aucune signature changée**, `gymSetup` paramètre par défaut, conversation reconnaît « machines et haltères » seule. `sport-android-probe` non rejouable ici (SDK Android absent).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-46-PREMIER-ENTRAINEMENT-DONNEES-INCONNUES.md`.
+
 ### Checkpoint 45 — demande de séance depuis une conversation
 - Constat Galaxy : « Full Body 45 min » → « j'ai tout le matériel » → « Oui » ne produisait aucune séance. Livré `SessionOnDemandConversation` (module pur) : état conversationnel typé immutable (discipline, durée, matériel, exclusions — fusion par tour, jamais de redemande), déclenchement de SessionOnDemand.propose dès que le nécessaire est réuni (recette Galaxy : séance complète au PREMIER tour), rendu intégral (blocs, doses, repos, tempo, RIR, allures min/km, charges avec convention ET provenance, poids du corps explicite, retour au calme, écart de durée honnête avec les deux nombres).
 - Trois issues : Ask (UNE question ciblée), Offered (séance complète + facts pour Gemma + summary de repli), Refused (bloqueurs nommés). Le modèle explique, ne recalcule pas, n'enregistre rien — acceptation uniquement via SessionOnDemandBridge (inchangé).
-- 13 tests de continuité/transition (recette 3 tours, idempotence, une-question-à-la-fois, exclusion durable, rendu complet, journal intact, transition par acceptation hôte). **Non exécutés (sans JDK) — rejeu requis.** Raccord Cursor minimal documenté (2 appels, aucun changement du bridge).
+- 13 tests de continuité/transition (recette 3 tours, idempotence, une-question-à-la-fois, exclusion durable, rendu complet, journal intact, transition par acceptation hôte). **Exécutés au checkpoint 46 : 13/13 verts après correctif d’accentuation.** Raccord Cursor minimal documenté (2 appels, aucun changement du bridge).
 - Détail : `docs/evidence/mistral-sport/CHECKPOINT-45-SEANCE-DEPUIS-CONVERSATION.md`.
 
 ### Checkpoint 44 — correctif ciblé : erreur de compilation demonstratedSets

@@ -228,6 +228,50 @@ class SessionOnDemandConversationTest {
         assertFalse(refused.acceptable())
     }
 
+    // 6. Recettes du mandat : machines et haltères, une heure, changement explicite.
+    @Test
+    fun `gym access updates the proposal instead of staying frozen on the old one`() {
+        // « Je veux faire de la musculation aujourd'hui. »
+        val (s1, t1) = turn(freshState(), "Je veux faire de la musculation aujourd'hui")
+        assertTrue("une durée manque : $t1", t1 is OnDemandConversationTurn.Ask)
+        assertEquals(OnDemandQuestion.MINUTES, (t1 as OnDemandConversationTurn.Ask).question)
+        // « J'ai accès aux machines et aux haltères. » — la salle est retenue,
+        // la question déjà résolue (matériel) n'est pas re-posée.
+        val (s2, t2) = turn(s1, "J'ai accès aux machines et aux haltères")
+        assertTrue("la durée manque encore : $t2", t2 is OnDemandConversationTurn.Ask)
+        assertEquals(OnDemandQuestion.MINUTES, (t2 as OnDemandConversationTurn.Ask).question)
+        assertTrue(s2.gymSetup)
+        // « Je dispose d'une heure. » — la séance salle équipée est produite.
+        val (s3, t3) = turn(s2, "Je dispose d'une heure")
+        assertTrue("la séance doit arriver : $t3", t3 is OnDemandConversationTurn.Offered)
+        assertEquals(60, s3.minutes)
+        assertTrue(s3.gymSetup)
+        val offered = t3 as OnDemandConversationTurn.Offered
+        assertTrue(offered.proposal.request.gymSetup)
+        // La proposition contient du travail à machine avec charges inconnues dites :
+        // le fact nomme l'exercice (rendu français) et dit l'inconnue typée.
+        assertTrue(offered.facts.any { it.startsWith("Charge Tirage vertical") && it.contains("inconnue") && it.contains("lat_machine") })
+    }
+
+    @Test
+    fun `explicit bodyweight change overrides the earlier gym wish`() {
+        // « Finalement, seulement au poids du corps. » — une modification EXPLICITE du
+        // souhait met à jour la proposition, elle ne reste pas figée sur l'ancienne.
+        val (s1, t1) = turn(freshState(), "Je veux une séance de musculation de 45 minutes en salle équipée")
+        assertTrue(t1 is OnDemandConversationTurn.Offered)
+        assertTrue(s1.gymSetup)
+        val (s2, t2) = turn(s1, "Finalement, seulement au poids du corps")
+        assertTrue("la proposition doit être refaite : $t2", t2 is OnDemandConversationTurn.Offered)
+        val offered = t2 as OnDemandConversationTurn.Offered
+        assertTrue(offered.proposal.request.bodyweightOnly)
+        assertFalse(offered.proposal.request.gymSetup)
+        // Aucune étape à machine ne survit au changement explicite.
+        assertTrue(offered.proposal.plan!!.plan.steps.none { it.load.kind == LoadKind.EQUIPMENT_UNKNOWN })
+        assertTrue(offered.facts.none { it.contains("Charge lat_pulldown") })
+        // Les faits du moteur : le poids du corps est explicite.
+        assertTrue(offered.facts.any { it.contains("poids du corps") })
+    }
+
     @Test
     fun `refused conversation says the blockers without inventing any`() {
         val i = input(settings = Settings(easyPace = 390, coachMaxMinutes = null))

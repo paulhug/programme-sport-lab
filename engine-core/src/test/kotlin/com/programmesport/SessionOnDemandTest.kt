@@ -55,7 +55,8 @@ class SessionOnDemandTest {
         minutes: Int? = null,
         bodyweightOnly: Boolean = false,
         excluded: Set<String> = emptySet(),
-    ) = SessionOnDemandRequest(kind, minutes, bodyweightOnly, excluded, now)
+        gymSetup: Boolean = false,
+    ) = SessionOnDemandRequest(kind, minutes, bodyweightOnly, gymSetup, excluded, now)
 
     private fun exposureActivity(
         id: String,

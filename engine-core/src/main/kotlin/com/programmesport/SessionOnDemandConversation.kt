@@ -53,6 +53,8 @@ data class OnDemandConversationState(
     val pendingQuestion: OnDemandQuestion? = null,
     /** Horodatage de l'ouverture, informatif pour l'hôte. */
     val startedAt: Long,
+    /** Salle équipée revendiquée dans la conversation (« j'ai accès aux machines et aux haltères »). */
+    val gymSetup: Boolean = false,
 )
 
 enum class OnDemandQuestion(val label: String) {
@@ -95,13 +97,22 @@ object SessionOnDemandConversation {
         "courir" to SessionKind.RUN,
         "course" to SessionKind.RUN,
     )
+    private val NO_ACCENTS = Regex("[àâäéèêëîïôöùûüç]")
+    private fun String.unaccented(): String {
+        val base = mapOf(
+            'à' to 'a', 'â' to 'a', 'ä' to 'a', 'é' to 'e', 'è' to 'e', 'ê' to 'e', 'ë' to 'e',
+            'î' to 'i', 'ï' to 'i', 'ô' to 'o', 'ö' to 'o', 'ù' to 'u', 'û' to 'u', 'ü' to 'u', 'ç' to 'c',
+        )
+        return buildString { for (c in this@unaccented) append(base[c] ?: c) }
+    }
     private val MINUTES = Regex("\\b(\\d{1,3})\\s*(?:min|mn|minutes?)\\b")
     private val HALF_HOUR = Regex("\\bdemi[- ]heure\\b")
     private val ONE_HOUR = Regex("\\b(?:une|1)\\s+heure\\b")
     private val TWO_HOURS = Regex("\\b(?:deux|2)\\s+heures\\b")
     private val NO_RUN = Regex("\\b(?:pas de course|pas courir|pas envie de courir|je ne veux pas courir|sans courir|pas la course)\\b")
     private val HAS_ALL = Regex("\\b(?:j ai tout|jai tout|tout le materiel|j ai tout le materiel|tout est dispo|tout est disponible|j ai acces a tout|j ai acces au materiel|tout le necessaire)\\b")
-    private val BODYWEIGHT_ONLY_WORDS = Regex("\\b(?:sans materiel|pas de materiel|rien du tout|juste mon corps)\\b")
+    private val GYM_SETUP = Regex("\\b(?:salle equipee|salle de sport|salle de musculation|acces aux machines|acces aux halteres|machines et halteres|materiel complet)\\b")
+    private val BODYWEIGHT_CHANGE = Regex("\\b(?:poids du corps|sans materiel|pas de materiel|rien du tout|juste mon corps)\\b")
 
     /**
      * Un tour de conversation. [state] porte TOUT ce qui a été dit ; ce tour le
@@ -121,7 +132,7 @@ object SessionOnDemandConversation {
         text: String,
         settingsBudget: Int? = input.settings.coachMaxMinutes,
     ): Pair<OnDemandConversationState, OnDemandConversationTurn> {
-        val flat = " " + text.lowercase().replace(Regex("\\s+"), " ").trim() + " "
+        val flat = " " + text.lowercase().replace(Regex("\\s+"), " ").unaccented().trim() + " "
         val merged = merge(state, flat)
 
         // Il manque la discipline : UNE question, jamais une série. Les éléments déjà
@@ -149,6 +160,7 @@ object SessionOnDemandConversation {
             kind = merged.kind!!,
             minutes = merged.minutes,
             bodyweightOnly = merged.fullEquipment == false,
+            gymSetup = merged.gymSetup,
             excludedSports = merged.excludedSports,
             at = now,
         )
@@ -198,14 +210,18 @@ object SessionOnDemandConversation {
         }
 
         var fullEquipment = state.fullEquipment
-        if (fullEquipment == null) {
-            when {
-                HAS_ALL.containsMatchIn(flat) -> fullEquipment = true
-                BODYWEIGHT_ONLY_WORDS.containsMatchIn(flat) -> fullEquipment = false
-            }
+        if (BODYWEIGHT_CHANGE.containsMatchIn(flat)) {
+            fullEquipment = false
+        } else if (fullEquipment == null && HAS_ALL.containsMatchIn(flat)) {
+            fullEquipment = true
+        }
+        var gymSetup = state.gymSetup
+        when {
+            GYM_SETUP.containsMatchIn(flat) -> gymSetup = true
+            BODYWEIGHT_CHANGE.containsMatchIn(flat) -> gymSetup = false
         }
 
-        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt)
+        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt, gymSetup)
     }
 
     /** Rendu intégral : blocs, exercices, doses, repos, charges avec provenance, allures, retours au calme. */
@@ -246,16 +262,20 @@ object SessionOnDemandConversation {
             if (step.load.kind == LoadKind.BODYWEIGHT) {
                 facts += "Charge $exercise : poids du corps. Aucune charge additionnelle présumée."
             } else {
-                facts += "Charge $exercise : ${step.load.label()} (${step.load.kind.name.lowercase().replace('_', ' ')}) — provenance : ${loadProvenance(step)}."
+                facts += "Charge $exercise : ${step.load.label()} — provenance : ${loadProvenance(step)}."
             }
         }
         proposal.notices.forEach { facts += "À savoir : $it" }
         return facts
     }
 
-    private fun loadProvenance(step: Step): String = if (step.instruction.contains("reprise de votre dernière exposition"))
-        "reprise de votre dernière exposition réalisée comparable, aucune extrapolation"
-    else "méthode de choix explicite (marge en réserve), aucune charge inventée"
+    private fun loadProvenance(step: Step): String = when {
+        step.load.kind == LoadKind.EQUIPMENT_UNKNOWN ->
+            "charge inconnue typée par l'équipement — aucune donnée initiale ; la charge réellement utilisée sera saisie, jamais estimée ni remplacée par 0 kg"
+        step.instruction.contains("reprise de votre dernière exposition") ->
+            "reprise de votre dernière exposition réalisée comparable, aucune extrapolation"
+        else -> "méthode de choix explicite (marge en réserve), aucune charge inventée"
+    }
 
     internal fun summary(proposal: SessionOnDemandProposal): String {
         val offered = proposal.plan ?: return "Aucune séance possible."
