@@ -272,6 +272,48 @@ class SessionOnDemandConversationTest {
         assertTrue(offered.facts.any { it.contains("poids du corps") })
     }
 
+    // 7. Mission 47 : type de séance et matériel de séance depuis la conversation.
+    @Test
+    fun `focus and session equipment are understood and kept across turns`() {
+        // « Je veux travailler le haut du corps avec les haltères, 45 minutes. »
+        val (s1, t1) = turn(freshState(), "Je veux travailler le haut du corps avec les haltères, 45 minutes")
+        assertTrue("la séance doit arriver : $t1", t1 is OnDemandConversationTurn.Offered)
+        assertEquals(SessionFocus.UPPER_BODY, s1.focus)
+        assertTrue("haltères attendus : ${s1.sessionEquipment}", "dumbbells" in s1.sessionEquipment)
+        assertEquals(45, s1.minutes)
+        val offered = t1 as OnDemandConversationTurn.Offered
+        assertEquals(SessionFocus.UPPER_BODY, offered.proposal.request.focus)
+        assertTrue(offered.proposal.request.sessionEquipment.contains("dumbbells"))
+        // La composition est RÉELLEMENT haut du corps haltères : aucun exercice
+        // à barre ni machine ne survit au choix de séance.
+        val mainIds = offered.proposal.plan!!.plan.steps.filter { it.block == Block.MAIN }.map { it.exercise }
+        mainIds.forEach { ex ->
+            val required = pack.exercises.first { it.id == ex }.equipment
+            assertTrue("matériel de séance respecté ($ex : $required)", required.all { it in setOf("dumbbells") })
+        }
+        // Le suivant ne redemande rien et conserve le type.
+        val (s2, t2) = turn(s1, "Parfait")
+        assertTrue(t2 is OnDemandConversationTurn.Offered)
+        assertEquals(SessionFocus.UPPER_BODY, s2.focus)
+    }
+
+    @Test
+    fun `explicit focus change updates the proposal instead of staying frozen`() {
+        val (s1, t1) = turn(freshState(), "Je veux faire une séance tirage de 45 minutes")
+        assertTrue(t1 is OnDemandConversationTurn.Offered)
+        assertEquals(SessionFocus.PULL, s1.focus)
+        val (s2, t2) = turn(s1, "Finalement je préfère travailler le bas du corps")
+        assertTrue("la proposition doit être refaite : $t2", t2 is OnDemandConversationTurn.Offered)
+        assertEquals(SessionFocus.LOWER_BODY, s2.focus)
+        val offered = t2 as OnDemandConversationTurn.Offered
+        assertEquals(SessionFocus.LOWER_BODY, offered.proposal.request.focus)
+        // Le bas du corps est RÉELLEMENT travaillé : hanche/genou présents.
+        val zones = offered.proposal.plan!!.plan.steps
+            .filter { it.block == Block.MAIN }
+            .flatMap { pack.exercises.first { e -> e.id == it.exercise }.zones }.toSet()
+        assertTrue("hanche attendue : $zones", "hanche" in zones && "genou" in zones)
+    }
+
     @Test
     fun `refused conversation says the blockers without inventing any`() {
         val i = input(settings = Settings(easyPace = 390, coachMaxMinutes = null))

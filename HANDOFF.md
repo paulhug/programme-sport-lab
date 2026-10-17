@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 47 — personnalisation réelle des séances
+- **Types de séances** : `SessionFocus` (FULL_BODY défaut = cp46 exact, UPPER_BODY, LOWER_BODY, PUSH, PULL, GENERAL_STRENGTH) — choix DISTINCT de la discipline, sélection fondée zones/transferts réels : un focus « haut du corps » ne contient AUCUN exercice de jambes, « bas du corps » aucune poussée/tirage, poussée/tirage disjoints (testés). Refus honnête si le type ne peut pas être couvert — jamais un Full Body renommé.
+- **Matériel par séance** : `sessionEquipment` (ids catalogue) borne la sélection à l'inventaire confirmé ∩ matériel déclaré, SANS toucher l'inventaire permanent (testé) ; « avec haltères » n'est pas « salle équipée » ; machine indisponible → alternative compatible réelle du même type ou bloqueur nommé.
+- **Conversation** : focus + matériel reconnus (« haut du corps avec les haltères »), discipline inférée d'un focus musculation, changement explicite de type mis à jour (pas figé), « machines et haltères » = union. `LoadKind.EQUIPMENT_UNKNOWN` et lois de charge cp46 inchangés.
+- **Tests exécutés** : 1420 (1406 cp46 + 14 nouveaux `SessionFocusTest`/conversation), 0 échec. Durées 20/30/45/60/90/120, historiques vide/riche, douleurs, matériel varié — croisés dans `SessionFocusTest`.
+- **Limites** : focus non appliqué à course/mobilité (types utiles déjà couverts, aucun allongement artificiel) ; élastiques reconnus mais absents du catalogue (écart documenté, rien inventé) ; `sport-android-probe` non rejouable (SDK absent).
+- Contrat : aucune signature changée ; `focus` et `sessionEquipment` paramètres optionnels.
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-47-PERSONNALISATION-REELLE.md`.
+
 ### Checkpoint 46 — premier entraînement, données inconnues et évaluation initiale
 - **Verrou JDK levé** : JDK 17 Temurin + Gradle 9.6.0 (SHA vérifié) installés, wrapper `gradlew` complété — **les tests sont désormais réellement exécutables et exécutés** : `:engine-core:test :domain-model:test :content:test` = **1406 tests, 0 échec**.
 - **Checkpoint 45 rejoué tel quel** : 11/13 verts, 2 échecs réels (accent : « matériel »/« accès » ne matchaient pas) → correctif de désaccentuation ; les 13 tests de conversation passent, contre-épreuves et 1297 tests préexistants intacts.
