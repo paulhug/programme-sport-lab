@@ -57,6 +57,8 @@ data class OnDemandConversationState(
     val gymSetup: Boolean = false,
     /** Type de séance demandé (« haut du corps », « tirage »...) — distinct de la discipline. */
     val focus: SessionFocus? = null,
+    /** Type de séance de COURSE demandé (« fractionné », « sortie longue »...) — mission 48. */
+    val runKind: RunSessionsOnDemand.Kind? = null,
     /** Matériel déclaré pour la séance courante (ids du catalogue) — ne touche pas l'inventaire permanent. */
     val sessionEquipment: Set<String> = emptySet(),
 )
@@ -116,6 +118,18 @@ object SessionOnDemandConversation {
     private val NO_RUN = Regex("\\b(?:pas de course|pas courir|pas envie de courir|je ne veux pas courir|sans courir|pas la course)\\b")
     private val HAS_ALL = Regex("\\b(?:j ai tout|jai tout|tout le materiel|j ai tout le materiel|tout est dispo|tout est disponible|j ai acces a tout|j ai acces au materiel|tout le necessaire)\\b")
     private val GYM_SETUP = Regex("\\b(?:salle equipee|salle de sport|salle de musculation|acces aux machines|acces aux halteres|machines et halteres|materiel complet)\\b")
+    private val RUN_KIND_WORDS: List<Pair<String, RunSessionsOnDemand.Kind>> = listOf(
+        "fractionne court" to RunSessionsOnDemand.Kind.SHORT_INTERVALS,
+        "fractionne long" to RunSessionsOnDemand.Kind.LONG_INTERVALS,
+        "fractionne" to RunSessionsOnDemand.Kind.SHORT_INTERVALS,
+        "fractionn" to RunSessionsOnDemand.Kind.SHORT_INTERVALS,
+        "sortie longue" to RunSessionsOnDemand.Kind.LONG_RUN,
+        "tempo" to RunSessionsOnDemand.Kind.TEMPO,
+        "seuil" to RunSessionsOnDemand.Kind.THRESHOLD,
+        "vma" to RunSessionsOnDemand.Kind.VMA,
+        "course facile" to RunSessionsOnDemand.Kind.EASY,
+        "footing" to RunSessionsOnDemand.Kind.EASY,
+    )
     private val FOCUS_WORDS: List<Pair<String, SessionFocus>> = listOf(
         "full body" to SessionFocus.FULL_BODY,
         "haut du corps" to SessionFocus.UPPER_BODY,
@@ -163,6 +177,8 @@ object SessionOnDemandConversation {
         state: OnDemandConversationState,
         text: String,
         settingsBudget: Int? = input.settings.coachMaxMinutes,
+        /** Tests standardisés (mission 48) — la référence VMA des types course en a besoin. */
+        tests: List<TestResult> = emptyList(),
     ): Pair<OnDemandConversationState, OnDemandConversationTurn> {
         val flat = " " + text.lowercase().replace(Regex("\\s+"), " ").unaccented().trim() + " "
         val merged = merge(state, flat)
@@ -194,11 +210,12 @@ object SessionOnDemandConversation {
             bodyweightOnly = merged.fullEquipment == false,
             gymSetup = merged.gymSetup,
             focus = merged.focus,
+            runKind = merged.runKind,
             sessionEquipment = merged.sessionEquipment,
             excludedSports = merged.excludedSports,
             at = now,
         )
-        val proposal = SessionOnDemand.propose(pack, input, now, request)
+        val proposal = SessionOnDemand.propose(pack, input, now, request, tests)
         val done = merged.copy(pendingQuestion = null)
         if (proposal.plan == null) {
             return done to OnDemandConversationTurn.Refused(
@@ -231,17 +248,20 @@ object SessionOnDemandConversation {
             }
         }
 
+        // Durée : le DERNIER choix explicite prime sur l'acquis (mission 48) —
+        // « fais-moi une course facile de 35 minutes » remplace une durée périmée,
+        // la proposition est refaite quand un paramètre change.
         var minutes = state.minutes
-        if (minutes == null) {
-            MINUTES.find(flat)?.let { m -> m.groupValues[1].toIntOrNull()?.let { if (it in 10..180) minutes = it } }
-            if (minutes == null) {
-                when {
-                    HALF_HOUR.containsMatchIn(flat) -> minutes = 30
-                    ONE_HOUR.containsMatchIn(flat) -> minutes = 60
-                    TWO_HOURS.containsMatchIn(flat) -> minutes = 120
-                }
+        var saidMinutes: Int? = null
+        MINUTES.find(flat)?.let { m -> m.groupValues[1].toIntOrNull()?.let { if (it in 10..180) saidMinutes = it } }
+        if (saidMinutes == null) {
+            when {
+                HALF_HOUR.containsMatchIn(flat) -> saidMinutes = 30
+                ONE_HOUR.containsMatchIn(flat) -> saidMinutes = 60
+                TWO_HOURS.containsMatchIn(flat) -> saidMinutes = 120
             }
         }
+        if (saidMinutes != null) minutes = saidMinutes
 
         var fullEquipment = state.fullEquipment
         if (BODYWEIGHT_CHANGE.containsMatchIn(flat)) {
@@ -266,6 +286,17 @@ object SessionOnDemandConversation {
             }
         }
         if (kind == null && focus != null && focus != SessionFocus.FULL_BODY) kind = SessionKind.STRENGTH
+        // Type de séance de course (mission 48) : le DERNIER choix explicite remplace
+        // l'acquis — une proposition périmée est refaite quand un paramètre change.
+        var runKind = state.runKind
+        for ((word, value) in RUN_KIND_WORDS) {
+            if (Regex("\\b${Regex.escape(word)}").containsMatchIn(flat)) {
+                runKind = value
+                // Un type de course porte sa discipline : la course devient le souhait.
+                if (kind == null || kind == SessionKind.RUN) kind = SessionKind.RUN
+                break
+            }
+        }
         // Matériel de séance : cumulatif sur la conversation, borné au poids du corps
         // sur demande explicite (le changement prime sur l'acquis).
         var sessionEquipment = state.sessionEquipment
@@ -274,7 +305,7 @@ object SessionOnDemandConversation {
             if (Regex("\\b${Regex.escape(word)}\\b").containsMatchIn(flat)) sessionEquipment += ids
         }
 
-        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt, gymSetup, focus, sessionEquipment)
+        return OnDemandConversationState(kind, minutes, fullEquipment, excluded, null, state.startedAt, gymSetup, focus, runKind, sessionEquipment)
     }
 
     /** Rendu intégral : blocs, exercices, doses, repos, charges avec provenance, allures, retours au calme. */

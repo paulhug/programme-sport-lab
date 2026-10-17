@@ -43,7 +43,7 @@ class FirstTrainingTest {
     )
 
     private fun request(kind: SessionKind, minutes: Int?, gymSetup: Boolean = false) =
-        SessionOnDemandRequest(kind, minutes, false, gymSetup, null, emptySet(), emptySet(), now)
+        SessionOnDemandRequest(kind, minutes, false, gymSetup, null, null, emptySet(), emptySet(), now)
 
     // — 1. Séance de démarrage standard, sans historique —
     @Test
