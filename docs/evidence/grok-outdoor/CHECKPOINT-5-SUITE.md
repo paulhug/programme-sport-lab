@@ -63,4 +63,4 @@ Robolectric n'est pas un téléphone. Une suite verte n'est pas une navigation, 
 
 ## Statut
 
-Le lot durée est prêt à être qualifié. Il n'est pas audité. Outdoor n'est pas terminé. G46 Guillestre → Mont-Dauphin reste sans autre chemin dans la source. La fiche de contrôle est L-GK-18.
+Le lot durée est prêt à être qualifié. Il n'est pas audité. Outdoor n'est pas terminé. G46 Guillestre → Mont-Dauphin reste sans autre chemin dans la source. La fiche de contrôle est L-GK-18 : https://github.com/paulhug/programme-sport/pull/85. Le SHA de la suite est `4bbe37ee058ebb18790ca154e121b911fc04ab8d`.
