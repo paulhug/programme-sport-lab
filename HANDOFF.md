@@ -219,3 +219,12 @@ OfflineCorridor ±180°, multisport transitions/provenance (MultisportTest, Mult
 ## G16 — Décision vie privée du propriétaire (v8) et extension de la qualification Android (11/10/2026 22:21–)
 - v8 : `ActivityStore`, `LocationPolicy.Session` avec service de premier plan pendant une session volontaire, `RECORDED` accepté ; tests `OwnerDecisionV8Test`.
 - **Android (12/10, 00:45)** : émulateur logiciel probe34 (`-accel off`, API 34). Instrumentés exécutés : 5, dont 4 verts. Le rouge est la campagne LocationManager : 0 position reçue, cause non établie. Permission révoquée : vert. Preuves dans `docs/grok/evidence/android-emulator/` ; détails et point de reprise dans QUALIFICATION-FAMILY6 §10. KVM n’a pas été retenté (même noyau). pilot34 n’a jamais été touché.
+
+## G17 — GEO-S-01 (Work S) : verrou de magasin en lien symbolique (17/10/2026 ~16:30 Paris)
+- **Signalement :** Work S, PR #3 (11/10 23:32 UTC, run 38183781673, source Work `3ec2c5b`) : `root/.lock` lien vers une cible absente ⇒ installation réussie et fichier extérieur créé. Non traité avant ce checkpoint (arrivé après `0a588e9`).
+- **Reproduction :** `qualif/StoreLockLinkQualifTest` sur `0a588e9` : 4 rouges sur 5 (index de lieux, cartes, activités enregistrées ; lien vers témoin existant). XML avant/après dans `docs/grok/evidence/geo-s01/`.
+- **Cause :** `StoreLock.acquire()` ouvrait `RandomAccessFile(..., "rw")`, qui suit les liens et crée la cible.
+- **Correctif :** `StoreLock.openNoFollow` : `FileChannel.open(CREATE, READ, WRITE, NOFOLLOW_LINKS)` (refus atomique à l'ouverture), refus des liens et des entrées non ordinaires ; le fichier n'est jamais supprimé ni recréé (inode stable, exclusion entre processus conservée). Les trois magasins qui partagent StoreLock (`PlaceIndexStore`, `TilePackStore`, `ActivityStore`) sont couverts ; aucune autre ouverture en écriture qui suit les liens (`RandomAccessFile` restant = lecture seule de `PmTiles`/`GeoNamesIndex`).
+- **Suites fraîches :** JVM 1466 / 0 échec / 0 ignoré (`gradle --dependency-verification=strict cleanTest test`, JDK 17, Gradle 9.6.0 réinstallé et vérifié par SHA-256 car absent de la box) ; Robolectric 48 / 0 (JDK 21, SDK 34 et 36) ; `ArchiveAndLockQualifTest` (vrai second processus) vert. Instrumenté/appareil/Galaxy : rien de nouveau.
+- **Android :** `NOFOLLOW_LINKS` sur `FileChannel.open` = `O_NOFOLLOW`, disponible au minSdk 34 ; à confirmer sur ART par Work lors de la requalification ciblée.
+- **Reprise :** requalification ciblée Work de ce SHA ; aucune autre famille commencée.
