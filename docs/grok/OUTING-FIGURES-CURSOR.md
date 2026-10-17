@@ -35,3 +35,7 @@ Les pentes restent `GradeSections`. Une lacune n'est ni plate ni raide. Ce lot n
 - Ne pas redemander un sentier pour la boucle Guillestre → Mont-Dauphin : le service n'en a pas rendu.
 - Ne pas additionner les durées de tronçons si l'une est absente. `RouteSegments.join` ne le fait plus.
 - Ne pas inventer une pente, une vitesse, ni une géométrie entre deux étapes.
+- Ne pas afficher le champ `duration` IGN ni le `total-time` BRouter comme durée de sortie. Paris : 932 s d'allure, pas 2 330,6 s. Vélo 210 km : 37 864 s à 20 km/h, pas 39 377 s.
+- Ne pas traiter le « filtered ascend » BRouter (944 m) comme un D+ mesuré. L'hystérésis sur les altitudes du tracé donne 1 351 m, classe `UNCERTAIN`.
+- Ne pas remplir les tronçons run52 0, 3 et 4 : il n'y a pas de RGE ALTI pour eux. Tromsø : les altitudes SRTM nulles restent non calculables.
+- Une marche sur une voie SRTM dense (Takao, Table Mountain, Yosemite, Tongariro, Hong Kong, Katmandou) peut être `JUSTIFIED_ESTIMATE`. Ce n'est pas un levé.

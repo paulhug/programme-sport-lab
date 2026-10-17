@@ -92,3 +92,25 @@ Rejeu des fixtures déjà versionnées. Aucun fichier ajouté, aucun appel rése
 | `RouteNetworkRankTest` | 12:41:41 | 7/7 |
 
 Le code de durée reste `847f90a2db771c81fbc4766bbe2a223704f00577`. Ce complément ne change que le choix de la réponse déjà enregistrée.
+
+## Complément, autres données déjà enregistrées
+
+17 octobre 2026, 12:58 UTC. Aucun point inventé, aucun appel réseau. La logique de durée n'est pas modifiée.
+
+Test : `osm-topology-lab/src/test/kotlin/com/programmesport/corpus/RecordedOtherDataTest.kt`. SHA `1921ccb25c0189a16f2b5e99250c13f16ce9fb8d`.
+
+| Jeu déjà au dépôt | Distance | Dénivelé | Durée |
+| --- | --- | --- | --- |
+| Paris, `ign-public-loop.json`, course facile | 2 590 m, `MEASURED` | absent, `NOT_CALCULABLE` | 932 s, `UNCERTAIN`. Le champ IGN 2 330,6 s n'est pas repris |
+| Paris, marche | 2 590 m, `MEASURED` | absent, `NOT_CALCULABLE` | `NOT_CALCULABLE` |
+| BRouter 210 354 m, 20 km/h | `MEASURED` | 1 351 m, `UNCERTAIN` (altitudes espacées, pas le « filtered ascend » 944) | 37 864 s, `UNCERTAIN`. Le `total-time` BRouter 39 377 s n'est pas repris |
+| run52 tronçons 0, 3, 4, sans RGE ALTI | `MEASURED` | `NOT_CALCULABLE`, pas de 0 | marche et trail `NOT_CALCULABLE`. Course facile : 4 521 s, 6 824 s, 4 436 s, `UNCERTAIN`, pas les horloges IGN |
+| SRTM Takao, Table Mountain, Yosemite, Tongariro, Hong Kong, Katmandou | `MEASURED` | `JUSTIFIED_ESTIMATE` (hystérésis 3 m) | marche `JUSTIFIED_ESTIMATE`. Trail sans durée dès que le D+ est positif. Course facile sans durée, sauf Hong Kong (6 m, 261 s, `UNCERTAIN`) |
+| SRTM Tromsø, 25 altitudes nulles | 262 m, `MEASURED` | `NOT_CALCULABLE` | `NOT_CALCULABLE`. Les nulles restent nulles |
+
+Exécuté : JDK 17.0.20.1, Gradle 9.6.0 `--offline`, `RecordedOtherDataTest` 4/4, horodatage XML `2026-10-17T12:58:42.563Z`, 0 échec.
+
+Non exécuté : suite Gradle complète, Android, Galaxy, nouvel appel IGN, OSM, BRouter ou SRTM.
+
+Reste : sans altitude, la course facile garde un repère de plat, classé incertain. Ce n'est pas une durée de montagne. G46 Guillestre → Mont-Dauphin n'est pas rouvert. `1921ccb` n'hérite pas de la qualification de `847f90a`.
+
