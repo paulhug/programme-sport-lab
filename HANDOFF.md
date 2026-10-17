@@ -16,6 +16,27 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 49B — types de séances multisports (extension, même branche)
+- `MultisportOnDemand.MultisportSessionKind` : ENDURANCE (défaut = cp49 exact), INTERVALS (marche/vélo/ruck : efforts par durées 2-4 min, récupération 1-2 min, séries bornées par le démontré, intensité par perception — AUCUNE vitesse ni puissance inventée), HILLY_WALK (relief réel inconnu, aucun dénivelé inventé, GEO jamais requis). Natation : fractionné REFUSÉ honnêtement (aucune référence d'allure aquatique), endurance intacte.
+- Conversation : « plutôt fractionné » sur la discipline multisport établie, « randonnée vallonnée » porte WALK, dernier choix conservé ; « fractionné » contextuel (course → type cp48).
+- 10 nouveaux tests (`MultisportSessionTypeTest`) ; **1473 exécutés, 0 échec** ; Sport 48 intact (re-testé) ; rétrocompatibilité cp49 exacte (null=ENDURANCE).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49B-TYPES-MULTISPORT.md`.
+
+### Checkpoint 49 — séance libre multisport (branche indépendante vibe/multisport-49-ef47ff)
+- **SessionKind étendu** : WALK, BIKE, SWIM, HYROX, RUCK, CLIMB — squelettes RÉELS via `MultisportOnDemand` (pur) : marche/rando bornée par le démontré avec terrain inconnu dit ; ruck avec charge portée DÉMONTRÉE (carriedKg repris) ou INCONNUE (méthode + saisie, jamais 0 kg) ; vélo endurance sans aucune puissance inventée (travail ciblé refusé honnêtement) ; natation en piscine surveillée confirmée uniquement, aucune distance inventée ; HYROX = réutilisation PURE de HyroxPrograms (objectif actif requis, aucun empilement) ; escalade = prescription refusée honnêtement, pratique libre enregistrable distinguée.
+- **Correctif découvert par contre-épreuve** : le squelette focus (matériel de séance 47B compris) est borné à la musculation — une sélection de matériel ne déroute plus les disciplines non-musculation.
+- **Matériel de séance 47B honoré sur les sports équipés** : déclarer "bike"/"pool" dans sessionEquipment suffit (testé natation avec bassin du jour uniquement).
+- **Tests** : 20 nouveaux (`MultisportOnDemandTest`) ; 1463 exécutés, 0 échec. Rétrocompatibilité 46/47B/48 exacte. Conversation : randonnée, vélo, natation, hyrox, ruck, escalade reconnus.
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49-SEANCE-LIBRE-MULTISPORT.md`. PR #8 et la branche stable 47B ne sont pas touchées.
+
+### Checkpoint 48 — séances de course à la demande, types réels (branche dédiée vibe/run-sessions-48-ef47ff)
+- **Types réels dans la demande libre** : `RunSessionsOnDemand.Kind` (EASY défaut = cp46 exact, TEMPO, THRESHOLD, SHORT_INTERVALS, LONG_INTERVALS, VMA, LONG_RUN) via `SessionOnDemandRequest.runKind` (optionnel) et `propose(..., tests)` (optionnel). Réutilise RunTrainingZones (Léger mesuré / Cooper estimatif, jamais de VMA inventée) — pas de second moteur. Le type change réellement la prescription (structures et fenêtres d'allure distinctes, testé).
+- **Correctif sortie longue** : plus de 70 min fixes ni VMA exigée — durée bornée par la dernière sortie démontrée × 1,25 et le budget ; sans base de 40 min démontrée, refus explicatif avec la voie de progression. Une demande de 35 min ne reçoit jamais 70.
+- **Conversation** : « fractionné court de 40 minutes », « finalement une course facile de 35 minutes » (dernier type ET dernière durée explicites remplacent l'acquis — la durée re-dite met à jour), « tempo plutôt qu'un footing ». Refus des types VMA sans test : explicite, avec la voie de calibration et l'offre de la course facile — aucune boucle.
+- **Côtes** : refus conservé sans relief réel ; contrat futur Outdoor documenté (parcours réel validé), jamais de pente fictive, GEO jamais requis pour le plat.
+- **Tests** : 13 nouveaux (`RunSessionsOnDemandTest`) ; 1443 exécutés, 0 échec. Réto-compatibilité : null/EASY = course facile cp46 identique.
+- **Branche dédiée** créée depuis 1085cd2 (47B stable) : Work intègre 47B sur mistral/sport-2027 sans changements concurrents. Détail : `docs/evidence/mistral-sport/CHECKPOINT-48-COURSE-A-DEMANDE.md`.
+
 ### Checkpoint 47B — correction ciblée de la sélection du matériel
 - **Défauts corrigés** (confirmés dans le code cp47) : focusSkeleton laissait le poids du corps devant le matériel demandé ; le Full Body ignorait sessionEquipment ; le matériel de séance exigeait une confirmation permanente (intersect réducteur).
 - **Sémantique 47B (contrat raccord Work 46, PR #86)** : `sessionEquipment` non vide = CONFIRMATION valable pour cette séance uniquement — utilisée en priorité par qualité du focus, sans aucune écriture dans le profil ; ids inconnus du catalogue jamais mobilisés (notice) ; inventaire permanent écarté pour la séance.
