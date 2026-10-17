@@ -15,6 +15,13 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G49 — chaîne portable, branche séparée
+
+- Branche : `grok/g49-chaine-portable`, depuis `d5c3f0d3b2730ddcbe3687cb676b8de731df9ba5`. Elle ne déplace pas `grok/outdoor-finalisation-2027`.
+- Code : `eb81e3a8db500c511a81ef56142df550c33fac31`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-8-G49.md`. Raccord : `docs/grok/G49-WORK.md`.
+- Work assemble Android. La Preview 0.48 reste figée sans `osm-topology-lab`. Ce lot ne demande pas d'APK.
+- G47 `6b4558fb3452009b042eed250b8682d6d39f1955` et G48 `34ef9bac97463df57afb0164596f0a2a3ae6a68e` ne sont pas remplacés. Non audité.
+
 `AGENTS.md`, `MISSION.md` et `ACCEPTANCE.md` ont été synchronisés avec la branche de finalisation et la chaîne Mistral Audit → Cursor, sur autorisation explicite du propriétaire. Les branches historiques restent intactes.
 
 ## HEAD

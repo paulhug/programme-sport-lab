@@ -27,7 +27,7 @@ Les heures sont des instants. Un changement de fuseau ne rallonge pas la durée.
 
 ## Fichiers
 
-`OutingStore` écrit le parcours, le résumé et le journal brut. Rien n'expire. `deleteRecording` et `deletePlan` sont les seules suppressions.
+`OutingStore` écrit le parcours, le résumé, le journal brut et, si l'appelant les fournit, les marques de départ, pause, reprise et arrêt. Rien n'expire. `deleteRecording` et `deletePlan` sont les seules suppressions. `loadRecording` relit le fichier : une durée écoulée à 0 n'est pas une mesure. `OutingStore.recover` reprend seulement ce que le fichier et les marques permettent. Contrat : `docs/grok/G49-WORK.md`.
 
 ## Suivi
 
@@ -51,4 +51,4 @@ Avant le départ, `OfflinePreparation.assess` dit ce qui est lu sur l'appareil e
 
 ## Android
 
-Cursor raccorde la permission, le service de premier plan et l'écran. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée.
+L'assemblage du produit et les APK sont à Work. Les documents qui nommaient Cursor comme intégrateur final décrivent encore le comportement, pas le destinataire. `OutingChain` ne demande pas de permission et ne publie pas un tracé à la place du contrôleur. `LocationPolicy.Session.RECORDING` existe déjà : pas de localisation si aucune session n'est lancée. Contrat : `docs/grok/G49-WORK.md`.
