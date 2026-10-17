@@ -1,0 +1,175 @@
+package com.programmesport.outing
+
+import com.programmesport.ItineraryHold
+import com.programmesport.OutingFigures
+import com.programmesport.RouteMath
+import com.programmesport.RunMode
+import com.programmesport.RunningRoute
+import com.programmesport.TravelMode
+import com.programmesport.offline.OfflinePreparation
+import com.programmesport.offline.PmTiles
+import com.programmesport.offline.TilePackStore
+import com.programmesport.place.PlaceIndexStore
+import java.time.Instant
+import java.time.LocalDate
+
+/**
+ * Lecture pour Work. Aucun routage, aucun GPS, aucun téléchargement.
+ * [Plan] et [Activity] sont deux types : les mètres prévus ne deviennent pas les mètres parcourus.
+ * La durée n'est pas inventée ici : elle est celle déjà portée par le tracé, ou indisponible.
+ */
+object OutdoorUse {
+    data class Plan(
+        val distance: OutingFigures.Figure,
+        val ascent: OutingFigures.Figure,
+        val duration: OutingFigures.Figure,
+    )
+
+    data class Activity(
+        val recordedM: Double,
+        val movingMs: Long,
+        val elapsedMs: Long?,
+        val ascentM: Double?,
+        val elevationPartial: Boolean?,
+        val paceSecondsPerKm: Double?,
+        val averageSpeedMps: Double?,
+        val gaps: Set<RecordingRecovery.Gap>,
+        val sampleUses: Map<SampleUse, Int>,
+        /** Affiché à côté, jamais recopié dans [recordedM]. */
+        val plannedM: Double?,
+    )
+
+    data class Mode(
+        val travel: TravelMode,
+        val mode: RunMode,
+        val constraints: List<String>,
+        val durationFr: String,
+    )
+
+    /**
+     * Enregistrement volontaire. Les marques partent avec les changements d'état.
+     * [plannedM] reste à côté du résultat. Le magasin, s'il est fourni, est celui de [OutingStore] :
+     * le fichier relu par [OutingStore.loadRecording] garde une durée écoulée à 0.
+     */
+    class Session(
+        val id: String,
+        val kind: OutdoorKind,
+        val plannedM: Double?,
+        private val journal: OutingStore? = null,
+    ) {
+        private val recorder = ActivityRecorder(id, kind)
+        private val marks = ArrayList<OutingMark>()
+        val phase: RecorderPhase get() = recorder.phase
+
+        fun start(at: Instant) {
+            recorder.start(at)
+            mark(OutingMarkKind.START, at)
+        }
+
+        fun pause(at: Instant) {
+            recorder.pause(at)
+            mark(OutingMarkKind.PAUSE, at)
+        }
+
+        fun resume(at: Instant) {
+            recorder.resume(at)
+            mark(OutingMarkKind.RESUME, at)
+        }
+
+        fun accept(lat: Double, lon: Double, time: Instant, accuracyM: Double?, elevationM: Double?): GpsSample {
+            val sample = recorder.accept(lat, lon, time, accuracyM, elevationM)
+            journal?.appendJournal(id, sample)
+            return sample
+        }
+
+        /** Si l'arrêt arrive pendant une pause, le recorder ferme l'horloge sans marque RESUME inventée. */
+        fun stop(at: Instant): Activity {
+            val saved = recorder.stop(at)
+            mark(OutingMarkKind.STOP, at)
+            journal?.saveRecording(saved)
+            return activity(saved, marks.toList(), plannedM)
+        }
+
+        private fun mark(kind: OutingMarkKind, at: Instant) {
+            val written = OutingMark(kind, at.toEpochMilli())
+            marks += written
+            journal?.appendMark(id, written)
+        }
+    }
+
+    fun plan(route: RunningRoute): Plan {
+        val report = OutingFigures.assess(route.withAscentFromProfile())
+        return Plan(report.distance, report.ascent, report.duration)
+    }
+
+    fun plan(course: CoursePlan): Plan = Plan(
+        lift(PlanFigures.distance(course)),
+        lift(PlanFigures.ascent(course)),
+        OutingFigures.Figure(
+            OutingFigures.Kind.NOT_CALCULABLE, null,
+            "Ce plan n'a pas de durée. Aucune allure de plat n'est appliquée.",
+        ),
+    )
+
+    fun activity(saved: RecordingSummary, marks: List<OutingMark> = emptyList(), plannedM: Double? = null): Activity {
+        val recovered = RecordingRecovery.from(saved, marks)
+        return Activity(
+            recovered.distanceM,
+            recovered.movingMs,
+            recovered.elapsedMs,
+            recovered.ascentM,
+            recovered.elevationPartial,
+            recovered.paceSecondsPerKm,
+            recovered.averageSpeedMps,
+            recovered.gaps,
+            saved.samples.groupingBy { it.use }.eachCount(),
+            plannedM,
+        )
+    }
+
+    fun intake(xml: String): GpxIntake = GpxExchange.intake(xml)
+
+    fun export(samples: List<GpsSample>): String = GpxExchange.write(samples)
+
+    fun offline(
+        geometry: RunningRoute?,
+        archives: List<PmTiles> = emptyList(),
+        tiles: TilePackStore? = null,
+        places: PlaceIndexStore? = null,
+        hold: ItineraryHold? = null,
+        today: LocalDate = LocalDate.parse("2026-10-17"),
+    ): OfflinePreparation.Report = OfflinePreparation.assess(
+        geometry,
+        hold = hold,
+        tiles = tiles,
+        places = places,
+        openedArchives = archives,
+        today = today,
+    )
+
+    /** Modes dont la durée et la demande IGN existent déjà. Ce n'est pas un calcul d'itinéraire. */
+    fun modes(): List<Mode> = listOf(
+        Mode(TravelMode.WALK, RunMode.TRAIL, RouteMath.footConstraints(RunMode.TRAIL, TravelMode.WALK),
+            "Marche : 4 km/h ou allure saisie, plus 1 min par 10 m, seulement si le dénivelé est connu et la géométrie n'est pas trop lâche."),
+        Mode(TravelMode.RUN, RunMode.TRAIL, RouteMath.footConstraints(RunMode.TRAIL, TravelMode.RUN),
+            "Trail : pas de durée d'allure plate dès que le relief est inconnu ou important."),
+        Mode(TravelMode.RUN, RunMode.EASY, RouteMath.footConstraints(RunMode.EASY, TravelMode.RUN),
+            "Course facile : allure saisie. Refusée quand la montée pèse au moins la moitié du temps de plat."),
+        Mode(TravelMode.RUN, RunMode.ROAD, RouteMath.footConstraints(RunMode.ROAD, TravelMode.RUN),
+            "Course sur route : repère hors relief. La demande bannit sentier, chemin et escalier."),
+        Mode(TravelMode.BIKE, RunMode.ROAD, RouteMath.footConstraints(RunMode.ROAD, TravelMode.BIKE),
+            "Vélo : distance × vitesse, hors relief. Aucune contrainte piétonne."),
+    )
+
+    private fun lift(figure: PlanFigures.Figure) =
+        OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
+
+    /** Dénivelé déjà calculable par [RouteMath.ascent]. Un profil incomplet reste absent. */
+    private fun RunningRoute.withAscentFromProfile(): RunningRoute {
+        if (ascentM != null) return this
+        val legs = segments.filter { it.size >= 2 }.ifEmpty { listOf(points) }
+        val gains = legs.map { RouteMath.ascent(it) }
+        if (gains.isEmpty() || gains.any { it == null }) return this
+        return copy(ascentM = gains.sumOf { it!! })
+    }
+}
