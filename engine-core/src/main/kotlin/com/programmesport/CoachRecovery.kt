@@ -65,7 +65,13 @@ object CoachRecovery {
         goal.exerciseTarget?.let { target ->
             return activity.sets.any { it.exercise == target.exercise } || activity.targets.any { it.exercise == target.exercise }
         }
-        if (RunningGoals.protocol(pack, goal) != null) return activity.sport == "run"
+        if (RunningGoals.protocol(pack, goal) != null) {
+            // Une séance enchaînée (sport multi) contient une phase course réelle : ses séries
+            // de course réalisées sont un fait enregistré, pas un transfert inventé — elles
+            // comptent pour la reprise course comme n'importe quelle sortie course.
+            return activity.sport == "run" ||
+                (activity.sets.any { it.exercise == "run" && it.block == Block.MAIN && it.context == "normal" })
+        }
         val quality = goal.quality ?: return false
         return pack.sports.find { it.id == activity.sport }?.qualities?.get(quality)?.let { it > 0 } == true ||
             activity.sets.any { row -> pack.exercises.find { it.id == row.exercise }?.transfers?.get(quality)?.let { it > 0 } == true }

@@ -65,7 +65,8 @@ class EngineTest {
 
     @Test
     fun contentIntegrityAndCompleteness() {
-        assertEquals(201, pack.exercises.size)
+        // 202 depuis l'ajout de swim_freestyle (pack 1.7.0, natation en piscine).
+        assertEquals(202, pack.exercises.size)
         val p = pack.templates.first { it.id == "foundation" }
         assertTrue(Validator(pack).errors(p, pack.equipment).isEmpty())
         assertEquals(10, pack.qualities.size)
