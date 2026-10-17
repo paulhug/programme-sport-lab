@@ -114,3 +114,8 @@ Non exécuté : suite Gradle complète, Android, Galaxy, nouvel appel IGN, OSM, 
 
 Reste : sans altitude, la course facile garde un repère de plat, classé incertain. Ce n'est pas une durée de montagne. G46 Guillestre → Mont-Dauphin n'est pas rouvert. `1921ccb` n'hérite pas de la qualification de `847f90a`.
 
+## Suite du descendant
+
+17 octobre 2026, arbre `c083cf7`, code inchangé. Suite JVM 1 545 tests, 0 échec, 3 ignorés. Robolectric 48/48. Détail : `docs/evidence/grok-outdoor/CHECKPOINT-5-SUITE.md`.
+
+
