@@ -31,6 +31,10 @@ object GpxImport {
         var pointCount = 0
         var name = ""
         var text = StringBuilder()
+        // Points <wpt> du fichier : étapes nommées, jamais reliées à la géométrie.
+        val wpts = mutableListOf<RouteWaypoint>()
+        var wpt: GeoPoint? = null
+        var wptName = ""
         val handler =
             object : DefaultHandler() {
                 override fun resolveEntity(publicId: String?, systemId: String?): InputSource =
@@ -87,11 +91,20 @@ object GpxImport {
                                     }
                         }
                     }
+                    if (key == "gpx/wpt") {
+                        require(wpts.size < 1000) { "Maximum 1 000 points d’intérêt par fichier" }
+                        wpt = GeoPoint(
+                                requireNotNull(attributes.getValue("lat")).toDouble(),
+                                requireNotNull(attributes.getValue("lon")).toDouble(),
+                            )
+                            .also { require(it.valid()) { "Coordonnée GPX invalide" } }
+                        wptName = ""
+                    }
                     text = StringBuilder()
                 }
 
                 override fun characters(ch: CharArray, start: Int, length: Int) {
-                    if (path.joinToString("/") in setOf("gpx/trk/name", "gpx/rte/name", "gpx/trk/trkseg/trkpt/ele", "gpx/rte/rtept/ele")) {
+                    if (path.joinToString("/") in setOf("gpx/trk/name", "gpx/rte/name", "gpx/trk/trkseg/trkpt/ele", "gpx/rte/rtept/ele", "gpx/wpt/name", "gpx/wpt/ele")) {
                         require(text.length.toLong() + length <= 2048) { "Champ GPX trop long" }
                     }
                     if (text.length < 2048)
@@ -112,6 +125,15 @@ object GpxImport {
                                     .also {
                                         require(it.valid()) { "Altitude GPX invalide" }
                                     }
+                        }
+                        "gpx/wpt/name" -> wptName = text.toString().trim().take(240)
+                        "gpx/wpt/ele" ->
+                            wpt = requireNotNull(wpt).copy(elevation = text.toString().trim().toDouble())
+                                .also { require(it.valid()) { "Altitude GPX invalide" } }
+                        "gpx/wpt" -> {
+                            val p = requireNotNull(wpt)
+                            wpts += RouteWaypoint("gpx-wpt-${wpts.size + 1}", wptName.ifBlank { "Point ${wpts.size + 1}" }, p)
+                            wpt = null
                         }
                         "gpx/trk/trkseg/trkpt",
                         "gpx/rte/rtept" -> {
@@ -184,6 +206,25 @@ object GpxImport {
         require(rootSeen && output.isNotEmpty()) {
             "Aucune trace ni itinéraire dans ce GPX ; les points isolés ne suffisent pas"
         }
-        return output
+        return attachWaypoints(output, wpts)
+    }
+
+    /** Limite de `RouteWaypointEdits` : au-delà, les points ne deviennent pas des étapes modifiables. */
+    const val MAX_WAYPOINTS = 16
+
+    /**
+     * Rattache les `<wpt>` à l'unique trace du fichier, dans l'ordre du fichier, sans les relier au tracé
+     * ni les réordonner. Plusieurs traces, ou plus de [MAX_WAYPOINTS] points : rien n'est rattaché, et
+     * une note le dit (aucune attribution devinée).
+     */
+    internal fun attachWaypoints(routes: List<RunningRoute>, wpts: List<RouteWaypoint>): List<RunningRoute> {
+        if (wpts.isEmpty()) return routes
+        if (routes.size == 1 && wpts.size <= MAX_WAYPOINTS) {
+            return listOf(routes.single().let {
+                it.copy(waypoints = wpts, notes = it.notes + "${wpts.size} point(s) du fichier repris comme étapes, dans l’ordre du fichier, sans liaison ajoutée au tracé.")
+            })
+        }
+        val why = if (routes.size > 1) "le fichier contient ${routes.size} traces" else "plus de $MAX_WAYPOINTS points"
+        return routes.map { it.copy(notes = it.notes + "${wpts.size} point(s) du fichier non repris comme étapes : $why.") }
     }
 }

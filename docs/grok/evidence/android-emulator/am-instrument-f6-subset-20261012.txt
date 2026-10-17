@@ -1,0 +1,103 @@
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.EmulatorLocationCampaignTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+com.programmesport.probe.EmulatorLocationCampaignTest:
+INSTRUMENTATION_STATUS: test=guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.EmulatorLocationCampaignTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertTrue(Assert.java:53)
+	at com.programmesport.probe.EmulatorLocationCampaignTest.guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(EmulatorLocationCampaignTest.kt:79)
+
+INSTRUMENTATION_STATUS: stream=
+Error in guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(com.programmesport.probe.EmulatorLocationCampaignTest):
+java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertTrue(Assert.java:53)
+	at com.programmesport.probe.EmulatorLocationCampaignTest.guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(EmulatorLocationCampaignTest.kt:79)
+
+INSTRUMENTATION_STATUS: test=guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.EmulatorLocationCampaignTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=permission_refusee_moteur_utilisable_sans_position
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.EmulatorLocationCampaignTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=permission_refusee_moteur_utilisable_sans_position
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.GuidanceProbeTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+com.programmesport.probe.GuidanceProbeTest:
+INSTRUMENTATION_STATUS: test=guidage_run52_interruption_reprise
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.GuidanceProbeTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=guidage_run52_interruption_reprise
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.TilePackProbeTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+com.programmesport.probe.TilePackProbeTest:
+INSTRUMENTATION_STATUS: test=pack_pmtiles_monaco
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.TilePackProbeTest
+INSTRUMENTATION_STATUS: current=4
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=pack_pmtiles_monaco
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.RobustTracksProbeTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=
+com.programmesport.probe.RobustTracksProbeTest:
+INSTRUMENTATION_STATUS: test=recuperation_alignement_explication
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.programmesport.probe.RobustTracksProbeTest
+INSTRUMENTATION_STATUS: current=5
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=5
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=recuperation_alignement_explication
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 333.193
+There was 1 failure:
+1) guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(com.programmesport.probe.EmulatorLocationCampaignTest)
+java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at org.junit.Assert.assertTrue(Assert.java:53)
+	at com.programmesport.probe.EmulatorLocationCampaignTest.guidage_par_LocationManager_detour_reaccrochage_pause_perte_de_signal_reprise(EmulatorLocationCampaignTest.kt:79)
+
+FAILURES!!!
+Tests run: 5,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

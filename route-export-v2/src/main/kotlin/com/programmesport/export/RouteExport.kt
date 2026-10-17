@@ -125,7 +125,14 @@ object RouteExport {
     fun fileName(route: RunningRoute, format: ExportFormat): String {
         val ascii = Normalizer.normalize(route.name, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
         val base = ascii.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').lowercase().take(60).trim('-').ifBlank { "itineraire" }
-        return "$base.${format.extension}"
+        // Lettres non latines (japonais, grec, arabe…) perdues par la translittération ASCII exigée par le
+        // contrat : une empreinte courte du nom distingue deux itinéraires sans en inventer de transcription.
+        val lost = ascii.any { it.isLetter() && it.code > 0x24F }
+        if (!lost) return "$base.${format.extension}"
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(Normalizer.normalize(route.name, Normalizer.Form.NFC).encodeToByteArray())
+        val tag = digest.take(3).joinToString("") { "%02x".format(it) }
+        return "${base.take(53)}-$tag.${format.extension}"
     }
 
     /** Décimal XML (`xsd:decimal`) : jamais de notation scientifique, indépendant de la locale. */
@@ -211,8 +218,11 @@ class GpxExporter(override val format: ExportFormat) : RouteExporter {
 
     companion object {
         fun esc(s: String): String = buildString(s.length) {
-            s.forEach { c ->
+            s.forEachIndexed { i, c ->
                 when {
+                    // Demi-paire UTF-16 isolée : non encodable en UTF-8, elle deviendrait un « ? » silencieux.
+                    c.isHighSurrogate() && !(i + 1 < s.length && s[i + 1].isLowSurrogate()) -> Unit
+                    c.isLowSurrogate() && !(i > 0 && s[i - 1].isHighSurrogate()) -> Unit
                     c == '&' -> append("&amp;"); c == '<' -> append("&lt;"); c == '>' -> append("&gt;")
                     c == '"' -> append("&quot;"); c == '\'' -> append("&apos;")
                     // Caractères interdits en XML 1.0 : retirés plutôt que de produire un fichier illisible.
@@ -234,8 +244,10 @@ object GeoJsonExporter : RouteExporter {
         val (legs, error) = RouteExport.prepared(route, options)
         fun pos(p: GeoPoint, withEle: Boolean) = "[" + RouteExport.decimal(p.lon, 7) + "," + RouteExport.decimal(p.lat, 7) +
             (if (withEle) "," + RouteExport.decimal(p.elevation!!, 1) else "") + "]"
-        fun str(s: String) = "\"" + s.flatMap { c ->
+        fun str(s: String) = "\"" + s.withIndex().flatMap { (i, c) ->
             when {
+                c.isHighSurrogate() && !(i + 1 < s.length && s[i + 1].isLowSurrogate()) -> emptyList()
+                c.isLowSurrogate() && !(i > 0 && s[i - 1].isHighSurrogate()) -> emptyList()
                 c == '"' -> "\\\"".toList(); c == '\\' -> "\\\\".toList()
                 c.code < 0x20 -> "\\u%04x".format(c.code).toList()
                 else -> listOf(c)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.programmesport.probe.MultisportPlaceProbeTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-10-11T14:19:59.973Z" hostname="grok-bot-vm-478409253" time="5.722">
+  <properties/>
+  <testcase name="multisport_GPX_par_fichiers_Android[34]" classname="com.programmesport.probe.MultisportPlaceProbeTest" time="1.748"/>
+  <testcase name="recherche_de_lieux_et_placement[34]" classname="com.programmesport.probe.MultisportPlaceProbeTest" time="0.067"/>
+  <testcase name="multisport_GPX_par_fichiers_Android" classname="com.programmesport.probe.MultisportPlaceProbeTest" time="3.084"/>
+  <testcase name="recherche_de_lieux_et_placement" classname="com.programmesport.probe.MultisportPlaceProbeTest" time="0.06"/>
+  <system-out><![CDATA[PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] multisport analyse + export GPX : 30.2 ms, tas avant 67716 Ko, tas fin 72952 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 34)] PlaceSearch Paris (réponse IGN réelle) : 16.4 ms, tas avant 69968 Ko, tas fin 72016 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] multisport analyse + export GPX : 11.5 ms, tas avant 105945 Ko, tas fin 110553 Ko
+PROBE-PERF [Robolectric/JVM hôte (SDK simulé 36)] PlaceSearch Paris (réponse IGN réelle) : 6.7 ms, tas avant 107655 Ko, tas fin 108679 Ko
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

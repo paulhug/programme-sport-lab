@@ -7,8 +7,8 @@ import com.programmesport.RunningRoute
  * Profil altimétrique par tronçon, aligné sur la distance de [RouteIndex].
  *
  * Source des altitudes, dans l'ordre : `elevationSegments[i]` (relief échantillonné par tronçon),
- * puis `elevationProfile` si l'itinéraire n'a qu'un tronçon, puis les altitudes portées par les
- * points eux-mêmes. Un tronçon sans relief reste SANS relief : pas de zéro, pas d'interpolation
+ * puis les altitudes portées par tous les points du tronçon, puis `elevationProfile` si l'itinéraire
+ * n'a qu'un tronçon (ordre modifié par Grok 2027 : le profil est souvent un sous-échantillon). Un tronçon sans relief reste SANS relief : pas de zéro, pas d'interpolation
  * avec le voisin. D+ et D- suivent l'hystérésis de 3 m de `RouteMath.ascent` (vérifié par test).
  */
 class RouteProfile(val index: RouteIndex) {
@@ -33,14 +33,25 @@ class RouteProfile(val index: RouteIndex) {
     val legs: List<LegProfile> = index.legs.map { leg ->
         val route = index.route
         val source: List<GeoPoint> = route.elevationSegments.getOrNull(leg.index)?.takeIf { it.isNotEmpty() }
+            // Altitudes portées par TOUS les points du tronçon : préférées à `elevationProfile`, qui n'en est
+            // souvent qu'un sous-échantillon (BicycleRoutes : 180 points sur 210 km, ~1,2 km d'écart).
+            ?: leg.points.takeIf { pts -> pts.size >= 2 && pts.all { it.elevation != null } }
             ?: route.elevationProfile.takeIf { index.legs.size == 1 && it.isNotEmpty() }
-            ?: leg.points.takeIf { pts -> pts.all { it.elevation != null } }
             ?: emptyList()
+        // Points mêmes du tronçon : leur distance est connue exactement (pas de recherche, qui choisirait
+        // le départ pour l'arrivée d'une boucle fermée).
+        if (source === leg.points) return@map LegProfile(leg.index, leg.points.mapIndexed { k, p -> Sample(leg.index, leg.startM + leg.cumulative[k], p.elevation!!, p) })
+        // Défaut corrigé (Grok, cycle C) : la recherche du point le plus proche plaçait les échantillons du RETOUR d'un
+        // aller-retour sur l'aller (couverture ~50 %, D+ mêlant les deux sens). Les échantillons sont pris DANS L'ORDRE :
+        // chaque échantillon est cherché à partir du précédent (égalité de coordonnées, sinon projection non régressive).
+        var k0 = 0; var last = -1.0
         val samples = source.filter { it.elevation != null }.mapNotNull { p ->
-            // Les échantillons sont des points de la géométrie : on retrouve leur distance le long du tronçon.
-            val pos = index.locate(p, 30.0)?.takeIf { it.leg == leg.index } ?: return@mapNotNull null
-            Sample(leg.index, pos.distanceM, p.elevation!!, p)
-        }.sortedBy { it.distanceM }
+            val k = (k0 until leg.points.size).firstOrNull { j -> leg.points[j].lat == p.lat && leg.points[j].lon == p.lon }
+            val d = if (k != null) { k0 = k; leg.startM + leg.cumulative[k] }
+                else index.locate(p, 30.0)?.takeIf { it.leg == leg.index && it.distanceM >= last }?.distanceM ?: return@mapNotNull null
+            last = d
+            Sample(leg.index, d, p.elevation!!, p)
+        }
         LegProfile(leg.index, samples)
     }
 

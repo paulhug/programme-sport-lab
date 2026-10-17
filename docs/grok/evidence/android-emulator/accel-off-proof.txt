@@ -1,0 +1,3 @@
+ProbeKVM: This user doesn't have permissions to use KVM (/dev/kvm).
+The KVM line in /etc/group is: [LINE_NOT_FOUND]
+If the current user has KVM permissions,

@@ -22,9 +22,13 @@ object RouteDuration {
             }
             TravelMode.RUN -> {
                 // A flat easy-running pace must not masquerade as a mountain trek estimate.
-                seconds = if (gain != null && gain > 0 && request.mode in setOf(RunMode.TRAIL, RunMode.HILLS)) null
+                // Relief inconnu en trail/côtes : il n'est pas plat pour autant (même règle que la marche).
+                val hilly = request.mode in setOf(RunMode.TRAIL, RunMode.HILLS)
+                seconds = if (hilly && (gain == null || gain > 0)) null
                     else pace?.let { route.distanceM / 1000 * it }
-                note = if (seconds == null && pace != null && gain != null && gain > 0)
+                note = if (seconds == null && pace != null && hilly && gain == null)
+                    "Durée indicative de course non calculée : le dénivelé reste inconnu et l’allure sur le plat ne suffit pas en trail."
+                else if (seconds == null && pace != null && gain != null && gain > 0)
                     "Durée indicative de course non calculée : l’allure sur le plat ne suffit pas pour ce relief. Pour un trek, choisissez Marche."
                 else "Repère d’allure de course : distance × allure saisie, hors relief, difficulté et pauses ; ce n’est pas une durée de trek."
             }
