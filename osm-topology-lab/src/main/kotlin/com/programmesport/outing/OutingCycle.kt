@@ -38,9 +38,10 @@ class OutingCycle(val plan: CoursePlan, val recorder: ActivityRecorder) {
         phase = Phase.CONFIRMED
     }
 
-    fun start(at: Instant) {
+    fun start(at: Instant, journal: OutingStore? = null) {
         check(phase == Phase.CONFIRMED) { "Enregistrement refusé tant que le départ n'est pas confirmé" }
         recorder.start(at)
+        journal?.appendMark(recorder.id, OutingMark(OutingMarkKind.START, at.toEpochMilli()))
         phase = Phase.RECORDING
     }
 
@@ -55,18 +56,21 @@ class OutingCycle(val plan: CoursePlan, val recorder: ActivityRecorder) {
         return sample
     }
 
-    fun pause(at: Instant) {
+    fun pause(at: Instant, journal: OutingStore? = null) {
         recorder.pause(at)
+        journal?.appendMark(recorder.id, OutingMark(OutingMarkKind.PAUSE, at.toEpochMilli()))
         phase = Phase.PAUSED
     }
 
-    fun resume(at: Instant) {
+    fun resume(at: Instant, journal: OutingStore? = null) {
         recorder.resume(at)
+        journal?.appendMark(recorder.id, OutingMark(OutingMarkKind.RESUME, at.toEpochMilli()))
         phase = Phase.RECORDING
     }
 
-    fun stop(at: Instant): RecordingSummary {
+    fun stop(at: Instant, journal: OutingStore? = null): RecordingSummary {
         val summary = recorder.stop(at)
+        journal?.appendMark(recorder.id, OutingMark(OutingMarkKind.STOP, at.toEpochMilli()))
         phase = Phase.STOPPED
         return summary
     }
