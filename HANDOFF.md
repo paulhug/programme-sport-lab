@@ -16,6 +16,15 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### RÉCEPTION FINALE DU DOMAINE SPORT (branche propre vibe/sport-reception-ef47ff, créée depuis 72880c9 qualifié)
+- **Divergence relevée** : `mistral/sport-2027` figé à `1085cd2` (47B, intégration Work) ; livraison Sport actuelle = `vibe/battery-54-ef47ff` (PR #19). Branche propre de réception créée SANS écraser les existantes.
+- **Boucle métier complète démontrée** : `SportReceptionLoopTest` (10 étapes, preuve NOUVELLE distincte) — objectifs multiples → batterie partielle honnête (Léger = référence VMA, manquante ≠ échec) → Coach unique → séance prescrite → activité réalisée (durée active) → charge (= jumelle continue exacte) → récupération → progression (allure sur durée active) → séances suivantes adaptées sans dette ; club sans écriture, correction sans double comptage, arrêt/reprise, refus honnêtes (matériel, douleur, VMA), triathlon chiffré, facade cohérent.
+- **Revue contradictoire** : 3 oracles de test faux corrigés avec justification (le moteur était bon à chaque étape) ; aucune garantie affaiblie.
+- **Preuves** : **1567 tests au total, 0 échec** (1542 JVM dont 10 nouveaux + 17 Robolectric sur le banc Android réel + content/domain). Compatibilité binaire prouvée.
+- **Écarts restants = hors moteur** : androidTest sur appareil (Work/Galaxy), escalade (catalogue), arbitrage aerobic (UI via disciplineProvider), récurrences multi-semaines (extension future documentée). Aucun cycle risqué ajouté pour cocher une case.
+- **Recommandations de réception** : `docs/evidence/mistral-sport/RECEPTION-FINALE-SPORT.md` ; guide d'intégration `docs/contracts/SPORT-INTEGRATION-GUIDE.md`.
+- **Domaine Sport clos en laboratoire, prêt pour l'intégration Codex.**
+
 ### Grand mandat — achèvement et préparation à l'intégration du domaine Sport (branche vibe/battery-54-ef47ff, SHA 9e6cd3e)
 - **Banc Android réel exécuté sur la branche de livraison** : sport-android-probe (Robolectric, 17 tests verts) — la compatibilité binaire des modèles avec le code Android existant (constructeurs positionnels intacts malgré les champs 50-54) est PROUVÉE, y compris 3000 activités, fuseaux horaires, corrections d'historique, triathlon.
 - **SportDirector** (facade consolidé, pur) : UN appel overview(...) assemble Coach.build (délégué, aucun second Coach) + planning + séance à la demande + bilan batterie ; conversationTurn délégué. Raccord Android au coût minimal.
