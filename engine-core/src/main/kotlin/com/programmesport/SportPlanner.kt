@@ -115,6 +115,13 @@ object SportPlanner {
          * structurées : la formulation finale appartient à l'Experience (Claude).
          */
         val dayPreference: DayPreference? = null,
+        /**
+         * P2 — budget hebdomadaire DÉCLARÉ (minutes) pour le jour civil de ce créneau,
+         * si l'appelant a fourni [StructuredAvailability.WeeklyAvailability] et que ce
+         * jour y figure ; null = budget inconnu (jamais « indisponible »). La séance
+         * proposée ne le dépasse jamais. Calculé, jamais persisté.
+         */
+        val declaredDayBudgetMinutes: Int? = null,
     )
 
     /**
@@ -164,6 +171,14 @@ object SportPlanner {
      * [disciplineProvider] mappe un objectif actif vers la discipline de séance
      * à proposer (ex. objectif course → SessionKind.RUN) ; null = le moteur
      * choisit selon la qualité de l'objectif.
+     *
+     * [weeklyAvailability] (P2, facultatif) : budgets de minutes par jour de semaine
+     * ISO déclarés par l'utilisateur. null (défaut) = comportement historique
+     * inchangé. Le jour de semaine est le jour CIVIL du créneau dans le fuseau des
+     * réglages. Un jour non déclaré est inconnu (comportement historique pour ce
+     * jour). Les engagements, créneaux passés, restrictions et règles de
+     * récupération du moteur restent prioritaires ; la préférence de jour ne fait
+     * qu'ordonner les candidats et ne contourne jamais un budget.
      */
     fun plan(
         pack: Pack,
@@ -171,6 +186,7 @@ object SportPlanner {
         engagements: List<SportEngagement>,
         nowAt: Long,
         horizonDays: Int = 7,
+        weeklyAvailability: StructuredAvailability.WeeklyAvailability? = null,
         disciplineProvider: (Goal) -> SessionKind? = { null },
     ): Plan {
         require(horizonDays in 1..31) { "Horizon de planification raisonnable exigé (1..31 jours)." }
@@ -321,18 +337,13 @@ object SportPlanner {
             }
             val preference = preferredDays(pack, input, goal, nowAt, zone, today, horizonDays)
             val targetDays = preference?.dates ?: emptyList()
-            // Premier créneau libre correspondant aux jours préférés, sinon le
-            // premier libre tout court — la raison dit le choix.
-            val slot = freeSlots.firstOrNull { s ->
-                val d = Instant.ofEpochMilli(s.dayAt).atZone(zone).toLocalDate()
-                d !in usedDays && (targetDays.isEmpty() || d in targetDays || freeSlots.none { t ->
-                    Instant.ofEpochMilli(t.dayAt).atZone(zone).toLocalDate() in targetDays &&
-                        t.dayAt !in usedDays.map { dd -> dd.atStartOfDay(zone).toInstant().toEpochMilli() }
-                })
-            } ?: freeSlots.firstOrNull { s ->
-                Instant.ofEpochMilli(s.dayAt).atZone(zone).toLocalDate() !in usedDays
-            }
-            if (slot == null) {
+            // Candidats ORDONNÉS : créneaux libres des jours privilégiés d'abord (s'il
+            // en reste), puis les autres créneaux libres — le premier candidat est
+            // exactement le créneau retenu avant les budgets hebdomadaires.
+            val unused = freeSlots.filter { localDate(it.dayAt, zone) !in usedDays }
+            val preferredFirst = unused.filter { localDate(it.dayAt, zone) in targetDays }
+            val candidates = if (preferredFirst.isEmpty()) unused else preferredFirst + (unused - preferredFirst.toSet())
+            if (candidates.isEmpty()) {
                 discarded += if (pastSlotsSkipped)
                     // Refus honnête : une partie des créneaux de l'horizon est déjà passée.
                     "Objectif ${goal.name} : aucun créneau libre restant dans l'horizon pour une séance complémentaire — les créneaux de vos fenêtres horaires sont déjà passés ou couverts par vos engagements ; élargissez l'horizon ou les fenêtres."
@@ -340,35 +351,85 @@ object SportPlanner {
                     "Objectif ${goal.name} : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagement ou élargissez les fenêtres."
                 continue
             }
-            var minutes = budgetFor(goal, input)
-            // SPORT 54 : la séance doit TENIR dans le créneau — sinon le budget
-            // est réduit au créneau disponible (jamais de chevauchement), et la
-            // raison le dit ; sans créneau suffisant, l'écart est explicité.
-            if (minutes > slot.minutes) {
-                minutes = slot.minutes
-                if (minutes < 20) {
-                    discarded += "Objectif ${goal.name} : le seul créneau libre fait ${slot.minutes} min — trop court pour une séance complémentaire utile ; suspendez un engagement ou élargissez les fenêtres."
+            // P2 — BUDGETS HEBDOMADAIRES DÉCLARÉS ([weeklyAvailability]). Jour de semaine
+            // = jour CIVIL du créneau dans le fuseau des réglages (jamais UTC). Un jour
+            // sans budget déclaré est INCONNU : comportement historique strict (premier
+            // candidat, refus du moteur = objectif écarté). Un jour à budget déclaré
+            // borne la séance ; si le moteur ne peut pas composer une séance complète
+            // dans ce budget (son propre refus « Budget … insuffisant »), le candidat
+            // suivant (autre jour) est examiné avant de conclure.
+            val budgetRefusals = mutableListOf<String>()
+            val budgetRefusedDays = mutableListOf<String>()
+            val budgetFailedDays = mutableSetOf<LocalDate>()
+            var chosen: Triple<FreeSlot, SessionOnDemandProposal, Int?>? = null
+            var historicStop = false
+            for (slot in candidates) {
+                val slotDay = localDate(slot.dayAt, zone)
+                if (slotDay in budgetFailedDays) continue
+                val dayBudget = weeklyAvailability?.minutesByDay?.get(StructuredAvailability.dayOfWeek(slot.startAt, zone))
+                var minutes = budgetFor(goal, input)
+                // SPORT 54 : la séance doit TENIR dans le créneau — sinon le budget
+                // est réduit au créneau disponible (jamais de chevauchement), et la
+                // raison le dit ; sans créneau suffisant, l'écart est explicité.
+                if (minutes > slot.minutes) {
+                    minutes = slot.minutes
+                    if (minutes < 20) {
+                        discarded += "Objectif ${goal.name} : le seul créneau libre fait ${slot.minutes} min — trop court pour une séance complémentaire utile ; suspendez un engagement ou élargissez les fenêtres."
+                        historicStop = true
+                        break
+                    }
+                }
+                val budgetCaps = dayBudget != null && minutes > dayBudget
+                // Budget sous le minimum d'une séance à la demande : le moteur le refuse
+                // lui-même (« Durée demandée invalide ») — aucune règle dupliquée ici.
+                if (budgetCaps) minutes = dayBudget
+                val request = SessionOnDemandRequest(
+                    kind = kind, minutes = minutes, bodyweightOnly = false, gymSetup = false,
+                    focus = null, runKind = null, multisportKind = null,
+                    sessionEquipment = emptySet(), excludedSports = emptySet(),
+                    at = slot.startAt,
+                )
+                val proposal = SessionOnDemand.propose(pack, input, nowAt, request)
+                val plan = proposal.plan
+                if (plan == null) {
+                    if (budgetCaps) {
+                        // Refus du moteur À CE BUDGET : jamais de dépassement, autre jour examiné.
+                        budgetFailedDays += slotDay
+                        budgetRefusedDays += "le $slotDay (${weekdayFr(slotDay.dayOfWeek.value)}, $dayBudget min)"
+                        budgetRefusals += "le $slotDay (${weekdayFr(slotDay.dayOfWeek.value)}, budget déclaré $dayBudget min : ${proposal.blockers.joinToString(" ; ")})"
+                        continue
+                    }
+                    proposal.blockers.forEach { b -> discarded += "Objectif ${goal.name} : $b" }
+                    historicStop = true
+                    break
+                }
+                if (dayBudget != null && plan.estimatedMinutes > dayBudget) {
+                    // Garde défensive : une séance qui dépasserait le budget déclaré n'est jamais proposée.
+                    budgetFailedDays += slotDay
+                    budgetRefusedDays += "le $slotDay (${weekdayFr(slotDay.dayOfWeek.value)}, $dayBudget min)"
+                    budgetRefusals += "le $slotDay (${weekdayFr(slotDay.dayOfWeek.value)}, budget déclaré $dayBudget min, séance composée de ${plan.estimatedMinutes} min)"
                     continue
                 }
+                chosen = Triple(slot, proposal, dayBudget)
+                break
             }
-            val slotStartAt = slot.startAt
-            val request = SessionOnDemandRequest(
-                kind = kind, minutes = minutes, bodyweightOnly = false, gymSetup = false,
-                focus = null, runKind = null, multisportKind = null,
-                sessionEquipment = emptySet(), excludedSports = emptySet(),
-                at = slotStartAt,
-            )
-            val proposal = SessionOnDemand.propose(pack, input, nowAt, request)
-            if (proposal.plan == null) {
-                proposal.blockers.forEach { b ->
-                    discarded += "Objectif ${goal.name} : $b"
+            if (chosen == null) {
+                if (!historicStop) {
+                    discarded += if (budgetRefusals.isNotEmpty())
+                        "Objectif ${goal.name} : aucune séance complète ne tient dans vos budgets déclarés sur les créneaux libres de l'horizon — ${budgetRefusals.joinToString(" ; ")}. Aucune séance au-delà de votre budget, aucune séance inventée."
+                    else if (pastSlotsSkipped)
+                        "Objectif ${goal.name} : aucun créneau libre restant dans l'horizon pour une séance complémentaire — les créneaux de vos fenêtres horaires sont déjà passés ou couverts par vos engagements ; élargissez l'horizon ou les fenêtres."
+                    else
+                        "Objectif ${goal.name} : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagement ou élargissez les fenêtres."
                 }
                 continue
             }
-            val day = Instant.ofEpochMilli(slot.dayAt).atZone(zone).toLocalDate()
+            val (slot, proposal, dayBudget) = chosen
+            val day = localDate(slot.dayAt, zone)
             usedDays += day
             // La préférence est « appliquée » seulement si le jour retenu est un jour privilégié.
             val applied = if (preference != null && day in targetDays) preference else null
+            val budgetApplied = dayBudget != null && dayBudget < budgetFor(goal, input).coerceAtMost(slot.minutes)
             val reason = buildString {
                 append("Séance complémentaire pour l'objectif ${goal.name}, placée le $day à ")
                 append(formatHm(slot.startMinute))
@@ -378,9 +439,16 @@ object SportPlanner {
                     append(", sur un jour que votre historique de réalisation privilégie (")
                     append("${applied.sessionsByWeekday[iso]} séances pertinentes réalisées le ${weekdayFr(iso)} sur les ${applied.windowDays} derniers jours)")
                 }
+                if (budgetApplied) {
+                    append(", ajustée à votre budget déclaré de $dayBudget min pour le ${weekdayFr(day.dayOfWeek.value)}")
+                }
+                if (budgetRefusals.isNotEmpty()) {
+                    append(" ; non placée plus tôt car aucune séance complète ne tenait dans votre budget déclaré ")
+                    append(budgetRefusedDays.joinToString(", "))
+                }
                 append(".")
             }
-            proposals += ProposedSession(slot, proposal, reason, applied)
+            proposals += ProposedSession(slot, proposal, reason, applied, dayBudget)
         }
 
         return Plan(occurrences.sortedBy { it.startAt }, proposals, discarded.distinct(), horizonDays, unresolved.sortedBy { it.localDate })

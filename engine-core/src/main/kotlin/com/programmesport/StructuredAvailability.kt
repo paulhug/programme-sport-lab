@@ -39,7 +39,18 @@ object StructuredAvailability {
         val unknowns: List<String>,
     )
 
+    /**
+     * Jour de semaine ISO de [now] en **UTC** — comportement historique conservé tel
+     * quel pour [filterByToday] et ses appelants (aujourd'hui : son seul test JVM ;
+     * aucun appel de production dans le moteur). Pour un utilisateur hors UTC il
+     * diffère du jour civil près de minuit (ex. lundi 23 h 30 UTC = mardi 00 h 30 à
+     * Paris) : NE PAS l'utiliser pour un placement. Le planning ([SportPlanner.plan])
+     * utilise le jour civil du fuseau des réglages — voir l'overload zoné ci-dessous.
+     */
     fun dayOfWeek(now: Long): Int = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).dayOfWeek.value
+
+    /** Jour de semaine ISO CIVIL de [now] dans [zone] (fuseau des réglages de l'utilisateur). */
+    fun dayOfWeek(now: Long, zone: java.time.ZoneId): Int = java.time.Instant.ofEpochMilli(now).atZone(zone).dayOfWeek.value
 
     /**
      * Filtre la trajectoire par le budget du jour : les séances dont le temps estimé dépasse
