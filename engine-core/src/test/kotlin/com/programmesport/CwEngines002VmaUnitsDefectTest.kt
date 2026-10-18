@@ -2,30 +2,30 @@ package com.programmesport
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 
 /**
- * CW-ENGINES-002 — DÉFAUT DE SÉCURITÉ DÉMONTRÉ, NON CORRIGÉ dans ce lot (décision requise).
+ * CW-ENGINES-002 — défaut de sécurité démontré puis CORRIGÉ : unité de la VMA.
  *
- * RunTrainingZones traite `ShuttleBenchmark.speed(palier)` comme des m/s, alors que cette
- * fonction rend des km/h (8,0 + 0,5 × palier, protocole Luc Léger) : `ShuttleBenchmark.count`
- * (speed × 60 / 72 navettes de 20 m par minute) et `RunningPrograms` (3600 / speed = s/km)
- * l'utilisent en km/h. Le Cooper (`distance × 105 / 12 000`) donne de même une « VMA » de
- * 22,75 m/s pour 2600 m (vitesse moyenne réelle : 3,61 m/s).
- * Effet observé sur le moteur réel : VMA depuis un Léger palier 6 → fractionné prescrit à
- * 87–99 s/km ; depuis un Cooper 2600 m → 42–48 s/km.
+ * RunTrainingZones lisait `ShuttleBenchmark.speed(palier)` (km/h, protocole Léger : 8 + 0,5 ×
+ * palier) comme des m/s, et le Cooper `d × 105 / 12 000` donnait 22,75 m/s pour 2600 m.
+ * Effet observé : fractionné prescrit à 87–99 s/km (Léger palier 6) et 42–48 s/km (Cooper
+ * 2600 m). Ces tests étaient rouges sur `6a21b22` (@Ignore) et sont verts après correctif.
  *
- * Non corrigé ici : la correction déplace toutes les allures tempo/seuil/fractionnés/VMA de
- * la matrice golden (160 scénarios « Zones issues du test Luc Léger ») et l'attente existante
- * de RunTrainingZonesTest (`2800 × 105 / 12 000`) ; or le golden ne doit être ni réenregistré
- * ni assoupli, et le coefficient Cooper voulu (105 % de la vitesse moyenne ?) est une règle
- * physiologique à confirmer. Retirer @Ignore : ce test échoue sur le moteur actuel.
+ * Bornes de plausibilité : elles ne fixent aucune règle nouvelle, elles découlent du protocole
+ * lui-même — un palier Léger va de 8,5 à 18,5 km/h (paliers 1 à 21) et les zones vont de
+ * 60 % à 105 % de la VMA (RunTrainingZones.ZoneKind).
  */
 class CwEngines002VmaUnitsDefectTest {
     private val S = CwEngines002Scenarios
 
-    @Ignore("CW-ENGINES-002 : défaut d'unité VMA démontré, correction soumise à décision (golden, règle Cooper)")
+    private val minKmh = RunTrainingZones.ZoneKind.ENDURANCE.lowFraction * ShuttleBenchmark.speed(1)
+    private val maxKmh = RunTrainingZones.ZoneKind.VMA.highFraction * ShuttleBenchmark.speed(ShuttleBenchmark.STAGES)
+    /** Allure la plus rapide admissible (s/km) : 105 % du palier 21. */
+    private val fastestPace = (3600.0 / maxKmh).toInt()
+    /** Allure la plus lente admissible pour une zone VMA (s/km) : 60 % du palier 1. */
+    private val slowestPace = (3600.0 / minKmh).toInt() + 1
+
     @Test fun LegerVmaUsesTheStageSpeedInKmPerHour() {
         val ref = RunTrainingZones.fromShuttle(6, 9, S.NOW)!!
         assertEquals(ShuttleBenchmark.speed(6), ref.vmaKmh, 1e-9)
@@ -35,11 +35,49 @@ class CwEngines002VmaUnitsDefectTest {
         assertTrue("allure prescrite $fastest s/km", fastest >= (1000.0 / (1.05 * ShuttleBenchmark.speed(6) / 3.6)).toInt() - 1)
     }
 
-    @Ignore("CW-ENGINES-002 : défaut d'unité VMA démontré, correction soumise à décision (golden, règle Cooper)")
     @Test fun CooperVmaStaysInTheOrderOfTheMeasuredMeanSpeed() {
         val ref = RunTrainingZones.fromCooper(2600.0, S.NOW)!!
         val meanMs = 2600.0 / 720.0
         // Une VMA estimée ne peut pas valoir plusieurs fois la vitesse moyenne tenue 12 minutes.
         assertTrue("VMA ${ref.vmaMs} m/s pour une moyenne de $meanMs m/s", ref.vmaMs < meanMs * 1.5)
+        assertTrue(ref.vmaMs >= meanMs * 0.9)
+    }
+
+    @Test fun EveryStageGivesPaceWindowsInsideTheProtocolRange() {
+        for (stage in 1..ShuttleBenchmark.STAGES) {
+            val ref = RunTrainingZones.fromShuttle(stage, 1, S.NOW)!!
+            for (kind in RunTrainingZones.ZoneKind.values()) {
+                val w = RunTrainingZones.paceWindow(ref, kind)!!
+                assertTrue("palier $stage $kind ${w.fastestSecondsPerKm}", w.fastestSecondsPerKm >= fastestPace)
+                assertTrue("palier $stage $kind ${w.slowestSecondsPerKm}", w.slowestSecondsPerKm <= slowestPace)
+            }
+        }
+    }
+
+    @Test fun CooperOverAPlausibleDistanceRangeStaysNearTheMeanSpeed() {
+        // Domaine de validité de VO2 ≈ 3,5 × km/h (Léger & Mercier 1984) : 8 à 25 km/h, soit
+        // environ 1760 à 4400 m au Cooper. En dessous, l'estimation sous-estime (limite dite,
+        // non transformée en règle ici).
+        for (d in 1800..4000 step 100) {
+            val ref = RunTrainingZones.fromCooper(d.toDouble(), S.NOW)!!
+            val mean = d / 720.0
+            assertTrue("$d m : ${ref.vmaMs} m/s", ref.vmaMs in (mean * 0.75)..(mean * 1.2))
+        }
+    }
+
+    @Test fun EveryVmaDerivedPaceOnTheScenarioMatrixIsPlausible() {
+        val kinds = RunSessionsOnDemand.Kind.values().filter { it != RunSessionsOnDemand.Kind.EASY }
+        var checked = 0
+        for (c in S.contexts) for (k in kinds) for (m in listOf(30, 45, 60, 90)) {
+            val tests = c.tests + listOf(S.leger())
+            val plan = RunSessionsOnDemand.explain(S.pack, c.input, tests, S.NOW, k, m).report.plan ?: continue
+            plan.steps.filter { it.exercise == "run" }.forEach { s ->
+                listOfNotNull(s.paceLow, s.paceHigh).forEach { p ->
+                    checked++
+                    assertTrue("${c.id}/$k/$m ${s.id} : $p s/km", p >= fastestPace)
+                }
+            }
+        }
+        assertTrue(checked > 0)
     }
 }

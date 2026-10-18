@@ -197,8 +197,15 @@ class RunSessionsOnDemandTest {
         val main = mainStep(offered.proposal)
         // Tempo réel : 20 min continues en zone TEMPO (0,72-0,82 de la VMA Léger).
         assertEquals(20 * 60, main.seconds!!)
-        // Allure tempo réellement plus rapide que l'allure facile (390 s/km).
-        assertTrue("allure tempo attendue < 390 : ${main.paceLow}", main.paceLow!! < 390)
+        // Allure tempo issue de la VMA Léger, pas de l'allure facile déclarée.
+        // CW-ENGINES-002 : l'ancienne attente « < 390 s/km » ne tenait qu'avec le défaut d'unité
+        // VMA (palier 6 lu 11 m/s au lieu de 11 km/h). Palier 6 = 11 km/h : la zone tempo
+        // (72–82 %) va de 6:39 à 7:35/km, plus lente que l'allure facile déclarée du fixture
+        // (6:30/km) — incohérence du fixture, dite et non corrigée par une règle ici.
+        val window = RunTrainingZones.paceWindow(RunTrainingZones.fromShuttle(6, 9, now)!!, RunTrainingZones.ZoneKind.TEMPO)!!
+        assertEquals(window.fastestSecondsPerKm, main.paceLow!!)
+        assertEquals(window.slowestSecondsPerKm, main.paceHigh!!)
+        assertTrue(main.paceLow != 390)
     }
 
     // 6. Douleur interdisant la course : refus nommé.
