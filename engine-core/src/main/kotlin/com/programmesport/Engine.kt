@@ -73,9 +73,44 @@ class Engine(val pack: Pack, val clock: Clock) {
                 }
         } else {
             val p = pack.sports.find { it.id == a.sport } ?: return Contribution(s, f, direct)
+            // SPORT 52 — chaîne de contribution cohérente avec Sport 50/51 : le
+            // verdict de durée active (unique système de qualification, réutilisé,
+            // jamais un second concurrent) décide de la durée qui alimente la dose
+            // et la fatigue.
+            val verdict = ActiveDuration.verdict(a)
+            // - ADMIS (continu, volume d'effort, volume écoulé rétrocompatible) :
+            //   la durée ADMISSIBLE — la durée d'effort mesurée prime sur le temps
+            //   écoulé (60 min écoulées dont 20 de pauses avec 40 mesurées
+            //   comptent 40, jamais 60).
+            // - REJETÉ (données manquantes, incohérentes) : une mesure insuffisante
+            //   n'est PAS une preuve d'absence d'effort — la fatigue nulle certaine
+            //   serait inventée dans l'autre sens. Réponse prudente et explicite :
+            //   seul le RPE DÉCLARÉ (effort ressenti réel) alimente une dose
+            //   minimale plafonnée ; sans RPE, aucune information fiable — dose
+            //   nulle, sans jamais utiliser le temps écoulé non qualifiable.
+            val duration: Long
+            val rpeOnly: Boolean
+            when (verdict.admissibility) {
+                ActiveDuration.Admissibility.ADMITTED_CONTINUOUS,
+                ActiveDuration.Admissibility.ADMITTED_EFFORT_VOLUME,
+                ActiveDuration.Admissibility.ADMITTED_ELAPSED_VOLUME,
+                    -> {
+                    duration = verdict.admissibleSeconds ?: 0L
+                    rpeOnly = false
+                }
+                ActiveDuration.Admissibility.REJECTED -> {
+                    // Une mesure insuffisante n'est PAS une preuve d'absence d'effort : la
+                    // fatigue nulle certaine serait une invention dans l'autre sens. MAIS
+                    // sans AUCUNE durée documentée (écoulée comme active), l'activité ne
+                    // prouve ni combien de temps, ni combien d'effort — aucune dose n'est
+                    // justifiable. La réponse prudente s'appuie UNIQUEMENT sur un temps
+                    // écoulé documenté (l'activité a réellement eu lieu) + RPE déclaré.
+                    duration = 0L
+                    rpeOnly = a.duration != null
+                }
+            }
             // No duration/RPE is fabricated. 60 min is an explicit software normalization, not
             // physiological equivalence.
-            val duration = a.duration ?: 0L
             val time = min(1.0, duration / 3600.0)
             val intensity =
                 when {
@@ -84,7 +119,11 @@ class Engine(val pack: Pack, val clock: Clock) {
                     a.rpe!! < 7 -> 0.5
                     else -> 0.75
                 }
-            val dose = time * intensity
+            val dose = if (rpeOnly) {
+                // Effort ressenti déclaré : contribution minimale prudente, plafonnée
+                // à un quart de dose — la fiabilité de la mesure ne permet pas plus.
+                if (a.rpe != null) min(0.25, 0.25 * (a.rpe!! / 4.0).coerceIn(0.0, 1.0)) else 0.0
+            } else time * intensity
             p.qualities.forEach { (q, c) -> s[q] = c / 5 * dose }
             p.fatigue.forEach { (q, c) -> f[q] = c / 5 * dose }
             if (dose >= 0.5) direct += p.direct

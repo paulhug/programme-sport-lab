@@ -42,7 +42,7 @@ class SessionFocusTest {
         focus: SessionFocus? = null,
         sessionEquipment: Set<String> = emptySet(),
         gymSetup: Boolean = false,
-    ) = SessionOnDemandRequest(kind, minutes, false, gymSetup, focus, sessionEquipment, emptySet(), now)
+    ) = SessionOnDemandRequest(kind, minutes, false, gymSetup, focus, null, null, sessionEquipment, emptySet(), now)
 
     private fun mains(proposal: SessionOnDemandProposal) =
         proposal.plan!!.plan.steps.filter { it.block == Block.MAIN }.map { it.exercise }
