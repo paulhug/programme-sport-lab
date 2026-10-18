@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 52 — cohérence de la charge et de la fatigue avec Sport 50/51 (branche vibe/contribution-fatiigue-52-ef47ff)
+- **Engine.contribution** (activités sans séries) consulte le verdict `ActiveDuration` (réutilisé, jamais un second système) : durée ADMISSIBLE pour les sorties admises (60/20/40 contribue comme une vraie 40 min) ; réponse PRUDENTE pour les rejetées — une mesure insuffisante n'est pas une preuve d'absence d'effort : dose minimale plafonnée (≤ 0,25) sur le RPE déclaré quand un temps écoulé atteste l'activité, zéro sans information fiable ; rétrocompatibilité PAR_DEFAULT exacte au centième ; séries réalisées préservées.
+- **Conséquences** : replay (fatigue fondée sur l'effort démontré, DATA_GAPS sans gonflement), espacement difficile et Coach alimentés par des états honnêtes, doublons par id inchangés.
+- **Tests** : 11 contre-épreuves (`ContributionCoherenceTest`) ; **1507 exécutés, 0 échec** ; Sport 48-51 intacts.
+- Contrat : `docs/contracts/SPORT52-CONTRIBUTION-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-52-CONTRIBUTION-COHERENCE.md`.
+
 ### Checkpoint 51 — garanties Sport 50 propagées aux consommateurs restants (branche vibe/active-consumers-51-ef47ff)
 - **MultisportProgress.byDiscipline** (mono-discipline) : durée ADMISSIBLE au lieu du temps écoulé brut — 60 min écoulées dont 20 de pauses avec 40 mesurées comptent 40 min ; sorties REJECTED exclues des faits (consultables, aucune tendance) ; PAR_DEFAULT rétrocompatible ; phases multisport distinctes (correction d'une phase sans toucher les autres).
 - **CoachRecovery.review** : contre-épreuve — sortie d'endurance REJECTED = pas une exposition démontrée (reprise non créditée) ; activités prouvées par séries (musculation, phases multisport) intactes ; sorties admises et historiques restent légitimes.
