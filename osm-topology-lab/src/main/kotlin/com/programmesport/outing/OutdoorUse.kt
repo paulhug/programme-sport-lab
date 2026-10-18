@@ -1,5 +1,6 @@
 package com.programmesport.outing
 
+import com.programmesport.GeoCause
 import com.programmesport.GeoPoint
 import com.programmesport.ItineraryHold
 import com.programmesport.OutingFigures
@@ -119,6 +120,7 @@ object OutdoorUse {
         OutingFigures.Figure(
             OutingFigures.Kind.NOT_CALCULABLE, null,
             "Ce plan n'a pas de durée. Aucune allure de plat n'est appliquée.",
+            listOf(GeoCause.PACE_OR_SPEED_ABSENT),
         ),
     )
 
@@ -309,13 +311,13 @@ object OutdoorUse {
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
+}
 
-    /** Dénivelé déjà calculable par [RouteMath.ascent]. Un profil incomplet reste absent. */
-    private fun RunningRoute.withAscentFromProfile(): RunningRoute {
-        if (ascentM != null) return this
-        val legs = segments.filter { it.size >= 2 }.ifEmpty { listOf(points) }
-        val gains = legs.map { RouteMath.ascent(it) }
-        if (gains.isEmpty() || gains.any { it == null }) return this
-        return copy(ascentM = gains.sumOf { it!! })
-    }
+/** Dénivelé déjà calculable par [RouteMath.ascent]. Un profil incomplet reste absent. */
+internal fun RunningRoute.withAscentFromProfile(): RunningRoute {
+    if (ascentM != null) return this
+    val legs = segments.filter { it.size >= 2 }.ifEmpty { listOf(points) }
+    val gains = legs.map { RouteMath.ascent(it) }
+    if (gains.isEmpty() || gains.any { it == null }) return this
+    return copy(ascentM = gains.sumOf { it!! })
 }

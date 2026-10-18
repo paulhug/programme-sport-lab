@@ -211,6 +211,22 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 - Le résultat n'est pas une activité réalisée. L'export d'une sortie faite reste `RecordedGpx.write`. `GpxSalvage` reconstruit un GPX minimal et perd ces marqueurs : ne pas l'utiliser pour réassembler un lot.
 - Plafond du modèle : 1 à 64 segments. Au-delà, refus avant l'export. Ce n'est pas une limite d'appareil.
 
+## 20. v9, ajout du 18 octobre 2026 — causes typées
+
+`CONTRACT_VERSION` reste **9**. Le §19 ajoutait `exportLong`. Ce paragraphe ajoute `geoRoute`, sans faire monter la constante.
+
+`OutdoorFacade.geoRoute(route, request?, offline?, cancel)` → `Outcome<GeoFidelity.RouteReading>`. Même lecture : `GeoFidelity.route`.
+
+- L'Experience lit `GeoCause`, `display`, `reliable`, `source`, `canDisplay`, `deadlineAllowed`, `reliefUsable`, `segmentsContinuous`, `offlineMapReady`. Elle n'analyse pas `textFr` ni les notes du moteur. `plainFr` n'est qu'un secours.
+- `UNKNOWN` : `amount` est null. Ce n'est jamais zéro.
+- `deadlineAllowed` n'est vrai que si la durée est une estimation justifiée. Une durée vélo ou « hors relief » s'affiche comme approximative et n'autorise pas « partez avant ».
+- `offlineMapReady` est `OfflinePreparation.Report.announceMapReady`. Un tracé sur l'appareil n'est pas une carte lue.
+- `GeoFidelity.stages` : `arriveUtcMillis` est null tant que l'heure n'est pas justifiée, même si le roadbook a enchaîné une heure.
+- `GeoFidelity.weighing` : `guaranteedSafe` est faux, `recommended` est null, l'ordre n'est pas un choix. `RELIEF_NOT_COMPARABLE` si une variante n'a pas de dénivelé.
+- Sans `request`, la durée déjà portée par le tracé n'est pas recalculée. Avec `request`, `RouteDuration` tourne sur une copie.
+- Le journal, `RecordedGpx` et le GPS ne sont pas cette lecture.
+
+
 
 
 

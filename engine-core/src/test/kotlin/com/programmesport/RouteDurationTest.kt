@@ -70,4 +70,25 @@ class RouteDurationTest {
         assertNull(r.durationEstimateSeconds)
         assertTrue(r.notes.single().contains("discontinu"))
     }
+
+    @Test fun missingReferenceIsNotDescribedAsAPaceMarker() {
+        val run = RouteDuration.apply(
+            route(TravelMode.RUN, 0.0).copy(mode = RunMode.EASY),
+            RouteRequest(p, mode = RunMode.EASY, travel = TravelMode.RUN),
+        )
+        assertNull(run.durationEstimateSeconds)
+        assertTrue(run.notes.single().contains("aucune allure"))
+        assertFalse(run.notes.single().startsWith("Repère"))
+        val bike = RouteDuration.apply(
+            route(TravelMode.BIKE, 0.0).copy(mode = RunMode.ROAD),
+            RouteRequest(p, mode = RunMode.ROAD, travel = TravelMode.BIKE),
+        )
+        assertNull(bike.durationEstimateSeconds)
+        assertTrue(bike.notes.single().contains("aucune vitesse"))
+        assertFalse(bike.notes.single().startsWith("Repère"))
+        val decision = RouteDuration.decide(route(TravelMode.RUN, 4588.0).copy(mode = RunMode.EASY), RouteRequest(p, mode = RunMode.EASY, travel = TravelMode.RUN, paceSecondsPerKm = 360))
+        assertNull(decision.seconds)
+        assertTrue(GeoCause.SLOPE_TOO_STEEP in decision.causes)
+        assertFalse(0 in listOfNotNull(decision.seconds))
+    }
 }
