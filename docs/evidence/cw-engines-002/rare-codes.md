@@ -48,10 +48,7 @@ Conséquence : ce lot n'étend aucune API.
 2. **Cohérence, corrigé (`12fb5cc`).** « Sans matériel » + tractions dans l'historique : la séance était refusée (BODYWEIGHT_ONLY_CONFLICT sur scap_pull) alors qu'une séance au poids du corps est faisable.
    - Cause : seul le bloc MAIN était filtré.
    - Correctif : en mode sans matériel, toutes les étapes passent le filtre.
-3. **Sécurité, NON corrigé (décision requise).** Unité de la VMA : RunTrainingZones lit `ShuttleBenchmark.speed` (km/h) comme des m/s, et le Cooper `d × 105 / 12 000` donne 22,75 m/s pour 2600 m.
-   - Le moteur prescrit du fractionné à 87–99 s/km (Léger palier 6) et 42–48 s/km (Cooper 2600 m).
-   - Reproduction : `CwEngines002VmaUnitsDefectTest` (@Ignore, rouge si activé).
-   - Corriger déplacerait 160 scénarios golden et l'attente de RunTrainingZonesTest ; le golden ne doit être ni réenregistré ni assoupli.
-   - Absent des branches `main` des deux dépôts.
+3. **Sécurité, corrigé sur `grokbot3/cw-engines-002-vma-units` (`93669d6`).** Unité de la VMA (Léger lu en m/s, Cooper ×105/12 000).
+   - Voir `golden-vma-units.md`.
 
 Le golden est inchangé : 2314 scénarios, mêmes corrections a/b/c/d/f, mêmes comptes.

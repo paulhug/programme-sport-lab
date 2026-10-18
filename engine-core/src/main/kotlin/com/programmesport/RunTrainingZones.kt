@@ -9,8 +9,14 @@ import kotlin.math.roundToInt
  * - Il n'invente aucune VMA : sans test Luc Léger ou Cooper valide et daté, `fromTest` rend
  *   null avec la raison ; aucune valeur par défaut, aucun « 60 % de la vitesse max supposée ».
  * - Il n'extrapole pas : la VMA vient du protocole réel (vitesse du dernier palier complet
- *   pour Luc Léger ; distance Cooper ÷ 12 min, coefficient d'Astrand pour la VMA estimée —
- *   dit comme ESTIMATION avec sa limite, jamais comme une mesure).
+ *   pour Luc Léger ; pour le Cooper, VO2max estimée puis convertie en vitesse — dit comme
+ *   ESTIMATION avec sa limite, jamais comme une mesure).
+ *
+ * ## Unités (CW-ENGINES-002, défaut corrigé)
+ * `VmaReference.vmaMs` est en m/s. `ShuttleBenchmark.speed` rend des km/h (protocole Léger) :
+ * la conversion km/h → m/s est explicite ([KMH_PER_MS]). Auparavant la vitesse du palier était
+ * lue comme des m/s (palier 6 = « 11 m/s ») et le Cooper donnait `d × 105 / 12 000` m/s
+ * (22,75 m/s pour 2600 m), d'où des allures de 42 à 99 s/km.
  * - Il ne convertit pas une discipline en une autre et ne touche pas aux zones FC (données
  *   capteur : Work).
  *
@@ -24,6 +30,24 @@ object RunTrainingZones {
 
     /** Fenêtre de validité du test servant de référence (28 j, même règle que le spécifique course). */
     const val WINDOW_DAYS = 28
+
+    /** 1 m/s = 3,6 km/h. */
+    const val KMH_PER_MS = 3.6
+
+    /**
+     * Cooper (1968) : VO2max (ml/kg/min) = (distance en 12 min, m − 504,9) / 44,73.
+     * Cooper K.H., « A means of assessing maximal oxygen intake. Correlation between field
+     * and treadmill testing », JAMA 203(3):201–204, 1968.
+     */
+    const val COOPER_INTERCEPT_M = 504.9
+    const val COOPER_SLOPE_M_PER_ML = 44.73
+
+    /**
+     * Coût énergétique de la course sur piste, 8 à 25 km/h : VO2 (ml/kg/min) ≈ 3,5 × vitesse
+     * (km/h). Léger L., Mercier D., « Gross energy cost of horizontal treadmill and track
+     * running », Sports Medicine 1:270–277, 1984 (doi:10.2165/00007256-198401040-00003).
+     */
+    const val TRACK_VO2_PER_KMH = 3.5
 
     enum class ZoneKind(val label: String, val lowFraction: Double, val highFraction: Double) {
         ENDURANCE("Endurance fondamentale", 0.60, 0.72),
@@ -75,22 +99,29 @@ object RunTrainingZones {
      */
     fun fromShuttle(stage: Int, shuttle: Int, at: Long): VmaReference? {
         if (stage <= 0) return null
-        val speed = ShuttleBenchmark.speed(stage) // m/s du palier (8,0 + 0,5 × palier)
+        // km/h du palier : 8,0 + 0,5 × palier (Léger L., Mercier D., Gadoury C., Lambert J.,
+        // « The multistage 20 metre shuttle run test for aerobic fitness », J Sports Sci
+        // 6(2):93–101, 1988, doi:10.1080/02640418808729800).
+        val speedKmh = ShuttleBenchmark.speed(stage)
         // Le palier n'est réussi que si sa dernière navette est annoncée complète : 0/0 = aucun.
         if (shuttle <= 0) return null
         if (shuttle > ShuttleBenchmark.count(stage)) return null
-        return VmaReference(speed, at, "Luc Léger : palier $stage, navette $shuttle (${speed} m/s du palier)", estimated = false)
+        return VmaReference(speedKmh / KMH_PER_MS, at, "Luc Léger : palier $stage, navette $shuttle (${speedKmh} km/h du palier)", estimated = false)
     }
 
     /**
      * VMA depuis un test Cooper valide : distance maximale courue en 12 minutes.
-     * VMA estimée par la relation d'Astrand (distance × 105, en m/s pour 12 min) — ESTIMATION
-     * dite comme telle, jamais une mesure directe.
+     * VMA estimée : VO2max de Cooper (1968), puis vitesse de même coût sur piste
+     * (Léger & Mercier 1984, VO2 ≈ 3,5 × km/h) — ESTIMATION dite comme telle, jamais une
+     * mesure directe. DÉCISION À CONFIRMER : l'ancienne formule citait une « relation
+     * d'Astrand ×105 » non retrouvée et dimensionnellement fausse ; la chaîne Cooper →
+     * VO2max → VMA ci-dessus est la référence standard publiée.
      */
     fun fromCooper(distanceM: Double, at: Long): VmaReference? {
-        if (!distanceM.isFinite() || distanceM <= 0) return null
-        val vma = distanceM * 105.0 / 12_000.0
-        return VmaReference(vma, at, "Cooper : ${number(distanceM)} m en 12 min ; VMA estimée (relation d'Astrand, ×105)", estimated = true)
+        if (!distanceM.isFinite() || distanceM <= COOPER_INTERCEPT_M) return null
+        val vo2max = (distanceM - COOPER_INTERCEPT_M) / COOPER_SLOPE_M_PER_ML
+        val vmaKmh = vo2max / TRACK_VO2_PER_KMH
+        return VmaReference(vmaKmh / KMH_PER_MS, at, "Cooper : ${number(distanceM)} m en 12 min ; VMA estimée (Cooper 1968 puis Léger & Mercier 1984)", estimated = true)
     }
 
     /**

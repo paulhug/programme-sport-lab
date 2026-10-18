@@ -1,0 +1,632 @@
+scénarios=2314 modifiés=160 inchangés=2154
+lignes modifiées : unité du palier=342, allures=126
+vérification : toutes les allures expliquées par la même zone avec VMA 11.0 (lue m/s, avant) puis 3.0556 m/s (après) ; aucun autre écart : OUI
+
+=== propose/history/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/history/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/history/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/history/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/history/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/history/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/history/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/history/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/history/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/history/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/hyrox-goal/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/hyrox-goal/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/hyrox-goal/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/hyrox-goal/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/hyrox-goal/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/hyrox-goal/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/hyrox-goal/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/hyrox-goal/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/hyrox-goal/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/hyrox-goal/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/knee-pain/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/knee-pain/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/no-equipment/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/no-equipment/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/no-equipment/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-equipment/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-equipment/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/no-equipment/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/no-equipment/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/no-equipment/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/no-equipment/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-equipment/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-pace/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/no-pace/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/no-pace/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-pace/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-pace/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/no-pace/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/no-pace/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/no-pace/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/no-pace/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/no-pace/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/settings-budget/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/settings-budget/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/settings-budget/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/settings-budget/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/settings-budget/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/settings-budget/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/settings-budget/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/settings-budget/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/settings-budget/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/settings-budget/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/short-run-base/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/short-run-base/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/short-run-base/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/short-run-base/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/short-run-base/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/short-run-base/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/short-run-base/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/short-run-base/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/short-run-base/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/short-run-base/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/shoulder-pain/run-LONG_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/shoulder-pain/run-LONG_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/shoulder-pain/run-SHORT_INTERVALS-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/shoulder-pain/run-SHORT_INTERVALS-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/shoulder-pain/run-TEMPO-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/shoulder-pain/run-TEMPO-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== propose/shoulder-pain/run-THRESHOLD-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== propose/shoulder-pain/run-THRESHOLD-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== propose/shoulder-pain/run-VMA-30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== propose/shoulder-pain/run-VMA-60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : A| « m/s du palier » → « km/h du palier »
+  unité  : R| « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/history/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/history/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/history/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/history/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/history/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/history/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/history/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/history/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/history/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/history/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/hyrox-goal/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/hyrox-goal/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/hyrox-goal/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/hyrox-goal/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/hyrox-goal/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/hyrox-goal/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/hyrox-goal/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/hyrox-goal/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/hyrox-goal/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/hyrox-goal/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/knee-pain/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/knee-pain/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+=== run/no-equipment/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-equipment/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-equipment/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-equipment/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-equipment/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/no-equipment/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/no-equipment/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-equipment/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-equipment/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-equipment/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-pace/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-pace/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-pace/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-pace/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-pace/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/no-pace/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/no-pace/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-pace/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/no-pace/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/no-pace/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/settings-budget/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/settings-budget/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/settings-budget/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/settings-budget/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/settings-budget/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/settings-budget/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/settings-budget/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/settings-budget/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/settings-budget/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/settings-budget/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/short-run-base/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/short-run-base/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/short-run-base/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/short-run-base/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/short-run-base/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/short-run-base/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/short-run-base/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/short-run-base/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/short-run-base/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/short-run-base/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/shoulder-pain/LONG_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/shoulder-pain/LONG_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/shoulder-pain/SHORT_INTERVALS/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/shoulder-pain/SHORT_INTERVALS/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/shoulder-pain/TEMPO/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/shoulder-pain/TEMPO/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| TEMPO     avant 111–126 s/km → après 399–455 s/km
+=== run/shoulder-pain/THRESHOLD/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/shoulder-pain/THRESHOLD/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| SEUIL     avant 99–111 s/km → après 356–399 s/km
+=== run/shoulder-pain/VMA/30
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km
+=== run/shoulder-pain/VMA/60
+  unité  : N| « m/s du palier » → « km/h du palier »
+  unité  : PR « m/s du palier » → « km/h du palier »
+  S| VMA       avant 87–99 s/km → après 312–356 s/km

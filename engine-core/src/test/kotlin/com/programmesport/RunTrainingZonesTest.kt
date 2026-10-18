@@ -49,19 +49,28 @@ class RunTrainingZonesTest {
     fun `vma depuis luc leger - vitesse du palier, mesure (pas estimation)`() {
         val ref = RunTrainingZones.fromShuttle(8, 1, now - day)
         assertNotNull(ref)
-        assertEquals(ShuttleBenchmark.speed(8), ref!!.vmaMs, 1e-9)
+        // CW-ENGINES-002 : ShuttleBenchmark.speed rend des km/h (8 + 0,5 × palier, Léger et al.
+        // 1988) ; la VMA est stockée en m/s. L'ancienne attente comparait des km/h à des m/s.
+        assertEquals(ShuttleBenchmark.speed(8) / 3.6, ref!!.vmaMs, 1e-9)
+        assertEquals(ShuttleBenchmark.speed(8), ref.vmaKmh, 1e-9)
         assertFalse("palier complet = mesure, pas estimation", ref.estimated)
         assertTrue(ref.basis.contains("palier 8"))
     }
 
     @Test
-    fun `vma depuis cooper - relation d Astrand, ESTIMATION dite`() {
+    fun `vma depuis cooper - Cooper 1968 puis Leger et Mercier 1984, ESTIMATION dite`() {
         val ref = RunTrainingZones.fromCooper(2800.0, now - day)
         assertNotNull(ref)
-        assertEquals(2800.0 * 105.0 / 12_000.0, ref!!.vmaMs, 1e-9)
+        // CW-ENGINES-002 : l'ancienne attente (2800 × 105 / 12 000 = 24,5 « m/s ») recopiait un
+        // défaut d'unité. Référence publiée : VO2max = (d − 504,9) / 44,73 (Cooper, JAMA 1968) ;
+        // VMA (km/h) = VO2max / 3,5 (Léger & Mercier, Sports Med 1984) ; m/s = km/h / 3,6.
+        val vo2max = (2800.0 - 504.9) / 44.73
+        assertEquals(vo2max / 3.5 / 3.6, ref!!.vmaMs, 1e-9)
+        assertTrue("ordre de la vitesse moyenne tenue 12 min", ref.vmaMs in (2800.0 / 720.0)..(2800.0 / 720.0 * 1.2))
         assertTrue("le Cooper est une estimation dite", ref.estimated)
         assertTrue(ref.basis.contains("estim\u00e9e"))
-        assertTrue(ref.basis.contains("Astrand"))
+        assertTrue(ref.basis.contains("Cooper 1968"))
+        assertNull("distance sous l'ordonnée à l'origine de Cooper : aucune VMA", RunTrainingZones.fromCooper(500.0, now - day))
     }
 
     @Test
@@ -79,13 +88,13 @@ class RunTrainingZonesTest {
 
     @Test
     fun `fenetres d allure - ordre correct, conversions tapis coherentes`() {
-        val ref = RunTrainingZones.fromShuttle(8, 1, now - day)!! // 12.0 m/s
+        val ref = RunTrainingZones.fromShuttle(8, 1, now - day)!! // 12,0 km/h
         val endurance = RunTrainingZones.paceWindow(ref, RunTrainingZones.ZoneKind.ENDURANCE)!!
         val vma = RunTrainingZones.paceWindow(ref, RunTrainingZones.ZoneKind.VMA)!!
         // L'endurance est plus lente (s/km plus grand) que la VMA.
         assertTrue(endurance.slowestSecondsPerKm > vma.fastestSecondsPerKm)
         // Conversion : allure s/km ↔ km/h cohérente.
-        assertEquals(12.0 * 3.6, ref.vmaKmh, 0.01)
+        assertEquals(12.0, ref.vmaKmh, 0.01)
         assertEquals(4.0, RunTrainingZones.kmh(900), 1e-9) // 900 s/km = 4 km/h
         assertEquals(900, RunTrainingZones.secondsPerKm(4.0))
         assertNull("km/h invalide : null", RunTrainingZones.secondsPerKm(0.0))
