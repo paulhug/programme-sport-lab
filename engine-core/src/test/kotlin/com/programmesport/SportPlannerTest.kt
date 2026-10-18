@@ -223,6 +223,30 @@ class SportPlannerTest {
         assertTrue(i.sessions.isEmpty())
     }
 
+    // — 10b. SPORT 54 : une séance de 45 min ne chevauche JAMAIS un engagement adjacent —
+    @Test
+    fun `forty five minute session never overlaps an adjacent engagement`() {
+        // Engagement mercredi 17:00-18:30 ; fenêtre 15:00-23:00 ; budget 45 min.
+        // Un créneau démarrant à 16:30 ne peut plus accueillir 45 min (chevauchement
+        // à 17:00) : la séance est placée ailleurs ou réduite, JAMAIS chevauchante.
+        val club = engagement("club", "Club", "strength", DayOfWeek.WEDNESDAY, 17 * 60, 90)
+        val plan = SportPlanner.plan(pack, input(), listOf(club), now, 7)
+        plan.proposals.forEach { p ->
+            val start = p.slot.dayAt + p.slot.startMinute * 60_000L
+            val clubDay = localDay(DayOfWeek.WEDNESDAY)
+            val clubStart = clubDay + 17 * 60 * 60_000L
+            val clubEnd = clubStart + 90 * 60_000L
+            val end = start + p.proposal.plan!!.estimatedMinutes * 60_000L
+            val overlapsWednesday = Instant.ofEpochMilli(p.slot.dayAt).atZone(zone).toLocalDate().dayOfWeek == DayOfWeek.WEDNESDAY
+            if (overlapsWednesday) {
+                assertFalse(
+                    "s\u00e9ance de ${p.proposal.plan!!.estimatedMinutes} min \u00e0 ${p.slot.startMinute} min chevauche le club : $start-$end vs $clubStart-$clubEnd",
+                    start < clubEnd && clubStart < end,
+                )
+            }
+        }
+    }
+
     // — 10. Conservation : les exceptions persistent sur l'engagement, le recalcul est stable —
     @Test
     fun `recalculation is deterministic and keeps engagement information`() {

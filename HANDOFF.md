@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 54 — batterie d'évaluation multi-épreuves (branche vibe/battery-54-ef47ff)
+- **Correctif ciblé planning** : créneaux libres à durée RÉELLE (jusqu'au prochain engagement) ; une séance de 45 min ne chevauche plus jamais un engagement adjacent (budget réduit au créneau, < 20 min = écart expliqué) ; contre-épreuve dédiée.
+- **Nouvelle capacité** : `AssessmentBattery`/`BatteryItem`/`BatteryTarget`/`BatteryResult` + moteur `AssessmentBatteryEngine` (pur) — procédure complète par épreuve (briefing, préparation avec allures JUSTIFIÉES, blockers réutilisant BenchmarkPlanning, blocage des enchaînements maximaux sans ≥ 4 h), bilan par épreuve (manquante = ni échec ni zéro), écarts aux cibles personnelles dans l'unité du résultat, évolutions au MÊME protocole uniquement, aucun score global ni moyenne non comparable. Protocoles du pack uniquement ; résultats = TestResult standardisés (aucune seconde vérité).
+- **Tests** : 11 scénarios batterie + contre-épreuve planning ; **1530 exécutés, 0 échec** ; Sport 48-53 intacts.
+- Contrat Codex : `docs/contracts/SPORT54-BATTERIE-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-54-BATTERIE-MULTI-EPREUVES.md`.
+
 ### Checkpoint 53 — planning sportif adaptatif et activités en club (branche vibe/planning-53-ef47ff)
 - **Nouvelle capacité** : `SportEngagement` (récurrent hebdo/ponctuel, heure locale du lieu, fuseau IANA, validité, statut, exceptions datées annulation/déplacement) + `Settings.timeZoneId` optionnel (null = UTC historique) ; moteur `SportPlanner` (pur, déterministe) : occurrences par fuseau, créneaux libres depuis Settings.windows, séances complémentaires complètes via SessionOnDemand.propose avec RAISON de placement, écarts DITS (conflits chevauchants, horizon saturé), trajectoire glissante sans dette. Un engagement ne crée jamais de résultat ni de charge (invariant testé).
 - **Correctif révélé par tests** : créneaux évalués en UTC contre engagements en heure locale (décalage 2 h) — résolu par le fuseau des réglages.

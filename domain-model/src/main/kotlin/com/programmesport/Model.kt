@@ -449,6 +449,68 @@ data class Activity(
 enum class ActivityState { PLANNED, COMPLETED, CANCELLED }
 
 /**
+ * SPORT 54 — BATTERIE D'ÉVALUATION MULTI-ÉPREUVES.
+ *
+ * Une batterie regroupe plusieurs épreuves standardisées DU PACK (protocoles
+ * existants uniquement — Luc Léger, Cooper, courses chrono, tractions, pompes,
+ * dips, suspension, gainage : jamais un protocole inventé ni des règles
+ * officielles fabriquées). Chaque épreuve conserve son protocole, sa date, ses
+ * conditions et sa provenance. Une batterie interrompue reste PARTIELLE :
+ * les épreuves non effectuées ne deviennent NI échecs NI résultats nuls.
+ */
+@Serializable
+data class AssessmentBattery(
+    val id: String,
+    val name: String,
+    /** Épreuves dans l'ordre choisi par l'utilisateur. */
+    val items: List<BatteryItem>,
+    /** État de vie : une batterie interrompue reste PARTIAL, jamais transformée. */
+    val status: Status = Status.PLANNED,
+    val createdAt: Long,
+    /** Cibles personnelles distinctes de tout barème institutionnel. */
+    val personalTargets: Map<String, BatteryTarget> = emptyMap(),
+) {
+    @Serializable
+    enum class Status { PLANNED, IN_PROGRESS, COMPLETED, PARTIAL, ABANDONED }
+}
+
+/** Une épreuve de la batterie : protocole réel du pack, ordre, récupération. */
+@Serializable
+data class BatteryItem(
+    val id: String,
+    /** Protocole du pack (TestProtocol.id) — aucun protocole inventé. */
+    val protocolId: String,
+    /** Position dans la batterie (1 = première). */
+    val order: Int,
+    /** Récupération prévue AVANT cette épreuve, en minutes. */
+    val restMinutesBefore: Int = 0,
+    /** Cible personnelle facultative pour cette épreuve. */
+    val target: BatteryTarget? = null,
+)
+
+/** Cible personnelle : une valeur, son unité, la direction (plus/moins est mieux). */
+@Serializable
+data class BatteryTarget(
+    val protocolId: String,
+    /** Valeur visée, dans l'unité du protocole. */
+    val value: Double,
+    /** null = l'orientation du protocole s'applique ; sinon choix explicite. */
+    val lowerIsBetter: Boolean? = null,
+)
+
+/** Résultat d'UNE épreuve de batterie : protocole, date, conditions, provenance. */
+@Serializable
+data class BatteryResult(
+    val batteryId: String,
+    val itemId: String,
+    val protocolId: String,
+    /** Résultat standardisé validé (BenchmarkReducer) — jamais inventé. */
+    val result: TestResult,
+    /** Null si l'épreuve n'a pas été effectuée (batterie partielle). */
+    val attemptedAt: Long? = null,
+)
+
+/**
  * SPORT 53 — ENGAGEMENT SPORTIF RÉCURRENT OU PONCTUEL (planning vivant).
  *
  * Un engagement est une CONTRAINTE DE PLANIFICATION, jamais une activité

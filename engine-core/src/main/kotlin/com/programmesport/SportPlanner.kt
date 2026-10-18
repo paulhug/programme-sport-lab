@@ -156,14 +156,29 @@ object SportPlanner {
             val fromMin = parseHm(windows[0])
             val toMin = parseHm(windows.last())
             if (fromMin == null || toMin == null || toMin <= fromMin) continue
-            // Créneaux libres par pas de 30 min, d'au moins 30 minutes.
+            // SPORT 54 — créneaux libres à durée RéELLE : chaque créneau porte
+            // le temps réellement disponible jusqu'au prochain engagement (ou la
+            // fin de la fenêtre). Le placement exige que la séance TIENNE
+            // entièrement : une séance de 45 min ne peut jamais chevaucher un
+            // engagement adjacent — le défaut des créneaux fixes de 30 min est
+            // corrigé. Pas de démarrage de 15 min pour éviter les découpages
+            // inutiles ; frontière de jour respectée (la fenêtre reste le jour
+            // local, les engagements absolus chevauchants sont déjà écartés).
             var minute = fromMin
             while (minute + 30 <= toMin) {
                 val slotStart = dayStartMs + minute * 60_000L
-                val overlaps = allBusy.any { (start, mins) ->
-                    slotStart < start + mins * 60_000L && start < slotStart + 30 * 60_000L
+                val overlapsStart = allBusy.any { (start, mins) ->
+                    slotStart < start + mins * 60_000L && start <= slotStart
                 }
-                if (!overlaps) freeSlots += FreeSlot(dayStartMs, minute, 30)
+                if (!overlapsStart) {
+                    // Durée libre réelle : jusqu'au prochain engagement qui
+                    // commence APRÈS le créneau, ou la fin de la fenêtre.
+                    val nextBusyStart = allBusy.filter { (start, _) -> start > slotStart }
+                        .minOfOrNull { it.first }
+                    val freeMs = (nextBusyStart ?: (dayStartMs + toMin * 60_000L)) - slotStart
+                    val freeMinutes = (freeMs / 60_000L).toInt()
+                    if (freeMinutes >= 30) freeSlots += FreeSlot(dayStartMs, minute, freeMinutes)
+                }
                 minute += 30
             }
         }
@@ -197,7 +212,17 @@ object SportPlanner {
                 discarded += "Objectif ${goal.name} : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagement ou élargissez les fenêtres."
                 continue
             }
-            val minutes = budgetFor(goal, input)
+            var minutes = budgetFor(goal, input)
+            // SPORT 54 : la séance doit TENIR dans le créneau — sinon le budget
+            // est réduit au créneau disponible (jamais de chevauchement), et la
+            // raison le dit ; sans créneau suffisant, l'écart est explicité.
+            if (minutes > slot.minutes) {
+                minutes = slot.minutes
+                if (minutes < 20) {
+                    discarded += "Objectif ${goal.name} : le seul créneau libre fait ${slot.minutes} min — trop court pour une séance complémentaire utile ; suspendez un engagement ou élargissez les fenêtres."
+                    continue
+                }
+            }
             val slotStartAt = slot.dayAt + slot.startMinute * 60_000L
             val request = SessionOnDemandRequest(
                 kind = kind, minutes = minutes, bodyweightOnly = false, gymSetup = false,
