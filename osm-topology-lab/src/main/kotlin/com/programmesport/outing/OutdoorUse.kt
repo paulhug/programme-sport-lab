@@ -68,6 +68,9 @@ object OutdoorUse {
         private val marks = ArrayList<OutingMark>()
         val phase: RecorderPhase get() = recorder.phase
 
+        /** Même lecture que la session Android : la trace déjà tenue, pas un second journal. */
+        fun summary(): RecordingSummary = recorder.summary()
+
         fun start(at: Instant) {
             recorder.start(at)
             mark(OutingMarkKind.START, at)
@@ -250,6 +253,19 @@ object OutdoorUse {
         RoadbookSheet.build(route, book, today)
 
     fun roadbookFollow(sheet: RoadbookSheet.Sheet): RoadbookFollow = RoadbookFollow(sheet)
+
+    /**
+     * Guidage, annonces et roadbook d'un tracé déjà tenu.
+     * Null si la fiche ou l'instantané ne correspondent pas. N'ouvre pas de journal.
+     */
+    fun follow(
+        route: RunningRoute,
+        sheet: RoadbookSheet.Sheet,
+        guidance: LiveGuidance.Snapshot? = null,
+        cues: CourseCues.Snapshot? = null,
+        roadbook: RoadbookFollow.Snapshot? = null,
+        options: LiveGuidance.Options = LiveGuidance.Options(),
+    ): OutdoorFollow? = OutdoorFollow.open(route, sheet, guidance, cues, roadbook, options)
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
