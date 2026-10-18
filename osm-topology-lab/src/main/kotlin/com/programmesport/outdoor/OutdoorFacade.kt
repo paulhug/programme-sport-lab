@@ -4,11 +4,14 @@ import com.programmesport.GpxImport
 import com.programmesport.MapBounds
 import com.programmesport.OfflineCoverage
 import com.programmesport.RouteFreshness
+import com.programmesport.RouteRequest
 import com.programmesport.RunningRoute
 import com.programmesport.multisport.GpxFormatAdapt
 import com.programmesport.multisport.Itinerary
 import com.programmesport.multisport.MultisportGpx
 import com.programmesport.offline.OfflineCorridor
+import com.programmesport.offline.OfflinePreparation
+import com.programmesport.outing.GeoFidelity
 import com.programmesport.pipeline.OutdoorPipeline
 import com.programmesport.place.GeoNamesIndex
 import com.programmesport.place.OsmAddressPack
@@ -83,6 +86,18 @@ object OutdoorFacade {
      * d'allègement mesurée. Le résultat relu n'est pas une activité réalisée. `CONTRACT_VERSION` reste 9.
      */
     fun exportLong(it: Itinerary, cancel: Cancellation = NEVER) = guarded(cancel) { GpxFormatAdapt.exchange(it) }
+
+    /**
+     * Causes typées d'une durée, d'un relief et d'une continuité déjà décidés.
+     * N'invente ni heure, ni altitude, ni sécurité. `CONTRACT_VERSION` reste 9.
+     * [request] nul : la durée déjà portée par le tracé est lue, elle n'est pas recalculée.
+     */
+    fun geoRoute(
+        route: RunningRoute,
+        request: RouteRequest? = null,
+        offline: OfflinePreparation.Report? = null,
+        cancel: Cancellation = NEVER,
+    ) = guarded(cancel) { GeoFidelity.route(route, request, offline) }
 
     /**
      * Recherche de lieux hors ligne d'abord : index installés (projetés par défaut : tas ≈ 0), IGN France facultatif

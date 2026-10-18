@@ -1,5 +1,6 @@
 package com.programmesport.outing
 
+import com.programmesport.GeoCause
 import com.programmesport.GeoPoint
 import com.programmesport.OfflineCoverage
 import com.programmesport.OutingFigures
@@ -311,34 +312,56 @@ object RoadbookSheet {
     private data class Relief(val ascentM: Double, val descentM: Double, val qualified: Boolean, val known: Boolean, val ascent: OutingFigures.Figure, val descent: OutingFigures.Figure)
 
     private fun relief(profile: RouteProfile, from: Snap, to: Snap, distance: Double?): Relief {
-        val emptyAscent = OutingFigures.Figure(OutingFigures.Kind.NOT_CALCULABLE, null, "Dénivelé non calculé sur ce tronçon.")
-        val emptyDescent = OutingFigures.Figure(OutingFigures.Kind.NOT_CALCULABLE, null, "Dénivelé négatif non calculé sur ce tronçon.")
+        val emptyAscent = OutingFigures.Figure(
+            OutingFigures.Kind.NOT_CALCULABLE, null, "Dénivelé non calculé sur ce tronçon.",
+            listOf(GeoCause.ELEVATION_UNKNOWN),
+        )
+        val emptyDescent = OutingFigures.Figure(
+            OutingFigures.Kind.NOT_CALCULABLE, null, "Dénivelé négatif non calculé sur ce tronçon.",
+            listOf(GeoCause.ELEVATION_UNKNOWN),
+        )
         val none = Relief(0.0, 0.0, false, false, emptyAscent, emptyDescent)
         if (distance == null) return none
         val samples = profile.legs.flatMap { it.samples }.filter { it.distanceM + 1e-6 >= from.alongM!! && it.distanceM <= to.alongM!! + 1e-6 }
         if (samples.size < 2) return none
         val gap = samples.zipWithNext().maxOf { (a, b) -> b.distanceM - a.distanceM }
         val (up, down) = RouteProfile.hysteresis(samples.map { it.elevationM })
-        val (kind, text) = when {
-            gap > OutingFigures.BROKEN_M -> OutingFigures.Kind.UNCERTAIN to
-                "Altitudes séparées de ${gap.toInt()} m. Le total n'est pas le relief du chemin."
-            gap > OutingFigures.LOOSE_M -> OutingFigures.Kind.UNCERTAIN to
-                "Altitudes espacées de ${gap.toInt()} m. Total utilisable, pas une estimation serrée."
-            else -> OutingFigures.Kind.JUSTIFIED_ESTIMATE to
-                "Hystérésis de 3 m sur les altitudes reçues. Ce n'est pas un levé du sentier."
+        val (kind, text, cause) = when {
+            gap > OutingFigures.BROKEN_M -> Triple(
+                OutingFigures.Kind.UNCERTAIN,
+                "Altitudes séparées de ${gap.toInt()} m. Le total n'est pas le relief du chemin.",
+                GeoCause.GAP_OR_DISCONTINUITY,
+            )
+            gap > OutingFigures.LOOSE_M -> Triple(
+                OutingFigures.Kind.UNCERTAIN,
+                "Altitudes espacées de ${gap.toInt()} m. Total utilisable, pas une estimation serrée.",
+                GeoCause.GEOMETRY_INSUFFICIENT,
+            )
+            else -> Triple(
+                OutingFigures.Kind.JUSTIFIED_ESTIMATE,
+                "Hystérésis de 3 m sur les altitudes reçues. Ce n'est pas un levé du sentier.",
+                null,
+            )
         }
+        val causes = listOfNotNull(cause)
         return Relief(
             up, down, kind == OutingFigures.Kind.JUSTIFIED_ESTIMATE, true,
-            OutingFigures.Figure(kind, up, "Dénivelé positif : $text"),
-            OutingFigures.Figure(kind, down, "Dénivelé négatif : $text La descente n'entre pas dans le temps."),
+            OutingFigures.Figure(kind, up, "Dénivelé positif : $text", causes),
+            OutingFigures.Figure(kind, down, "Dénivelé négatif : $text La descente n'entre pas dans le temps.", causes),
         )
     }
 
     private fun movingFigure(book: Roadbook, span: Span): OutingFigures.Figure {
         val effort = book.effort
         val distance = span.distance
-        if (distance == null) return OutingFigures.Figure(OutingFigures.Kind.NOT_CALCULABLE, null, "Distance absente : le temps n'est pas calculé.")
-        if (effort == null) return OutingFigures.Figure(OutingFigures.Kind.NOT_CALCULABLE, null, "Aucune allure déclarée.")
+        if (distance == null) return OutingFigures.Figure(
+            OutingFigures.Kind.NOT_CALCULABLE, null, "Distance absente : le temps n'est pas calculé.",
+            listOf(GeoCause.GAP_OR_DISCONTINUITY),
+        )
+        if (effort == null) return OutingFigures.Figure(
+            OutingFigures.Kind.NOT_CALCULABLE, null, "Aucune allure déclarée.",
+            listOf(GeoCause.PACE_OR_SPEED_ABSENT),
+        )
         if (!family(book.kind, effort.mode)) {
             val why = when {
                 book.kind == OutdoorKind.BIKE || book.kind == OutdoorKind.MTB ->
@@ -346,27 +369,38 @@ object RoadbookSheet {
                 effort.mode == TravelMode.BIKE -> "Une vitesse de vélo n'est pas une durée de marche."
                 else -> "Cette allure n'est pas celle de la sortie déclarée."
             }
-            return OutingFigures.Figure(OutingFigures.Kind.NOT_CALCULABLE, null, why)
+            return OutingFigures.Figure(
+                OutingFigures.Kind.NOT_CALCULABLE, null, why,
+                listOf(GeoCause.PACE_OR_SPEED_ABSENT),
+            )
         }
         val seconds = span.moving
         return when (effort.mode) {
             TravelMode.WALK -> if (seconds == null) OutingFigures.Figure(
                 OutingFigures.Kind.NOT_CALCULABLE, null,
                 "Allure déclarée sur le plat. Le relief de ce tronçon ne permet pas une durée de marche ou de montagne.",
+                span.relief.ascent.causes.ifEmpty { listOf(GeoCause.ELEVATION_UNKNOWN) },
             ) else OutingFigures.Figure(
                 OutingFigures.Kind.JUSTIFIED_ESTIMATE, seconds.toDouble(),
                 "Allure déclarée ${pace(effort.speedMps)}, plus 1 min par 10 m montés. Pauses, descente, terrain, météo et charge non modélisés.",
             )
-            TravelMode.BIKE -> OutingFigures.Figure(
-                OutingFigures.Kind.UNCERTAIN, seconds?.toDouble(),
+            TravelMode.BIKE -> if (seconds == null) OutingFigures.Figure(
+                OutingFigures.Kind.NOT_CALCULABLE, null,
                 "Vitesse vélo déclarée, hors relief. Ce n'est pas une durée de marche ni de montagne.",
+                listOf(GeoCause.RELIEF_EXCLUDED),
+            ) else OutingFigures.Figure(
+                OutingFigures.Kind.UNCERTAIN, seconds.toDouble(),
+                "Vitesse vélo déclarée, hors relief. Ce n'est pas une durée de marche ni de montagne.",
+                listOf(GeoCause.RELIEF_EXCLUDED, GeoCause.ARRIVAL_NOT_RELIABLE),
             )
             TravelMode.RUN -> if (seconds == null) OutingFigures.Figure(
                 OutingFigures.Kind.NOT_CALCULABLE, null,
                 "Allure de course déclarée. Elle ne démontre pas une durée dès que le relief compte, et la règle de marche n'est pas appliquée.",
+                listOf(if (span.relief.known) GeoCause.SLOPE_TOO_STEEP else GeoCause.ELEVATION_UNKNOWN),
             ) else OutingFigures.Figure(
                 OutingFigures.Kind.UNCERTAIN, seconds.toDouble(),
                 "Allure de course déclarée. Le relief de ce tronçon reste faible. La montée n'est pas modélisée comme une marche.",
+                listOf(GeoCause.RELIEF_EXCLUDED, GeoCause.ARRIVAL_NOT_RELIABLE),
             )
         }
     }
