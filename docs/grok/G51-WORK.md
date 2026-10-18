@@ -1,6 +1,6 @@
 # Raccord Work — variantes authentiques
 
-18 octobre 2026. Branche `grok/g51-variantes-authentiques`. Parent `15991d4e549403650baf6c1a1986e79d883cc64c` (G50, PR #12). Cette branche ne reclasse pas les natures et ne remplace pas G50.
+18 octobre 2026. Branche `grok/g51-variantes-authentiques`. Code `35b5ce962cfd44546bc757121f704a6254106b81`. Parent `15991d4e549403650baf6c1a1986e79d883cc64c` (G50, PR #12). Cette branche ne reclasse pas les natures et ne remplace pas G50.
 
 `OutdoorFacade` n'est pas modifié. `CONTRACT_VERSION` reste 9. Pas de second moteur. Pas d'appel réseau dans ce module. Pas d'APK.
 

@@ -2,7 +2,7 @@
 
 18 octobre 2026. Branche `grok/g51-variantes-authentiques`. Dépôt `paulhug/programme-sport-lab`.
 
-Parent : `15991d4e549403650baf6c1a1986e79d883cc64c` (G50). Ce SHA n'hérite d'aucun verdict et ne remplace pas G50, ni G47 `6b4558fb3452009b042eed250b8682d6d39f1955`, ni G48 `34ef9bac97463df57afb0164596f0a2a3ae6a68e`, ni G49 `fedf3ae7c0e6829b8ddfecf8a31e69c3900f35ba`.
+Parent : `15991d4e549403650baf6c1a1986e79d883cc64c` (G50). Code : `35b5ce962cfd44546bc757121f704a6254106b81`. Ce SHA n'hérite d'aucun verdict et ne remplace pas G50, ni G47 `6b4558fb3452009b042eed250b8682d6d39f1955`, ni G48 `34ef9bac97463df57afb0164596f0a2a3ae6a68e`, ni G49 `fedf3ae7c0e6829b8ddfecf8a31e69c3900f35ba`.
 
 ## Mission
 
