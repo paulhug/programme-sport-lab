@@ -10,7 +10,9 @@ import com.programmesport.RouteVariantSearch
 import com.programmesport.RunMode
 import com.programmesport.RunningRoute
 import com.programmesport.TravelMode
+import com.programmesport.nav.CourseCues
 import com.programmesport.nav.GuidanceMotion
+import com.programmesport.nav.LiveGuidance
 import com.programmesport.offline.OfflinePreparation
 import com.programmesport.offline.PmTiles
 import com.programmesport.offline.TilePackStore
@@ -212,6 +214,26 @@ object OutdoorUse {
         minMovingS: Long = 120,
         finished: Boolean = false,
     ): GuidanceMotion.Arrival = GuidanceMotion.arrival(remainingM, reading, plannedSpeedMps, minMovingM, minMovingS, finished)
+
+    /**
+     * Session d'annonces pour un guidage déjà ouvert. Ne relit pas le GPS et ne recalcule pas l'itinéraire.
+     * [resumed] est [CourseCues.snapshot], y compris après un processus tué.
+     * Sans cet instantané, un guidage déjà en pause ne redit pas le départ ni les manœuvres dépassées.
+     * Work appelle [CourseCues.start] seulement pour un guidage neuf, puis [CourseCues.hear] à chaque [LiveGuidance.Update].
+     */
+    fun guidanceCues(
+        guidance: LiveGuidance,
+        resumed: CourseCues.Snapshot? = null,
+        options: CourseCues.Options = CourseCues.Options(),
+    ): CourseCues {
+        val cues = CourseCues(guidance.maneuvers, options)
+        val snap = guidance.snapshot()
+        when {
+            resumed != null -> cues.restore(resumed)
+            snap.alongM != null && snap.state == LiveGuidance.State.PAUSED -> cues.continueFrom(snap.alongM)
+        }
+        return cues
+    }
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)

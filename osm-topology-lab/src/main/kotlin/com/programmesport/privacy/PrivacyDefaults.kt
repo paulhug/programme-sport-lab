@@ -1,5 +1,6 @@
 package com.programmesport.privacy
 
+import com.programmesport.nav.CourseCues
 import com.programmesport.nav.LiveGuidance
 import java.io.File
 import java.nio.file.Files
@@ -91,13 +92,19 @@ object LocationPolicy {
 class ResumeSnapshotStore(private val root: File, private val clock: () -> Instant = Instant::now, private val ttl: Duration = PrivacyDefaults.RESUME_TTL) {
     private val f get() = File(root, "resume.json")
 
-    @Synchronized fun save(s: LiveGuidance.Snapshot) {
+    @Synchronized fun save(s: LiveGuidance.Snapshot, cues: CourseCues.Snapshot? = null) {
         if (s.state == LiveGuidance.State.FINISHED) { clear(); return }
         root.mkdirs()
-        val json = buildJsonObject { put("v", 1); put("savedAt", clock().toEpochMilli()); put("routeKey", s.routeKey); s.alongM?.let { put("alongM", it) }
+        val json = buildJsonObject {
+            put("v", 1); put("savedAt", clock().toEpochMilli()); put("routeKey", s.routeKey); s.alongM?.let { put("alongM", it) }
             put("state", s.state.name); put("movingMs", s.movingMs); put("movingM", s.movingM); s.lastTimeMs?.let { put("lastTimeMs", it) }
             put("recoveredUnmeasuredM", s.recoveredUnmeasuredM); put("gapCount", s.gapCount)
-            put("reached", buildJsonArray { s.reachedWaypoints.sorted().forEach { add(JsonPrimitive(it)) } }) }
+            put("reached", buildJsonArray { s.reachedWaypoints.sorted().forEach { add(JsonPrimitive(it)) } })
+            if (cues != null) put("cues", buildJsonObject {
+                put("started", cues.started); put("stopped", cues.stopped); cues.alongM?.let { put("alongM", it) }
+                put("said", buildJsonArray { cues.said.sorted().forEach { add(JsonPrimitive(it)) } })
+            })
+        }
         com.programmesport.place.SafeFiles.writeAtomically(f, File(root, "resume.json.tmp")) { it.write(json.toString().toByteArray()) }
     }
 
@@ -115,6 +122,24 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
                 o["recoveredUnmeasuredM"]?.jsonPrimitive?.content?.toDouble() ?: 0.0,
                 o["gapCount"]?.jsonPrimitive?.content?.toInt() ?: 0)
         }.getOrElse { clear(); null }
+    }
+
+    /**
+     * Annonces déjà dites, dans le même fichier que l'instantané de guidage.
+     * Absent sur un ancien `resume.json`. Expiré en même temps que lui. Aucune coordonnée.
+     */
+    @Synchronized fun loadCues(): CourseCues.Snapshot? {
+        if (load() == null) return null
+        val o = runCatching { Json.parseToJsonElement(f.readText()).jsonObject }.getOrNull() ?: return null
+        val c = o["cues"]?.jsonObject ?: return null
+        return runCatching {
+            CourseCues.Snapshot(
+                c["started"]?.jsonPrimitive?.content?.toBoolean() ?: false,
+                c["stopped"]?.jsonPrimitive?.content?.toBoolean() ?: false,
+                c["said"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet(),
+                c["alongM"]?.jsonPrimitive?.content?.toDouble(),
+            )
+        }.getOrNull()
     }
     /** Fin de sortie (arrivée, abandon) : rien ne reste. */
     @Synchronized fun clear() { Files.deleteIfExists(f.toPath()); Files.deleteIfExists(File(root, "resume.json.tmp").toPath()) }
