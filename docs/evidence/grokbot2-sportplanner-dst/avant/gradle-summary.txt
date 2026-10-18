@@ -1,0 +1,18 @@
+> Task :engine-core:test FAILED
+SportPlannerDstTest > ambiguous 02h30 class on 2026-10-25 is not silently placed and is reported FAILED
+SportPlannerDstTest > move away from a transition day keeps the transition-day origin exact FAILED
+SportPlannerDstTest > club in another zone is planned on the user's real horizon across the date line FAILED
+SportPlannerDstTest > move onto a transition day lands at the declared local hour and keeps the origin FAILED
+SportPlannerDstTest > proposed session on a transition day starts at the displayed local hour FAILED
+SportPlannerDstTest > conflict between a Paris class and a New York class is detected on the autumn transition day FAILED
+SportPlannerDstTest > proposal never overlaps a class on a transition day FAILED
+SportPlannerDstTest > nonexistent 02h30 class on 2027-03-28 is not silently shifted and is reported FAILED
+SportPlannerDstTest > classes just before and just after the transition hour keep their declared local time FAILED
+SportPlannerDstTest > free slot duration is the real elapsed time when the window spans the transition FAILED
+SportPlannerDstTest > weekly 18h class stays at 18h around the autumn transition of 2026-10-25 FAILED
+SportPlannerDstTest > one-off 18h event on both transition days is at 18h local FAILED
+SportPlannerDstTest > same-day hour change on the spring transition day is at the declared local hour FAILED
+SportPlannerDstTest > weekly 18h class stays at 18h around the spring transition of 2027-03-28 FAILED
+SportPlannerDstTest > overlap check uses the effective moved occurrence not the vacated origin FAILED
+17 tests completed, 15 failed
+BUILD FAILED in 10s
