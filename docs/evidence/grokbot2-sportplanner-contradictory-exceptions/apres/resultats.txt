@@ -1,0 +1,30 @@
+Branche grokbot2/sportplanner-contradictory-exceptions (base 463ac5df + correction). Commande: ./gradlew --dependency-verification=strict --rerun-tasks :engine-core:test :domain-model:test :content:test (JDK 17, 2026-10-19 01:34 CEST)
+com.programmesport.SportPlannerContradictoryExceptionsTest 9 fail 0 err 0
+PASS C6b move target on the skipped spring-forward hour competing with another move | 
+PASS C1 cancelled and moved on the same origin - no slot of uncertain availability is used | 
+PASS C5 out-of-horizon origin moved into the horizon and cancelled | 
+PASS C7 restored contradictory exceptions are kept intact and treated conservatively | 
+PASS C4 move then cancel - no ordering information so no guess in either list order | 
+PASS C2 two competing moves - none is silently chosen | 
+PASS C6a move target on the ambiguous fall-back hour plus a cancel | 
+PASS C8 correction through existing restore then cancel or move gives the normal behaviour | 
+PASS C3 identical duplicates behave exactly like a single exception | 
+com.programmesport.SportPlannerContradictionsStructureTest 3 fail 0 err 0
+PASS out-of-horizon origin - reported once, DST target issue carried | 
+PASS no contradiction for single or identical exceptions | 
+PASS cancel plus move - one contradiction with both readings, duplicates grouped, origin and target blocked | 
+com.programmesport.SportPlannerHorizonPastSlotsTest 14 fail 0 err 0
+PASS duplicate moved exceptions for one origin produce a single occurrence | 
+PASS moved-in occurrence conflicting with another class is reported never hidden | 
+PASS moved-in target earlier today stays in the agenda even before now | 
+PASS no free slot starting before now is proposed while past classes stay in the agenda | 
+PASS moved-in occurrence of a New York club respects its zone and the US transition | 
+PASS horizon edge - target inside is shown, target just outside is not | 
+PASS occurrence moved from the previous week into the horizon is shown with its past origin | 
+PASS exact move target of an ambiguous origin occupies its slot | 
+PASS occurrence of the following week moved into the 14-day horizon appears at its moved date with its origin | 
+PASS moved-in toward an ambiguous hour stays unresolved with its exact origin and no invented time | 
+PASS moved-in occurrence onto the autumn transition day is at the declared hour | 
+PASS past filter on a transition day uses real instants | 
+PASS suspended engagement or origin beyond validity never brings a moved-in occurrence | 
+PASS day change - late evening has no future slot so the proposal moves to the next day | 

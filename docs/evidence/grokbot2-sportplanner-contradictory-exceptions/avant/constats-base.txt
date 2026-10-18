@@ -1,0 +1,28 @@
+PROBE C1 occ=[2026-11-19 18:00 cancelled=true movedTo=2026-11-20 18:00]
+PROBE C1 unresolved=[]
+PROBE C1 proposals=[2026-11-19 18:00 RUN]
+PROBE C1 contradiction-said=false
+PROBE C2 occ=[2026-11-19 18:00 cancelled=false movedTo=2026-11-20 18:00]
+PROBE C2 unresolved=[]
+PROBE C2 proposals=[2026-11-19 18:00 RUN, 2026-11-21 18:00 STRENGTH]
+PROBE C2 contradiction-said=false
+PROBE C2swap occ=[2026-11-19 18:00 cancelled=false movedTo=2026-11-21 18:00]
+PROBE C2swap unresolved=[]
+PROBE C2swap proposals=[2026-11-19 18:00 RUN, 2026-11-20 18:00 STRENGTH]
+PROBE C2swap contradiction-said=false
+PROBE C3 occ=[2026-11-19 18:00 cancelled=true movedTo=null]
+PROBE C3 unresolved=[]
+PROBE C3 proposals=[2026-11-19 18:00 RUN, 2026-11-20 18:00 STRENGTH]
+PROBE C3 contradiction-said=false
+PROBE C5 occ=[2026-11-18 18:00 cancelled=true movedTo=2026-11-19 18:00]
+PROBE C5 unresolved=[]
+PROBE C5 proposals=[]
+PROBE C5 contradiction-said=false
+PROBE C6a occ=[]
+PROBE C6a unresolved=[MOVE_TARGET 2026-10-25 cancelled=true]
+PROBE C6a proposals=[2026-10-24 18:00 RUN, 2026-10-25 18:00 STRENGTH]
+PROBE C6a contradiction-said=false
+PROBE C6b occ=[]
+PROBE C6b unresolved=[MOVE_TARGET 2027-03-28 cancelled=false]
+PROBE C6b proposals=[2027-03-27 18:00 RUN, 2027-03-28 18:00 STRENGTH]
+PROBE C6b contradiction-said=false

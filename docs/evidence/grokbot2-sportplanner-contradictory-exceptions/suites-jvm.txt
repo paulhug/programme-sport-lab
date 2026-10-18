@@ -1,0 +1,24 @@
+Base 463ac5df (#31) — avant : SportPlannerContradictoryExceptionsTest 9 tests, 7 échecs (C3, C8 passent).
+
+Branche (--rerun-tasks, --dependency-verification=strict) :
+engine-core classes 159 tests 1557 fail 0 err 0 skip 0
+domain-model classes 9 tests 96 fail 0 err 0 skip 0
+content classes 2 tests 3 fail 0 err 0 skip 0
+
+Suites préservées (branche) :
+com.programmesport.SportPlannerTest 13 fail 0 err 0
+com.programmesport.SportPlannerDstTest 17 fail 0 err 0
+com.programmesport.SportPlannerCivilTimePolicyTest 8 fail 0 err 0
+com.programmesport.SportPlannerHorizonPastSlotsTest 14 fail 0 err 0
+com.programmesport.SportPlannerPreferredDaysTest 18 fail 0 err 0
+com.programmesport.SportPlannerPreferredDaysEvidenceTest 11 fail 0 err 0
+com.programmesport.SportPlannerWeeklyBudgetsTest 12 fail 0 err 0
+com.programmesport.StructuredAvailabilityZoneTest 1 fail 0 err 0
+com.programmesport.StructuredAvailabilityTest 5 fail 0 err 0
+com.programmesport.SportIntegrationReadinessTest 8 fail 0 err 0
+com.programmesport.SportReceptionLoopTest 10 fail 0 err 0
+com.programmesport.SportPlannerContradictoryExceptionsTest 9 fail 0 err 0
+com.programmesport.SportPlannerContradictionsStructureTest 3 fail 0 err 0
+
+UNE assertion de #28 révisée (HorizonPastSlotsTest « duplicate moved exceptions for one origin produce a single occurrence ») : elle figeait « la première exception MOVED fait foi », choix silencieux désormais interdit. Le test garde son nom ; il vérifie maintenant contradiction unique, aucune occurrence déplacée placée, aucun doublon.
+Hors périmètre : :map-v2:test échoue 11/15 sur cette branche, comme mesuré sur la base 3c0bea3f (mission précédente) ; module sans référence au planner, non modifié ici. :sport-android-probe:test non exécuté (SDK Android absent).
