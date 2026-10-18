@@ -15,6 +15,14 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G50 — pertinence sentier, chemin, route
+
+- Branche : `grok/g50-pertinence-sentier`, depuis `50a70b138c669512699ecaf0592ea51582c1270b`. Elle ne déplace pas `grok/g49-chaine-portable` ni `grok/outdoor-finalisation-2027`.
+- Code : `5d360ca2c9c079a686b6e94d1820d0addd697f50`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-10-G50.md`. Raccord : `docs/grok/G50-WORK.md`.
+- `OutdoorUse.ground` et `OutdoorUse.network` lisent `RouteNetworkRank`. Pas de second moteur. `sentierLeads` faux : ne pas écrire « sentier de montagne ». L'importance 6 ne change pas dans l'URL et ne garantit pas un sentier.
+- Guillestre → Ceillac le plus court (réponse du 12/10/2026) reste une route carrossable en tête. La réponse importance 6 a 7 027 m de sentier et 2 844,3 m de voirie : elle passe devant, sans substitution, sans être un sentier continu.
+- Pas d'APK. Non audité. N'hérite d'aucun verdict. Ne remplace pas G47, G48 ni G49.
+
 ## G49 — chaîne portable, branche séparée
 
 - Branche : `grok/g49-chaine-portable`, depuis `d5c3f0d3b2730ddcbe3687cb676b8de731df9ba5`. Elle ne déplace pas `grok/outdoor-finalisation-2027`.

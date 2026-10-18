@@ -3,6 +3,7 @@ package com.programmesport.outing
 import com.programmesport.ItineraryHold
 import com.programmesport.OutingFigures
 import com.programmesport.RouteMath
+import com.programmesport.RouteNetworkRank
 import com.programmesport.RunMode
 import com.programmesport.RunningRoute
 import com.programmesport.TravelMode
@@ -160,6 +161,17 @@ object OutdoorUse {
         Mode(TravelMode.BIKE, RunMode.ROAD, RouteMath.footConstraints(RunMode.ROAD, TravelMode.BIKE),
             "Vélo : distance × vitesse, hors relief. Aucune contrainte piétonne."),
     )
+
+    /**
+     * Nature déjà portée par le tracé. Pas un routage.
+     * [RouteNetworkRank.Reading.sentierLeads] faux : ne pas intituler le tracé sentier de montagne.
+     * La durée et le dénivelé restent [plan].
+     */
+    fun ground(route: RunningRoute): RouteNetworkRank.Reading = RouteNetworkRank.read(route)
+
+    /** Classement de géométries déjà reçues. [RouteNetworkRank.Report.substitutes] reste faux. */
+    fun network(variants: List<RouteNetworkRank.Named>, travel: TravelMode, mode: RunMode): RouteNetworkRank.Report =
+        RouteNetworkRank.rank(variants, travel, mode)
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)

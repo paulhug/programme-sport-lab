@@ -28,6 +28,8 @@ class RouteNetworkRankTest {
         val s = RouteNetworkRank.shares(route)
         // Avant : route empierrée (954 m) entrait dans trailShare → environ 62 %. Après : sentier + chemin seulement.
         assertEquals(2103.8 + 1530.4, s.footM, 1.0)
+        assertEquals(2103.8, s.sentierM, 1.0)
+        assertEquals(1530.4, s.cheminM, 1.0)
         assertEquals(2817.8, s.carriageM, 1.0)
         assertEquals(954.5, s.gravelM, 1.0)
         assertEquals(s.footShare!!, route.trailShare!!, 1e-9)
@@ -40,7 +42,10 @@ class RouteNetworkRankTest {
         println("CEILLAC aller simple : part à pied ${"%.3f".format(route.trailShare)} (avant, avec route empierrée ${"%.3f".format(old)}), voirie ${s.carriageM} m")
         val one = RouteNetworkRank.rank(listOf(RouteNetworkRank.Named("aller simple", route)), TravelMode.WALK, RunMode.TRAIL)
         assertEquals(RouteNetworkRank.Case.ONLY_ONE, one.case)
+        assertEquals(RouteNetworkRank.Relevance.CARRIAGE_LEADING, one.relevance)
+        assertFalse(one.sentierLeads)
         assertFalse(one.substitutes)
+        assertTrue(one.linesFr.any { it.contains("route carrossable") })
     }
 
     @Test fun publicLoopTrailShareStaysTheShortSentierOnly() {
@@ -109,10 +114,73 @@ class RouteNetworkRankTest {
         assertEquals(RouteNetworkRank.WayClass.CARRIAGE, RouteNetworkRank.wayClass("Route à 1 chaussée"))
         assertEquals(RouteNetworkRank.WayClass.GRAVEL, RouteNetworkRank.wayClass("Route empierrée"))
         assertEquals(RouteNetworkRank.WayClass.FOOT, RouteNetworkRank.wayClass("path"))
+        assertEquals(RouteNetworkRank.WayClass.FOOT, RouteNetworkRank.wayClass("Sentier"))
+        assertEquals(RouteNetworkRank.WayClass.FOOT, RouteNetworkRank.wayClass("Chemin"))
+        assertEquals(RouteNetworkRank.Ground.SENTIER, RouteNetworkRank.ground("Sentier"))
+        assertEquals(RouteNetworkRank.Ground.CHEMIN, RouteNetworkRank.ground("Chemin"))
+        assertEquals(RouteNetworkRank.Ground.FOOT_UNSPECIFIED, RouteNetworkRank.ground("path"))
+        assertEquals(RouteNetworkRank.Ground.CARRIAGE, RouteNetworkRank.ground("Route à 1 chaussée"))
+        assertEquals(RouteNetworkRank.Ground.UNKNOWN, RouteNetworkRank.ground("Nature non renseignée"))
         assertEquals(RouteNetworkRank.WayClass.CARRIAGE, RouteNetworkRank.wayClass("residential"))
         assertFalse(RouteNetworkRank.restricted(null))
         assertFalse(RouteNetworkRank.restricted("Libre"))
         assertTrue(RouteNetworkRank.restricted("Restreint aux ayants droit"))
         assertNull(RouteNetworkRank.shares(route("vide", 100.0, emptyList())).footShare)
+    }
+
+    /** Jeu synthétique : les mètres sont posés, pas mesurés sur une carte. */
+    @Test fun syntheticSentierOutranksAnEqualFootShareOfChemin() {
+        val chemin = route("chemin", 2000.0, listOf(RouteTerrain("chemin", 2000.0)))
+        val sentier = route("sentier", 2300.0, listOf(RouteTerrain("sentier", 2300.0)), listOf(a, GeoPoint(44.664, 6.64), b))
+        val ranked = RouteNetworkRank.rank(
+            listOf(RouteNetworkRank.Named("chemin", chemin), RouteNetworkRank.Named("sentier", sentier)),
+            TravelMode.WALK, RunMode.TRAIL,
+        )
+        assertEquals(RouteNetworkRank.Case.FOOT_VARIANT_RANKED_FIRST, ranked.case)
+        assertEquals(listOf("sentier", "chemin"), ranked.order)
+        assertTrue(ranked.sentierLeads)
+        assertEquals(RouteNetworkRank.Relevance.SENTIER_LEADING, ranked.relevance)
+        assertFalse(ranked.substitutes)
+        assertTrue(ranked.linesFr.any { it.contains("n'est pas compté comme sentier") })
+    }
+
+    /** Jeu synthétique. */
+    @Test fun syntheticCheminIsNotTitledAsASentier() {
+        val road = route("route", 2000.0, listOf(RouteTerrain("route_à_1_chaussée", 2000.0)))
+        val chemin = route("chemin", 2400.0, listOf(RouteTerrain("chemin", 2400.0)), listOf(a, GeoPoint(44.664, 6.64), b))
+        val ranked = RouteNetworkRank.rank(
+            listOf(RouteNetworkRank.Named("route", road), RouteNetworkRank.Named("chemin", chemin)),
+            TravelMode.WALK, RunMode.TRAIL,
+        )
+        assertEquals(RouteNetworkRank.Case.CHEMIN_NOT_SENTIER, ranked.case)
+        assertEquals("chemin", ranked.order.first())
+        assertFalse(ranked.sentierLeads)
+        assertEquals(RouteNetworkRank.Relevance.CHEMIN_LEADING, ranked.relevance)
+        assertTrue(ranked.linesFr.any { it.contains("n'est pas un sentier") })
+    }
+
+    /** Jeu synthétique : un peu de sentier ne transforme pas une route en sentier de montagne. */
+    @Test fun syntheticCarriageStillLeadingIsNotAMountainTrail() {
+        val road = route("route", 2000.0, listOf(RouteTerrain("route_à_1_chaussée", 2000.0)))
+        val mixed = route("mixte", 2300.0, listOf(RouteTerrain("route_à_1_chaussée", 1800.0), RouteTerrain("sentier", 500.0)), listOf(a, GeoPoint(44.664, 6.64), b))
+        val ranked = RouteNetworkRank.rank(
+            listOf(RouteNetworkRank.Named("route", road), RouteNetworkRank.Named("mixte", mixed)),
+            TravelMode.RUN, RunMode.TRAIL,
+        )
+        assertEquals(RouteNetworkRank.Case.NOT_A_MOUNTAIN_TRAIL, ranked.case)
+        assertEquals("mixte", ranked.order.first())
+        assertFalse(ranked.sentierLeads)
+        assertEquals(RouteNetworkRank.Relevance.CARRIAGE_LEADING, ranked.relevance)
+        val alone = RouteNetworkRank.read(road, TravelMode.WALK, RunMode.EASY)
+        assertEquals(RouteNetworkRank.Relevance.CARRIAGE_LEADING, alone.relevance)
+        assertFalse(alone.sentierLeads)
+        val stairs = route("escalier", 1000.0, listOf(RouteTerrain("escalier", 800.0), RouteTerrain("sentier", 200.0)))
+        assertEquals(RouteNetworkRank.Relevance.STEPS_LEADING, RouteNetworkRank.read(stairs, TravelMode.WALK, RunMode.TRAIL).relevance)
+        val unspecified = route("osm", 1000.0, listOf(RouteTerrain("path", 1000.0)))
+        val osm = RouteNetworkRank.read(unspecified, TravelMode.WALK, RunMode.TRAIL)
+        assertEquals(RouteNetworkRank.Relevance.UNSPECIFIED_FOOT_LEADING, osm.relevance)
+        assertFalse(osm.sentierLeads)
+        val blank = RouteNetworkRank.read(route("vide", 1000.0, listOf(RouteTerrain("Nature non renseignée", 1000.0))), TravelMode.WALK, RunMode.TRAIL)
+        assertEquals(RouteNetworkRank.Relevance.NATURE_UNKNOWN, blank.relevance)
     }
 }
