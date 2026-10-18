@@ -15,6 +15,13 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G51 — variantes authentiques
+
+- Branche : `grok/g51-variantes-authentiques`, depuis `15991d4e549403650baf6c1a1986e79d883cc64c` (G50). Elle ne déplace pas `grok/g50-pertinence-sentier`.
+- Raccord : `docs/grok/G51-WORK.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-11-G51.md`.
+- `OutdoorUse.variantPlan`, `variantNext` et `variantRead` bornent deux sondes : demande ordinaire, puis `prefer importance=6`, seulement quand cette contrainte est déjà celle du mode. Pas de troisième clé. Pas de ligne droite. `RouteNetworkRank` n'est pas réécrit. `CONTRACT_VERSION` reste 9.
+- Guillestre → Ceillac : les deux réponses du 12/10/2026, importance 6 devant, 7 027 m de sentier et 2 844,3 m de voirie. La boucle Guillestre reste un seul tracé. Pas d'APK.
+
 ## G50 — pertinence sentier, chemin, route
 
 - Branche : `grok/g50-pertinence-sentier`, depuis `50a70b138c669512699ecaf0592ea51582c1270b`. Elle ne déplace pas `grok/g49-chaine-portable` ni `grok/outdoor-finalisation-2027`.

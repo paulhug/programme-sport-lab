@@ -1,9 +1,12 @@
 package com.programmesport.outing
 
+import com.programmesport.GeoPoint
 import com.programmesport.ItineraryHold
 import com.programmesport.OutingFigures
 import com.programmesport.RouteMath
 import com.programmesport.RouteNetworkRank
+import com.programmesport.RouteRequest
+import com.programmesport.RouteVariantSearch
 import com.programmesport.RunMode
 import com.programmesport.RunningRoute
 import com.programmesport.TravelMode
@@ -172,6 +175,28 @@ object OutdoorUse {
     /** Classement de géométries déjà reçues. [RouteNetworkRank.Report.substitutes] reste faux. */
     fun network(variants: List<RouteNetworkRank.Named>, travel: TravelMode, mode: RunMode): RouteNetworkRank.Report =
         RouteNetworkRank.rank(variants, travel, mode)
+
+    /**
+     * Sondes à envoyer, dans l'ordre, sans réseau. Work exécute [RouteVariantSearch.Plan.probes],
+     * s'arrête sur [variantNext], puis lit [variantRead]. Au plus deux demandes, jamais une ligne droite de remplacement.
+     */
+    fun variantPlan(request: RouteRequest, points: List<GeoPoint>, legCount: Int = 1): RouteVariantSearch.Plan =
+        RouteVariantSearch.plan(request, points, legCount)
+
+    fun variantNext(
+        plan: RouteVariantSearch.Plan,
+        replies: List<RouteVariantSearch.Raw>,
+        elapsedMs: Long,
+        cancelled: Boolean = false,
+    ): RouteVariantSearch.Next = RouteVariantSearch.next(plan, replies, elapsedMs, cancelled)
+
+    fun variantRead(
+        request: RouteRequest,
+        plan: RouteVariantSearch.Plan,
+        replies: List<RouteVariantSearch.Raw>,
+        at: Long,
+        stop: RouteVariantSearch.Stop,
+    ): RouteVariantSearch.Outcome = RouteVariantSearch.interpret(request, plan, replies, at, stop)
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
