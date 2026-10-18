@@ -235,6 +235,22 @@ object OutdoorUse {
         return cues
     }
 
+    /**
+     * Roadbook sur un itinéraire déjà calculé ou importé. Ne recalcule pas le tracé.
+     * La fiche se construit avec [roadbookSheet]. La progression s'observe avec [RoadbookFollow],
+     * à partir d'un [LiveGuidance.Update] : elle n'écrit pas le journal.
+     */
+    fun roadbook(route: RunningRoute, kind: OutdoorKind, id: String = route.id): Roadbook = Roadbook.open(route, kind, id)
+
+    /** Même géométrie stockée que la préparation hors ligne. Null s'il n'y a pas de tracé. */
+    fun roadbook(plan: CoursePlan): Pair<RunningRoute, Roadbook>? = Roadbook.open(plan)
+
+    /** [today] date la fraîcheur des cartes. Sans tuile installée, la géométrie n'est pas présentée comme une carte. */
+    fun roadbookSheet(route: RunningRoute, book: Roadbook, today: LocalDate): RoadbookSheet.Sheet =
+        RoadbookSheet.build(route, book, today)
+
+    fun roadbookFollow(sheet: RoadbookSheet.Sheet): RoadbookFollow = RoadbookFollow(sheet)
+
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
 
