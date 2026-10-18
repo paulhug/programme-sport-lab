@@ -1,0 +1,11 @@
+Base: 463ac5df0bc052d2c794cba7483c261fe885c80e (PR #31). Commande: ./gradlew --dependency-verification=strict --rerun-tasks :engine-core:test --tests com.programmesport.SportPlannerContradictoryExceptionsTest (JDK 17, 2026-10-19 01:31 CEST). Fichier de test identique à la branche (sans la sonde).
+com.programmesport.SportPlannerContradictoryExceptionsTest 9 fail 7 err 0
+FAIL C6b move target on the skipped spring-forward hour competing with another move | java.lang.AssertionError: séance 2027-03-27 18:00 sur un créneau dont la disponibilité n'est pas établie (2027-03-27 18:00)
+FAIL C1 cancelled and moved on the same origin - no slot of uncertain availability is used | java.lang.AssertionError: [EngagementOccurrence(engagementId=club, label=Cours synthétique, sport=strength, startAt=1795107600000, minutes=60, cancelled=true, movedTo=EngagementOccurrence(engagementId
+FAIL C5 out-of-horizon origin moved into the horizon and cancelled | java.lang.AssertionError: [EngagementOccurrence(engagementId=club, label=Cours synthétique, sport=strength, startAt=1795021200000, minutes=60, cancelled=true, movedTo=EngagementOccurrence(engagementId
+FAIL C7 restored contradictory exceptions are kept intact and treated conservatively | java.lang.AssertionError: séance 2026-11-19 18:00 sur un créneau dont la disponibilité n'est pas établie (2026-11-19 18:00)
+FAIL C4 move then cancel - no ordering information so no guess in either list order | java.lang.AssertionError: [Objectif str : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engage
+FAIL C2 two competing moves - none is silently chosen | java.lang.AssertionError: [EngagementOccurrence(engagementId=club, label=Cours synthétique, sport=strength, startAt=1795107600000, minutes=60, cancelled=false, movedTo=EngagementOccurrence(engagementI
+FAIL C6a move target on the ambiguous fall-back hour plus a cancel | java.lang.AssertionError: séance 2026-10-24 18:00 sur un créneau dont la disponibilité n'est pas établie (2026-10-24 18:00)
+PASS C8 correction through existing restore then cancel or move gives the normal behaviour | 
+PASS C3 identical duplicates behave exactly like a single exception | 

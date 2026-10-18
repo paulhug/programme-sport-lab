@@ -102,6 +102,48 @@ object SportPlanner {
         enum class Subject { ORIGIN, MOVE_TARGET }
     }
 
+    /**
+     * P2 — EXCEPTIONS CONTRADICTOIRES : une même occurrence (jour d'origine) porte des
+     * exceptions sémantiquement DIFFÉRENTES (annulation + déplacement, ou plusieurs
+     * déplacements vers des cibles distinctes). [EngagementException] ne porte ni
+     * horodatage ni révision : le moteur ne sait pas laquelle exprime la dernière volonté
+     * et n'en choisit AUCUNE. L'occurrence n'est pas placée dans [Plan.occurrences] ;
+     * l'origine ET chaque cible sont retirées des créneaux libres ([blocked]) ; la raison
+     * est aussi dans [Plan.discarded]. Les exceptions d'entrée ne sont jamais modifiées.
+     * Correction : rétablir la date (retirer ses exceptions) puis annuler OU déplacer.
+     * Calculé, jamais persisté.
+     */
+    data class ContradictoryOccurrence(
+        val engagementId: String,
+        val label: String,
+        val sport: String,
+        val zoneId: String,
+        /** Jour civil d'origine (fuseau de l'engagement) et heure civile déclarée. */
+        val localDate: LocalDate,
+        val localStartMinute: Int,
+        val minutes: Int,
+        /** Instant d'origine s'il est exact, sinon null (heure non résolue). */
+        val originStartAt: Long?,
+        /** Lectures candidates, une par exception sémantiquement distincte. */
+        val candidates: List<Candidate>,
+        /** Intervalles réels retirés des créneaux libres (origine + cibles, incertitude DST incluse). */
+        val blocked: List<Pair<Long, Long>>,
+        val reason: String,
+    ) {
+        data class Candidate(
+            val kind: EngagementException.Kind,
+            /** Identifiants des exceptions d'entrée équivalentes à cette lecture (doublons inclus). */
+            val exceptionIds: List<String>,
+            /** Déplacement : jour civil et heure civile cible ; null pour une annulation. */
+            val targetDate: LocalDate?,
+            val targetStartMinute: Int?,
+            /** Déplacement : instant cible exact, sinon null (annulation ou heure non résolue). */
+            val targetStartAt: Long?,
+            /** Déplacement vers une heure inexistante/ambiguë, sinon null. */
+            val targetIssue: CivilInstant.Issue?,
+        )
+    }
+
     /** Une séance complémentaire proposée, avec sa raison complète. */
     data class ProposedSession(
         val slot: FreeSlot,
@@ -158,6 +200,8 @@ object SportPlanner {
         val horizonDays: Int,
         /** Occurrences à heure inexistante/ambiguë, dites et non placées (voir [UnresolvedOccurrence]). */
         val unresolved: List<UnresolvedOccurrence> = emptyList(),
+        /** P2 — occurrences à exceptions contradictoires, dites et non placées (voir [ContradictoryOccurrence]). */
+        val contradictions: List<ContradictoryOccurrence> = emptyList(),
     )
 
     /**
@@ -199,6 +243,7 @@ object SportPlanner {
         val horizonEnd = CivilInstant.startOfDay(today.plusDays(horizonDays.toLong()), zone)
         val occurrences = mutableListOf<EngagementOccurrence>()
         val unresolved = mutableListOf<UnresolvedOccurrence>()
+        val contradictions = mutableListOf<ContradictoryOccurrence>()
         val discarded = mutableListOf<String>()
 
         // 1. Occurrences : chaque engagement vivant, jour civil par jour civil, dans
@@ -216,7 +261,7 @@ object SportPlanner {
                     SportEngagement.Recurrence.ONE_OFF -> e.dayAt?.let { localDate(it, eZone) == date } == true
                 }
                 if (matches && inValidity(e, dayStartMs, nextDayStartMs, nowAt)) {
-                    buildOccurrence(e, date, eZone, horizonStart, horizonEnd, occurrences, unresolved)
+                    buildOccurrence(e, date, eZone, horizonStart, horizonEnd, occurrences, unresolved, contradictions)
                 }
                 date = date.plusDays(1)
             }
@@ -238,11 +283,12 @@ object SportPlanner {
                     // « jour entièrement passé » ne s'applique pas à une origine passée
                     // dont le déplacement tombe dans l'horizon (qui commence aujourd'hui).
                     if (matches && inValidityRange(e, dayStartMs, nextDayStartMs)) {
-                        buildOccurrence(e, originDate, eZone, horizonStart, horizonEnd, occurrences, unresolved, movedInOnly = true)
+                        buildOccurrence(e, originDate, eZone, horizonStart, horizonEnd, occurrences, unresolved, contradictions, movedInOnly = true)
                     }
                 }
         }
         unresolved.forEach { discarded += it.reason }
+        contradictions.forEach { discarded += it.reason }
 
         // 2. Conflits : deux engagements DISTINCTS dont les occurrences EFFECTIVES
         // (déplacement inclus, annulées exclues) se CHEVAUCHENT en instants réels —
@@ -278,7 +324,8 @@ object SportPlanner {
         val movedBusy = occurrences.mapNotNull { it.movedTo }.map { it.startAt to it.startAt + it.minutes * 60_000L }
         val uncertainBusy = unresolved.mapNotNull { u -> u.blockedFrom?.let { f -> u.blockedUntil?.let { t -> f to t } } }
         val targetBusy = exactTargetsOfUnresolved.map { it.startAt to it.startAt + it.minutes * 60_000L }
-        val allBusy = busy + movedBusy + uncertainBusy + targetBusy
+        val contradictionBusy = contradictions.flatMap { it.blocked }
+        val allBusy = busy + movedBusy + uncertainBusy + targetBusy + contradictionBusy
         val freeSlots = mutableListOf<FreeSlot>()
         // Des débuts de créneau ont-ils été écartés parce que déjà passés ? (raison de refus honnête)
         var pastSlotsSkipped = false
@@ -451,7 +498,8 @@ object SportPlanner {
             proposals += ProposedSession(slot, proposal, reason, applied, dayBudget)
         }
 
-        return Plan(occurrences.sortedBy { it.startAt }, proposals, discarded.distinct(), horizonDays, unresolved.sortedBy { it.localDate })
+        return Plan(occurrences.sortedBy { it.startAt }, proposals, discarded.distinct(), horizonDays, unresolved.sortedBy { it.localDate },
+            contradictions.sortedWith(compareBy({ it.localDate }, { it.engagementId })))
     }
 
     // — occurrences —
@@ -472,6 +520,7 @@ object SportPlanner {
         horizonEnd: Long,
         out: MutableList<EngagementOccurrence>,
         unresolvedOut: MutableList<UnresolvedOccurrence>,
+        contradictionsOut: MutableList<ContradictoryOccurrence>,
         movedInOnly: Boolean = false,
     ) {
         val origin = CivilInstant.resolve(date, e.startMinute, eZone)
@@ -480,6 +529,17 @@ object SportPlanner {
         val originInHorizon = anchor >= horizonStart && anchor < horizonEnd
         if (!movedInOnly && !originInHorizon) return
         if (movedInOnly && originInHorizon) return // déjà traitée par la passe de l'horizon
+        // Exceptions de CE jour d'origine, regroupées par SENS (doublons identiques = une
+        // seule lecture, quel que soit leur id). Plus d'une lecture = contradiction.
+        val readings = e.exceptions.filter { localDate(it.day, eZone) == date }
+            .groupBy { x ->
+                if (x.kind == EngagementException.Kind.CANCELLED) Triple(x.kind, null, null)
+                else Triple(x.kind, x.movedDay?.let { localDate(it, eZone) } ?: date, x.movedStartMinute ?: e.startMinute)
+            }
+        if (readings.size > 1) {
+            contradiction(e, date, eZone, origin, originInHorizon, horizonStart, horizonEnd, readings, contradictionsOut)
+            return
+        }
         val cancelled = e.exceptions.any { it.kind == EngagementException.Kind.CANCELLED && localDate(it.day, eZone) == date }
         val moved = e.exceptions.firstOrNull { it.kind == EngagementException.Kind.MOVED && localDate(it.day, eZone) == date }
         val movedDate = moved?.let { m -> m.movedDay?.let { localDate(it, eZone) } ?: date }
@@ -513,6 +573,49 @@ object SportPlanner {
             unresolvedOut += unresolved(e, eZone, UnresolvedOccurrence.Subject.MOVE_TARGET, target, movedDate!!, movedMinute!!,
                 cancelled, originAt, null, block)
         }
+    }
+
+    /**
+     * Occurrence à exceptions contradictoires : AUCUNE lecture n'est choisie (aucun ordre
+     * fiable dans le modèle). Conservateur : l'origine et chaque cible sont bloquées
+     * (intervalle d'incertitude si l'heure est inexistante/ambiguë). Retenue si l'origine
+     * OU une cible tombe dans l'horizon ; jamais en double (passe de l'horizon / passe des
+     * déplacements entrants, mêmes gardes que [buildOccurrence]).
+     */
+    private fun contradiction(
+        e: SportEngagement, date: LocalDate, eZone: ZoneId, origin: CivilInstant.Resolution, originInHorizon: Boolean,
+        horizonStart: Long, horizonEnd: Long,
+        readings: Map<Triple<EngagementException.Kind, LocalDate?, Int?>, List<EngagementException>>,
+        out: MutableList<ContradictoryOccurrence>,
+    ) {
+        fun interval(r: CivilInstant.Resolution): Pair<Long, Long> = when (r) {
+            is CivilInstant.Resolution.Exact -> r.at to r.at + e.minutes * 60_000L
+            else -> CivilInstant.uncertaintyInterval(r, e.minutes)
+        }
+        val candidates = readings.entries.sortedWith(compareBy({ it.key.first.ordinal }, { it.key.second }, { it.key.third })).map { (key, xs) ->
+            val target = if (key.first == EngagementException.Kind.MOVED) CivilInstant.resolve(key.second!!, key.third!!, eZone) else null
+            ContradictoryOccurrence.Candidate(
+                key.first, xs.map { it.id }.sorted(), key.second, key.third,
+                (target as? CivilInstant.Resolution.Exact)?.at, target?.let { CivilInstant.issueOf(it) },
+            ) to target
+        }
+        val targetInHorizon = candidates.any { (_, t) -> t != null && anchorOf(t).let { it >= horizonStart && it < horizonEnd } }
+        if (!originInHorizon && !targetInHorizon) return
+        val blocked = (listOf(interval(origin)) + candidates.mapNotNull { (_, t) -> t?.let(::interval) }).distinct()
+        val readingsFr = candidates.joinToString(" ; ") { (c, _) ->
+            val ids = c.exceptionIds.joinToString(", ")
+            if (c.kind == EngagementException.Kind.CANCELLED) "annulation (exception $ids)"
+            else "déplacement au ${c.targetDate} à ${formatHm(c.targetStartMinute!!)}" +
+                (if (c.targetIssue != null) " — heure ${if (c.targetIssue == CivilInstant.Issue.NONEXISTENT) "inexistante" else "ambiguë"} (changement d'heure)" else "") +
+                " (exception $ids)"
+        }
+        val reason = "Exceptions contradictoires pour ${e.label} le $date à ${formatHm(e.startMinute)} (${eZone.id}) : $readingsFr. " +
+            "Aucune n'est retenue : l'ordre de vos modifications n'est pas connu du moteur. Aucune séance n'est proposée sur le créneau d'origine " +
+            "ni sur les créneaux de déplacement. Rétablissez cette date puis annulez-la ou déplacez-la à nouveau."
+        out += ContradictoryOccurrence(
+            e.id, e.label, e.sport, eZone.id, date, e.startMinute, e.minutes,
+            (origin as? CivilInstant.Resolution.Exact)?.at, candidates.map { it.first }, blocked, reason,
+        )
     }
 
     private fun unresolved(
