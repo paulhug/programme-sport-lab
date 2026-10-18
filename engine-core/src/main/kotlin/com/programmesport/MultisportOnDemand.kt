@@ -166,6 +166,20 @@ object MultisportOnDemand {
         activePain.filter { p -> "zone" in p.rules && zones.any { z -> BodyLocation.affects(p.zone, setOf(z)) } }.map { it.id }
 
     /** Dernière sortie ADMISSIBLE de la discipline (verdict Sport 50) et sa durée admissible. */
+    /**
+     * CW-ENGINES-002 (CV-MOTEURS-1 §3) — une activité sert-elle de RÉFÉRENCE DE VOLUME pour
+     * [sport] ? Règle existante exposée telle quelle : même sport exact ET durée admissible
+     * (verdict Sport 50). Une « randonnée » (`hike`, absente du pack) n'est donc PAS une
+     * référence de marche : elle reste une occurrence pratiquée, sans dose déduite.
+     */
+    enum class VolumeReference { COUNTED, DURATION_REJECTED, OTHER_SPORT }
+
+    fun volumeReference(activity: Activity, sport: String): VolumeReference = when {
+        activity.sport != sport -> VolumeReference.OTHER_SPORT
+        ActiveDuration.admissibleSeconds(activity) == null -> VolumeReference.DURATION_REJECTED
+        else -> VolumeReference.COUNTED
+    }
+
     private fun lastAdmissible(input: Input, now: Long, sport: String): Pair<Activity, Long>? =
         input.activities
             .filter { it.at <= now && it.sport == sport }
