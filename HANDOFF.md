@@ -15,6 +15,15 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## Préparation de sortie
+
+- Branche : `grok/preparation-sortie`, depuis `381f4a59e342632b384e4ce37445b735ade4ab74` (docs G55). Elle ne déplace pas `grok/g55-chaine-outdoor` ni la PR #102.
+- Code : `f742a22b65fc0b6b2eb99274f44d8014927d91b3`. Raccord : `docs/grok/PREPARATION-SORTIE.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-16-PREPARATION.md`. Ce n'est pas un cycle G56.
+- Recherche sans index et sans réponse : `NO_SOURCE`, aucun lieu inventé. Un pack d'adresses compte comme source locale. `OutdoorUse.weigh` met le classement et la comparaison côte à côte : le plus court n'est pas choisi, `recommended` reste null, la sécurité n'est pas affirmée. Un segment multisport vide ne cache plus l'écart entre deux géométries reçues, et l'export ne le raccorde pas. `CONTRACT_VERSION` reste 9.
+- Géométrie : IGN Guillestre → Ceillac du 12 octobre 2026, géocodage enregistré, adresses et tuiles Monaco déjà dans le dépôt (ODbL, la carte ne couvre pas Guillestre), boucle BRouter publique. Pas de corps automobile pour cette paire. Pas de `cities500`.
+- JVM ciblée, 18 octobre 2026, vers 16:13 UTC, hors ligne, strict : `OutdoorPrepareTest` 3/3, `MessagesContractTest` 3/3, `MultisportTest` 9/9, `OsmAddressPackTest` 5/5, `PlaceChainTest` 7/7, `WorldPlaceSearchTest` 6/6. Pas la suite complète. Pas de Robolectric, pas d'appareil, pas d'APK.
+- Android garde la session, le journal, `RecordedGpx` et les cartes de la PR #95. Ne pas ouvrir `OutdoorFollow` dans le démarrage de l'enregistrement.
+
 ## G55 — chaîne Outdoor, suivi à côté du journal
 
 - Branche : `grok/g55-chaine-outdoor`, depuis `a03e62d5bb04054580f9790a4f2f6f0029dd4d64` (docs G54). Elle ne déplace pas `grok/g54-roadbook`.
