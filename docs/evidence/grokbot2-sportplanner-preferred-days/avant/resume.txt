@@ -1,0 +1,12 @@
+com.programmesport.SportPlannerPreferredDaysTest 11 fail 6 err 0
+FAIL S9 weekday is computed in the activity's own time zone | org.junit.ComparisonFailure: expected:<2026-11-1[6] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL S11 past slots of a preferred day are never proposed | org.junit.ComparisonFailure: expected:<2026-11-1[9] 15:00> but was:<2026-11-1[8] 15:00>
+FAIL S1 regular recent history places the session on the habitual weekday | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+PASS S2 a single session never creates a preference | 
+PASS S5 activities unrelated to the goal never count | 
+PASS S7 preferred days fully booked by club classes fall back without claiming history | 
+PASS S6 a long break gives no preference and no catch-up sessions | 
+PASS S3 planned cancelled estimated unreviewed conflicting or unproven activities never count | 
+FAIL S4 corrected journal entries use current values and deleted ones are ignored | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL S10 preferred Sunday on the autumn transition day keeps exact local time | org.junit.ComparisonFailure: expected:<2026-10-2[5] 15:00> but was:<2026-10-2[4] 15:00>
+FAIL S8 preference never adds sessions nor stacks two sessions on the preferred day | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>

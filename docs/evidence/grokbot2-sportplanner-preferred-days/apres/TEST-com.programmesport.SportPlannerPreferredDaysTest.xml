@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.programmesport.SportPlannerPreferredDaysTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-10-18T22:43:26.331Z" hostname="grok-bot-vm-478409253" time="0.111">
+  <properties/>
+  <testcase name="S9 weekday is computed in the activity's own time zone" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.008"/>
+  <testcase name="S11 past slots of a preferred day are never proposed" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.005"/>
+  <testcase name="S1 regular recent history places the session on the habitual weekday" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.007"/>
+  <testcase name="S2 a single session never creates a preference" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.005"/>
+  <testcase name="S5 activities unrelated to the goal never count" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.014"/>
+  <testcase name="S7 preferred days fully booked by club classes fall back without claiming history" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.004"/>
+  <testcase name="S6 a long break gives no preference and no catch-up sessions" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.008"/>
+  <testcase name="S3 planned cancelled estimated unreviewed conflicting or unproven activities never count" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.009"/>
+  <testcase name="S4 corrected journal entries use current values and deleted ones are ignored" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.01"/>
+  <testcase name="S10 preferred Sunday on the autumn transition day keeps exact local time" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.016"/>
+  <testcase name="S8 preference never adds sessions nor stacks two sessions on the preferred day" classname="com.programmesport.SportPlannerPreferredDaysTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

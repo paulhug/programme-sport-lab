@@ -108,6 +108,36 @@ object SportPlanner {
         val proposal: SessionOnDemandProposal,
         /** Pourquoi CE créneau : affichable tel quel. */
         val reason: String,
+        /**
+         * Faits d'historique RÉELLEMENT utilisés pour choisir ce jour ; null quand la
+         * préférence ne s'applique pas (pas de preuve suffisante, ou jour privilégié
+         * indisponible) — le créneau est alors simplement « disponible ». Données
+         * structurées : la formulation finale appartient à l'Experience (Claude).
+         */
+        val dayPreference: DayPreference? = null,
+    )
+
+    /**
+     * P2 — PRÉFÉRENCE DE JOUR issue de l'historique RÉALISÉ d'un objectif (calculée,
+     * jamais persistée). Seuils : voir [PREFERENCE_WINDOW_DAYS] et suivants.
+     */
+    data class DayPreference(
+        val goalId: String,
+        /** Jours de semaine ISO privilégiés (1 = lundi … 7 = dimanche). */
+        val weekdays: List<Int>,
+        /** Séances pertinentes (dates civiles distinctes) par jour privilégié, sur la fenêtre. */
+        val sessionsByWeekday: Map<Int, Int>,
+        /** Total des séances pertinentes (dates civiles distinctes) sur la fenêtre. */
+        val relevantSessions: Int,
+        val windowDays: Int,
+        val windowStart: Long,
+        val windowEnd: Long,
+        /** Dernière séance pertinente (epoch ms). */
+        val lastRelevantAt: Long,
+        /** Activités du journal qui fondent la préférence (jours privilégiés uniquement). */
+        val evidenceActivityIds: List<String>,
+        /** Jours civils de l'horizon (fuseau des réglages) qui portent un jour privilégié. */
+        val dates: List<LocalDate>,
     )
 
     data class Plan(
@@ -285,7 +315,8 @@ object SportPlanner {
                 discarded += "Objectif ${goal.name} : aucune discipline de séance à la demande ne le sert directement — aucune proposition inventée."
                 continue
             }
-            val targetDays = preferredDays(goal)
+            val preference = preferredDays(pack, input, goal, nowAt, zone, today, horizonDays)
+            val targetDays = preference?.dates ?: emptyList()
             // Premier créneau libre correspondant aux jours préférés, sinon le
             // premier libre tout court — la raison dit le choix.
             val slot = freeSlots.firstOrNull { s ->
@@ -328,14 +359,20 @@ object SportPlanner {
             }
             val day = Instant.ofEpochMilli(slot.dayAt).atZone(zone).toLocalDate()
             usedDays += day
+            // La préférence est « appliquée » seulement si le jour retenu est un jour privilégié.
+            val applied = if (preference != null && day in targetDays) preference else null
             val reason = buildString {
                 append("Séance complémentaire pour l'objectif ${goal.name}, placée le $day à ")
                 append(formatHm(slot.startMinute))
                 append(" : créneau libre en dehors de vos engagements")
-                if (targetDays.isNotEmpty() && day in targetDays) append(", sur un jour que votre historique de réalisation privilégie")
+                if (applied != null) {
+                    val iso = day.dayOfWeek.value
+                    append(", sur un jour que votre historique de réalisation privilégie (")
+                    append("${applied.sessionsByWeekday[iso]} séances pertinentes réalisées le ${weekdayFr(iso)} sur les ${applied.windowDays} derniers jours)")
+                }
                 append(".")
             }
-            proposals += ProposedSession(slot, proposal, reason)
+            proposals += ProposedSession(slot, proposal, reason, applied)
         }
 
         return Plan(occurrences.sortedBy { it.startAt }, proposals, discarded.distinct(), horizonDays, unresolved.sortedBy { it.localDate })
@@ -461,8 +498,81 @@ object SportPlanner {
     private fun budgetFor(goal: Goal, input: Input): Int =
         input.settings.coachMaxMinutes ?: 45
 
-    /** Jours privilégiés par l'historique RÉALISÉ de l'objectif (aucune invention). */
-    private fun preferredDays(goal: Goal): List<LocalDate> = emptyList()
+    // — P2 : jours privilégiés par l'historique réalisé —
+
+    /** Fenêtre d'observation : 6 semaines glissantes avant nowAt. */
+    const val PREFERENCE_WINDOW_DAYS = 42
+    /** Minimum de séances pertinentes (dates civiles distinctes) dans la fenêtre. */
+    const val PREFERENCE_MIN_SESSIONS = 4
+    /** Minimum de semaines distinctes (= dates distinctes) sur un même jour de semaine. */
+    const val PREFERENCE_MIN_WEEKS_PER_WEEKDAY = 3
+    /** Récence : la dernière séance pertinente ET une séance du jour privilégié datent de ≤ 21 jours. */
+    const val PREFERENCE_RECENCY_DAYS = 21
+
+    /**
+     * Jours privilégiés par l'historique RÉALISÉ de l'objectif — prudents et sans invention.
+     *
+     * Ne comptent que les activités du journal courant ([Input.activities], déjà réduites
+     * par le journal : corrections = valeurs actuelles, suppressions absentes) qui sont
+     * RÉALISÉES ([ActivityState.COMPLETED]), passées, vérifiées ([ReviewState.VERIFIED]),
+     * sans conflit non arbitré, sans provenance estimée, et PERTINENTES pour l'objectif
+     * selon la règle unique du Coach ([CoachRecovery.relevant], qui écarte aussi les sorties
+     * à durée rejetée, p. ex. GPX sans preuve d'effort). Le jour de semaine est celui du
+     * LIEU de la séance ([Activity.zone], réglages à défaut).
+     *
+     * Un jour est privilégié s'il porte au moins [PREFERENCE_MIN_WEEKS_PER_WEEKDAY] séances
+     * (semaines distinctes), au moins un tiers des séances de la fenêtre, et une séance
+     * dans les [PREFERENCE_RECENCY_DAYS] derniers jours ; il faut en tout au moins
+     * [PREFERENCE_MIN_SESSIONS] séances sur [PREFERENCE_WINDOW_DAYS] jours. Après une
+     * interruption plus longue que la récence : aucune préférence (aucune dette, aucune
+     * reconstruction). Sinon : null → premier créneau compatible, comportement inchangé.
+     */
+    private fun preferredDays(
+        pack: Pack, input: Input, goal: Goal, nowAt: Long, zone: ZoneId, today: LocalDate, horizonDays: Int,
+    ): DayPreference? {
+        val windowStart = nowAt - PREFERENCE_WINDOW_DAYS * 86_400_000L
+        val recentFrom = nowAt - PREFERENCE_RECENCY_DAYS * 86_400_000L
+        val evidence = input.activities.asSequence()
+            .filter { it.state == ActivityState.COMPLETED && it.at <= nowAt && it.at >= windowStart }
+            .filter { it.reviewState == ReviewState.VERIFIED && it.conflicts.isEmpty() }
+            .filter { a -> a.sources.none { it.origin == Origin.ESTIMATED } }
+            .filter { CoachRecovery.relevant(pack, it, goal) }
+            .distinctBy { it.id }
+            .toList()
+        if (evidence.isEmpty()) return null
+        val lastAt = evidence.maxOf { it.at }
+        if (lastAt < recentFrom) return null
+        val byDate = evidence.groupBy { a ->
+            val z = runCatching { ZoneId.of(a.zone) }.getOrNull() ?: zone
+            Instant.ofEpochMilli(a.at).atZone(z).toLocalDate()
+        }
+        val sessions = byDate.size
+        if (sessions < PREFERENCE_MIN_SESSIONS) return null
+        val byWeekday = byDate.entries.groupBy { it.key.dayOfWeek.value }
+        val preferred = byWeekday.filter { (_, days) ->
+            days.size >= PREFERENCE_MIN_WEEKS_PER_WEEKDAY &&
+                days.size * 3 >= sessions &&
+                days.any { d -> d.value.any { it.at >= recentFrom } }
+        }
+        if (preferred.isEmpty()) return null
+        val weekdays = preferred.keys.sorted()
+        val dates = (0 until horizonDays).map { today.plusDays(it.toLong()) }.filter { it.dayOfWeek.value in weekdays }
+        return DayPreference(
+            goalId = goal.id,
+            weekdays = weekdays,
+            sessionsByWeekday = weekdays.associateWith { preferred.getValue(it).size },
+            relevantSessions = sessions,
+            windowDays = PREFERENCE_WINDOW_DAYS,
+            windowStart = windowStart,
+            windowEnd = nowAt,
+            lastRelevantAt = lastAt,
+            evidenceActivityIds = preferred.values.flatten().flatMap { e -> e.value.map { it.id } }.sorted(),
+            dates = dates,
+        )
+    }
+
+    private fun weekdayFr(iso: Int): String =
+        listOf("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")[iso - 1]
 
     /** Discipline de séance à la demande correspondant à la qualité d'un objectif. */
     private fun kindFor(goal: Goal): SessionKind? = when (goal.quality) {
