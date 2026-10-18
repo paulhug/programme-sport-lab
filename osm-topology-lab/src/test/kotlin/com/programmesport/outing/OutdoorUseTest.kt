@@ -5,6 +5,7 @@ import com.programmesport.GeoPoint
 import com.programmesport.OutingFigures
 import com.programmesport.RouteDuration
 import com.programmesport.RouteMath
+import com.programmesport.RouteNetworkRank
 import com.programmesport.RouteRequest
 import com.programmesport.RouteShape
 import com.programmesport.RouteWaypoint
@@ -134,6 +135,10 @@ class OutdoorUseTest {
         assertTrue(gain > 0.0)
         assertEquals(OutingFigures.Kind.NOT_CALCULABLE, read.duration.kind)
         assertNull(read.duration.value)
+        val ground = OutdoorUse.ground(route)
+        assertEquals(RouteNetworkRank.Relevance.NATURE_UNKNOWN, ground.relevance)
+        assertFalse(ground.sentierLeads)
+        assertEquals(7956.0, OutdoorUse.plan(route).distance.value!!, 0.0)
         val bike = bike()
         val bikeRead = OutdoorUse.plan(bike)
         assertEquals(bike.distanceM, bikeRead.distance.value!!, 0.01)
@@ -141,6 +146,40 @@ class OutdoorUseTest {
         assertEquals(bike.durationEstimateSeconds!!.toDouble(), bikeRead.duration.value!!, 0.0)
         assertEquals(OutingFigures.Kind.UNCERTAIN, bikeRead.duration.kind)
         assertTrue(bikeRead.duration.value != 29_160.0)
+        assertEquals(RouteNetworkRank.Relevance.NOT_THIS_QUESTION, OutdoorUse.ground(bike).relevance)
+        assertFalse(OutdoorUse.ground(bike).sentierLeads)
+    }
+
+    @Test
+    fun `guillestre ceillac conserve - la route seule n est pas un sentier`() {
+        val origin = GeoPoint(44.660355, 6.651146)
+        val dest = GeoPoint(44.670282, 6.774186)
+        fun parse(name: String, mode: RunMode) = RouteMath.parseRoute(
+            File(root, "osm-topology-lab/src/test/resources/routing/$name").readText(),
+            RouteRequest(origin, mode = mode, travel = TravelMode.WALK, shape = RouteShape.POINT_TO_POINT,
+                waypoints = listOf(RouteWaypoint("b", "Ceillac", dest))),
+            0,
+        )
+        val short = parse("ign-guillestre-ceillac-shortest-2026-10-12.json", RunMode.EASY)
+        val pref = parse("ign-guillestre-ceillac-importance6-2026-10-12.json", RunMode.TRAIL)
+        val alone = OutdoorUse.ground(short.copy(travel = TravelMode.WALK, mode = RunMode.TRAIL))
+        assertEquals(RouteNetworkRank.Relevance.CARRIAGE_LEADING, alone.relevance)
+        assertFalse(alone.sentierLeads)
+        val ranked = OutdoorUse.network(
+            listOf(RouteNetworkRank.Named("plus court", short), RouteNetworkRank.Named("importance 6", pref)),
+            TravelMode.WALK, RunMode.TRAIL,
+        )
+        assertEquals(RouteNetworkRank.Case.FOOT_VARIANT_RANKED_FIRST, ranked.case)
+        assertEquals("importance 6", ranked.order.first())
+        assertTrue(ranked.sentierLeads)
+        assertFalse(ranked.substitutes)
+        val sheet = RouteDuration.apply(
+            sheet(TravelMode.RUN, RunMode.EASY, 4588.0),
+            RouteRequest(p, mode = RunMode.EASY, travel = TravelMode.RUN, paceSecondsPerKm = 360),
+        )
+        assertEquals(RouteNetworkRank.Relevance.NOT_THIS_QUESTION, OutdoorUse.ground(sheet).relevance)
+        assertNull(OutdoorUse.plan(sheet).duration.value)
+        assertEquals(OutingFigures.Kind.NOT_CALCULABLE, OutdoorUse.plan(sheet).duration.kind)
     }
 
     @Test
