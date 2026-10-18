@@ -29,15 +29,15 @@ Le temps et la distance qui servent à l'arrivée ne doivent plus absorber une i
 
 ## Tests exécutés
 
-Gradle 9.6.0, JDK 17.0.20.1, `--offline --dependency-verification=strict`, 18 octobre 2026, 13:06 UTC. Le commentaire de `STALL_RESET_S` a été repris ensuite, sans changement de calcul.
+Gradle 9.6.0, JDK 17.0.20.1, `--offline --dependency-verification=strict`, 18 octobre 2026, 13:10 UTC. Rejeu du code `7a6c6a5`, commentaire de `STALL_RESET_S` inclus.
 
 | Classe | Résultat | XML |
 | --- | --- | --- |
-| `GuidanceMotionTest` | 8/8, 0 échec | `2026-10-18T13:06:40.262Z` |
-| `LiveGuidanceMotionTest` | 9/9, 0 échec | `2026-10-18T13:06:40.323Z` |
-| `LiveGuidanceTest` | 14/14, 0 échec | `2026-10-18T13:06:40.883Z` |
-| `LocationIntakeTest` | 5/5, 0 échec | `2026-10-18T13:06:41.867Z` |
-| `PrivacyDefaultsTest` | 3/3, 0 échec | `2026-10-18T13:06:41.897Z` |
+| `GuidanceMotionTest` | 8/8, 0 échec | `2026-10-18T13:10:15.876Z` |
+| `LiveGuidanceMotionTest` | 9/9, 0 échec | `2026-10-18T13:10:15.929Z` |
+| `LiveGuidanceTest` | 14/14, 0 échec | `2026-10-18T13:10:16.479Z` |
+| `LocationIntakeTest` | 5/5, 0 échec | `2026-10-18T13:10:17.484Z` |
+| `PrivacyDefaultsTest` | 3/3, 0 échec | `2026-10-18T13:10:17.510Z` |
 
 Les itinéraires et les horloges sont synthétiques. Aucune réponse IGN ou BRouter. Aucune trace de terrain.
 

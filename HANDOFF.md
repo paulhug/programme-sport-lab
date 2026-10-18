@@ -20,7 +20,7 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - Branche : `grok/g52-mesures-guidage`, depuis `417dac210f0ab40a269198387213b499179598a6` (G51, PR #14). Elle ne déplace pas `grok/g51-variantes-authentiques`.
 - Code : `7a6c6a5d6bce6cee08cdf79b7284545da443955f`. Raccord : `docs/grok/G52-WORK.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-12-G52.md`.
 - `GuidanceMotion` sépare le temps et la distance mesurés d'une immobilité, d'une coupure de plus de 30 s, d'un saut et d'un retour hors continuité. `along` peut avancer : ce n'est pas `movingM`. L'arrivée est `MEASURED`, `PLANNED_SPEED`, ou inconnue. `ActivityRecorder` n'est pas réécrit. `CONTRACT_VERSION` reste 9.
-- JVM ciblée, 18 octobre 2026, 13:06 UTC, hors ligne : `GuidanceMotionTest` 8/8, `LiveGuidanceMotionTest` 9/9, `LiveGuidanceTest` 14/14. Jeu synthétique. Pas d'APK.
+- JVM ciblée, 18 octobre 2026, 13:10 UTC, hors ligne : `GuidanceMotionTest` 8/8, `LiveGuidanceMotionTest` 9/9, `LiveGuidanceTest` 14/14, `LocationIntakeTest` 5/5, `PrivacyDefaultsTest` 3/3. Jeu synthétique. Pas d'APK.
 
 ## G51 — variantes authentiques
 
