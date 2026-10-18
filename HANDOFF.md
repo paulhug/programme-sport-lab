@@ -15,6 +15,13 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G54 — roadbook outdoor
+
+- Branche : `grok/g54-roadbook`, depuis `f2ab17333200aee5ec53be4f768bc667519a2c9a` (G53, PR #18). Elle ne déplace pas `grok/g53-annonces-guidage`.
+- Code : `39244b14e31d2845e54781d7bdc16d57bf0b566e`. Raccord : `docs/grok/G54-WORK.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-14-G54.md`.
+- `Roadbook` pose des étapes, une pause et des annotations sur un tracé déjà calculé. Un point hors tracé n'est pas relié. L'horaire n'existe que si l'allure est déclarée et adaptée. Un saut GPS ne confirme pas une étape. `resume.json` garde l'état confirmé, sans latitude. Le journal n'est pas écrit. `CONTRACT_VERSION` reste 9.
+- JVM ciblée, 18 octobre 2026, hors ligne : `RoadbookTest` 4/4 à 14:16:03 UTC, `CourseCuesTest` 9/9, `PrivacyDefaultsTest` 3/3, `LiveGuidanceTest` 14/14 à 14:13:47 UTC (source inchangée ensuite). Jeu synthétique. Pas d'APK.
+
 ## G53 — annonces de guidage
 
 - Branche : `grok/g53-annonces-guidage`, depuis `30bdfc55d40fe33cdcde9927e98948c202c1c377` (G52, PR #16). Elle ne déplace pas `grok/g52-mesures-guidage`.
