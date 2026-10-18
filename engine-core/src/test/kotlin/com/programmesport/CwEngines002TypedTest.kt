@@ -110,6 +110,18 @@ class CwEngines002TypedTest {
             counts.forEach { (k, v) -> appendLine("$k=$v") }
             appendLine("unused=" + (Code.entries.map { it.name }.toSet() - counts.keys.map { it.substringAfter('/') }.toSet()).sorted())
         })
+        // Table des codes observés : genre, actions proposées, faits renseignés (réels, matrice complète).
+        val all = rows.flatMap { it.refusals + it.notices }
+        File("build/cw-engines-002/code-table.md").writeText(buildString {
+            appendLine("| Code | Genre | Moteurs | Occurrences | Actions | Faits renseignés |")
+            appendLine("|---|---|---|---|---|---|")
+            all.groupBy { it.code }.toSortedMap(compareBy { it.name }).forEach { (code, rs) ->
+                val facts = rs.flatMap { r ->
+                    r.facts.javaClass.declaredFields.filter { f -> f.isAccessible = true; val v = f.get(r.facts); v != null && !(v is Collection<*> && v.isEmpty()) }.map { it.name }
+                }.toSortedSet()
+                appendLine("| `${code.name}` | ${code.kind} | ${rs.map { it.engine }.toSortedSet().joinToString()} | ${rs.size} | ${rs.mapNotNull { it.alternative?.action }.toSortedSet().joinToString().ifEmpty { "—" }} | ${facts.joinToString().ifEmpty { "—" }} |")
+            }
+        })
         assertTrue(rows.isNotEmpty())
     }
 }

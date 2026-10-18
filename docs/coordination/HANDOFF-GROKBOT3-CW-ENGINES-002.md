@@ -19,12 +19,21 @@
   échoue : dépendances AGP absentes du cache).
 - `gradle :engine-core:test` à la base : **1464 tests, 0 échec** (150 classes), 58 s.
 
-## État
+## État (livré)
 - [x] Base vérifiée, branche créée.
-- [x] Matrice de non-régression `CwEngines002Scenarios` + enregistrement historique à la base
+- [x] Matrice de non-régression `CwEngines002Scenarios` + sortie historique enregistrée à la base
   (`engine-core/src/test/resources/cw-engines-002/golden-base-e6723468.txt.gz`, 2314 scénarios).
-- [ ] Types `SportReasons` et émission à la source (4 moteurs).
-- [ ] Prescriptions typées par étape.
-- [ ] HYROX → chaîne (forme `ChainedPlan`).
-- [ ] Points D (randonnée, continuité déclarée, occurrence/dose).
-- [ ] Contrats Codex / Claude, PR.
+- [x] `SportReasons` (77 codes, faits, alternatives) émis à la source dans les 4 moteurs ; API `explain` / `proposeExplained`.
+- [x] `StepPrescriptions` : rôle, effort, type, dose, allure et sa base, charge et convention, charge portée.
+- [x] `HyroxChain` (forme `ChainedPlan`, validée contre `ChainedSession.kt` verbatim) ; `HyroxPrograms.eligibility`.
+- [x] Points D : `MultisportOnDemand.volumeReference`, `RunSessionsOnDemand.longRunGate`, `CoachRecovery.relevance/occurrences`,
+  `SessionDurations.compare`.
+- [x] Défauts a, b, c, d, f corrigés (commit séparé, écarts nommés dans `CwEngines002GoldenTest.Corrections`).
+- [x] Contrat : `docs/contracts/CW-ENGINES-002-TYPED-REASONS.md` ; preuves : `docs/evidence/cw-engines-002/`.
+- [x] PR indépendante ouverte, non fusionnée.
+
+## Reprise
+- Relancer : `gradle :engine-core:test` (attendu : 1484 tests, 0 échec, dont 20 tests CW-ENGINES-002).
+- Ne **jamais** réenregistrer le golden (`CWENGINES_RECORD=true`) hors de la base `e6723468` : c'est la preuve historique.
+- Laissé à d'autres : libellés finaux (Claude, dont FirstAssessment « non strictes déclarées ») ; intégration Android et
+  sérialisation (Codex) ; toute modification de règle (continuité de la sortie longue, durées) = décision produit.
