@@ -22,7 +22,7 @@ puis sur la correction.
 Exemples d'échecs observés sur la base (messages JUnit dans `avant/TEST-…xml`) :
 - Cours hebdomadaire à 18:00 le dimanche 25/10/2026 : **17:00** obtenu. Le dimanche 28/03/2027 : **19:00** obtenu.
 - Cours à 03:30 le 25/10/2026 : 02:30 obtenu. Ponctuel à 18:00 les deux dimanches : faux.
-- Déplacement vers le 25/10 à 18:00 : **17:00** obtenu. Origine à 18:00 le 25/10 : 17:00 obtenu. Changement d'heure le 28/03 vers 19:30 : 20:30 obtenu.
+- Déplacement vers le 25/10 à 18:00 : **17:00** obtenu. Origine à 18:00 le 25/10, déplacée au 26/10 : origine à 17:00 obtenue. Cours du 28/03 à 18:00 déplacé à 19:30 le même jour : origine à 19:00 obtenue (première assertion en échec).
 - Séance proposée « à 15:00 » le 25/10 : instant réel **14:00**. Une séance a même été placée à 15:30 réelles, **en chevauchement** d'un cours de 15:00 à 16:30.
 - Fenêtre de 01:00 à 04:00 : 180 min obtenues au lieu de **240** (25/10) et **120** (28/03).
 - Cours à Paris à 18:00 et cours à New York à 13:00 le 25/10 (même instant réel) : **conflit non détecté**.
@@ -52,7 +52,7 @@ Ventilation séparée :
 
 ## Reprise
 
-Pour reproduire : `git checkout e6723468 -- engine-core/src/main` en gardant `SportPlannerDstTest.kt`, puis
+Pour reproduire : `git checkout e6723468 -- engine-core/src/main/kotlin/com/programmesport/SportPlanner.kt`, retirer temporairement `SportPlannerCivilTimePolicyTest.kt` (il utilise la nouvelle API), garder `SportPlannerDstTest.kt`, puis
 `./gradlew --dependency-verification=strict :engine-core:test --tests 'com.programmesport.SportPlannerDstTest'` (15 échecs).
 Restaurer ensuite le correctif (0 échec). Le contrat de portage est dans `docs/contracts/SPORTPLANNER-HEURE-CIVILE-PORTAGE-ANDROID.md`.
 `HANDOFF.md` (lignée Mistral) n'est volontairement pas modifié, pour éviter des conflits avec la branche Sport propriétaire.
