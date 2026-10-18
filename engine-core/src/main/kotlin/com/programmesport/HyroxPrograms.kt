@@ -324,8 +324,28 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
 
         val id = "custom-hyrox-${goal.id}"
         val runSteps = runSegments(id, easy!!, returnPercent, stations.size)
-        val warm = warmup(id, easy)
-        val cool = cooldown(id, easy)
+        // CW-ENGINES-002 (défaut de sécurité corrigé) : seules les stations passaient la règle
+        // de restriction (Engine.stepSafetyErrors) ; les segments de course, l'échauffement et
+        // le retour au calme étaient prescrits même quand une douleur « zone » active couvre
+        // leurs zones, alors que la course seule est refusée pour la même douleur. Même règle,
+        // appliquée à ces étapes : une course touchée rend la séance hybride non proposable
+        // (refus dit) ; une étape d'échauffement ou de retour au calme touchée est retirée,
+        // comme dans la séance à la demande (filterPain). Aucun critère physiologique nouveau.
+        val warmAll = warmup(id, easy)
+        val coolAll = cooldown(id, easy)
+        val unsafe = (warmAll + runSteps + coolAll).associateWith { engine.stepSafetyErrors(it, input, false) }.filterValues { it.isNotEmpty() }
+        val removable = unsafe.keys.filter { s -> s.exercise != "run" && activePain.any { p -> "zone" in p.rules && BodyLocation.affects(p.zone, pack.exercises.firstOrNull { it.id == s.exercise }?.zones.orEmpty()) } }
+        val blocking = unsafe.filterKeys { it !in removable }.values.flatten().distinct()
+        if (blocking.isNotEmpty())
+            return done(goal, null, blocking.map { reason(Code.PLAN_INVALID, "S\u00e9ance hybride invalide : $it", Facts(sport = "hyrox", goalIds = gf, detail = it)) }, notes.distinct())
+        removable.forEach { step ->
+            val zones = pack.exercises.firstOrNull { it.id == step.exercise }?.zones.orEmpty()
+            val causal = activePain.filter { p -> "zone" in p.rules && BodyLocation.affects(p.zone, zones) }
+            notes.add(reason(Code.PAIN_STEP_REMOVED, "${step.exercise} (${step.block.name.lowercase()}) : une douleur active couvre une zone de cette étape et aucun remplaçant direct sûr n'est établi dans le catalogue. L'étape est retirée — aucune variante inventée.",
+                Facts(exerciseId = step.exercise, stepId = step.id, block = step.block, painIds = causal.map { it.id }, bodyZones = causal.map { it.zone }.distinct())))
+        }
+        val warm = warmAll - removable.toSet()
+        val cool = coolAll - removable.toSet()
         val steps = warm + interleave(runSteps, stations) + cool
         val plan = Plan(
             id = id,
