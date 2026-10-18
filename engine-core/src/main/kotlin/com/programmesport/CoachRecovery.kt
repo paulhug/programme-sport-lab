@@ -62,6 +62,20 @@ object CoachRecovery {
     }
 
     private fun relevant(pack: Pack, activity: Activity, goal: Goal): Boolean {
+        // SPORT 51 — contre-épreuve Sport 50 : pour les activités dont la preuve
+        // d'exposition repose sur une DURÉE (sorties d'endurance : course, vélo,
+        // marche, natation — sans séries réalisées), une sortie REJETÉE par le
+        // verdict de durée active (périodes sans données, donnée incohérente,
+        // pauses sans mesure pour un effort continu exigé) n'est PAS une
+        // exposition démontrée : elle ne déclenche ni ne crédite une reprise.
+        // Les activités prouvées par des SÉRIES (musculation, phases multisport
+        // réalisées) gardent leur exposition telle quelle — l'exposition y est
+        // dans les séries, pas dans une durée ; l'histoire n'est pas réécrite.
+        val durationEvidenceSport = activity.sport in setOf("run", "bike", "walk", "swim", "ruck", "hike")
+        if (durationEvidenceSport && activity.sets.none { it.block == Block.MAIN && it.exercise == "run" } &&
+            ActiveDuration.verdict(activity).admissibility == ActiveDuration.Admissibility.REJECTED
+        )
+            return false
         goal.exerciseTarget?.let { target ->
             return activity.sets.any { it.exercise == target.exercise } || activity.targets.any { it.exercise == target.exercise }
         }
