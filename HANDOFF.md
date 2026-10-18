@@ -454,3 +454,8 @@ Lacunes encore réalisables et PROCHAIN CYCLE CHOISI AUTONOMEMENT :
 En cas d'interruption : sauvegardes et reprise exacte :
 ```
 **Terminer une liste locale ou une session n'est pas terminer Sport Intelligence.** Une clôture de programme répond aux six questions d'`ACCEPTANCE.md` ; aucun « PR prête à fusionner » sans revue Work.
+
+### CW-ENGINES-002 — Grok Bot 3 (branche `grokbot3/cw-engines-002-typed-reasons`, PR indépendante)
+Causes et décisions typées pour SessionOnDemand, MultisportOnDemand, RunSessionsOnDemand et HyroxPrograms, avec une
+sortie historique identique (golden à la base `e6723468`, seuls les défauts nommés a–f diffèrent). Point de reprise :
+`docs/coordination/HANDOFF-GROKBOT3-CW-ENGINES-002.md` ; contrat : `docs/contracts/CW-ENGINES-002-TYPED-REASONS.md`.
