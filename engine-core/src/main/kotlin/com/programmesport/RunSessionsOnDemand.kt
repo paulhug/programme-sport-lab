@@ -274,12 +274,25 @@ object RunSessionsOnDemand {
             reasons = notices.texts.distinct(),
         )
         val engine = Engine(pack, java.time.Clock.fixed(java.time.Instant.ofEpochMilli(now), java.time.ZoneOffset.UTC))
-        val errors = buildList {
-            plan.steps.forEach { s -> addAll(engine.stepSafetyErrors(s, input, false)) }
-            addAll(Validator(pack).errors(plan, input.equipment))
+        // Erreurs attribuées à leur étape : une restriction de douleur reste une cause de
+        // douleur (zone, douleurs concernées), pas une « séance invalide » anonyme.
+        val errors: List<SportReasons.Reason> = buildList {
+            plan.steps.forEach { s ->
+                engine.stepSafetyErrors(s, input, false).forEach { e ->
+                    val text = "Séance ${kind.label} invalide : $e"
+                    val zonePains = activePain.filter { e == "Restriction active : ${BodyLocation.zones[it.zone] ?: it.zone}" }
+                    add(if (zonePains.isNotEmpty())
+                        reason(SportReasons.Code.PAIN_ZONE_BLOCKS_DISCIPLINE, text, SportReasons.Facts(sport = "run", runKind = kind, stepId = s.id, exerciseId = s.exercise,
+                            painIds = zonePains.map { it.id }, bodyZones = zonePains.map { it.zone }.distinct(), detail = e))
+                    else reason(SportReasons.Code.SAFETY_REFUSAL, text, SportReasons.Facts(sport = "run", runKind = kind, stepId = s.id, exerciseId = s.exercise, detail = e)))
+                }
+            }
+            Validator(pack).errors(plan, input.equipment).forEach {
+                add(reason(SportReasons.Code.PLAN_INVALID, "Séance ${kind.label} invalide : $it", SportReasons.Facts(runKind = kind, detail = it)))
+            }
         }
         if (errors.isNotEmpty())
-            return done(null, errors.map { reason(SportReasons.Code.PLAN_INVALID, "Séance ${kind.label} invalide : $it", SportReasons.Facts(runKind = kind, detail = it)) }, notices.reasons.toList())
+            return done(null, errors, notices.reasons.toList())
         if (easyDefault)
             notices.add(reason(SportReasons.Code.EASY_PACE_DEFAULT, "Aucune allure facile enregistrée : plage prudente par défaut pour l'échauffement et le retour au calme, dite comme telle ; aucune performance supposée.",
                 SportReasons.Facts(paceSecondsPerKm = easyPace, reference = SportReasons.Reference(SportReasons.ReferenceKind.CATALOGUE_DEFAULT)),
