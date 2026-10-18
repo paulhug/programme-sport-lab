@@ -410,6 +410,7 @@ data class Activity(
     val sport: String,
     val at: Long,
     val zone: String,
+    /** Temps ÉCOULÉ entre départ et arrêt (secondes) — pauses comprises. Inchangé. */
     val duration: Long? = null,
     val distanceM: Double? = null,
     val rpe: Double? = null,
@@ -425,10 +426,40 @@ data class Activity(
     val rawObservationIds: Set<String> = emptySet(),
     val reviewState: ReviewState = ReviewState.VERIFIED,
     val conflicts: Map<String, List<Double>> = emptyMap(),
+    /**
+     * SPORT 50 — durée d'EFFORT effectivement mesurée (secondes), pauses et
+     * interruptions exclues, fournie par la source d'enregistrement (intervalles
+     * GPS de déplacement mesurés, ou mesure temps réel). Null = non documenté :
+     * le moteur retombe sur [duration] selon les règles d'admission par
+     * discipline (com.programmesport.ActiveDuration) — jamais une invention.
+     */
+    val activeDuration: Long? = null,
+    /**
+     * SPORT 50 — continuité d'effort documentée par la source. PAR_DEFAULT :
+     * non documenté (comportement historique) ; CONTINUOUS : la source atteste
+     * un effort sans interruption notable ; PAUSES_DECLARED : pauses
+     * volontaires (la durée active mesurée est requise pour une référence de
+     * continuité) ; DATA_GAPS : périodes sans données — l'effort continu ne
+     * peut PAS être conclu.
+     */
+    val effortContinuity: EffortContinuity = EffortContinuity.PAR_DEFAULT,
 )
 
 @Serializable
 enum class ActivityState { PLANNED, COMPLETED, CANCELLED }
+
+/** SPORT 50 — continuité d'effort documentée par la source d'enregistrement. */
+@Serializable
+enum class EffortContinuity {
+    /** Non documenté : le moteur applique les règles d'admission historiques. */
+    PAR_DEFAULT,
+    /** La source atteste un effort continu (sans interruption notable). */
+    CONTINUOUS,
+    /** Pauses volontaires déclarées : la durée active mesurée est requise pour une référence. */
+    PAUSES_DECLARED,
+    /** Périodes sans données : aucun effort continu ne peut être conclu. */
+    DATA_GAPS,
+}
 
 @Serializable
 enum class ReviewState { VERIFIED, TO_REVIEW }

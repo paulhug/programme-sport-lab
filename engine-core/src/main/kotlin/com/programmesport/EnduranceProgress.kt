@@ -98,7 +98,12 @@ object EnduranceProgress {
             return EndurancePoint(activity.id, activity.at, null, null, null, null, null,
                 activity.context, reviewRequired = true)
         val distance = activity.distanceM?.takeIf { it.isFinite() && it > 0 }
-        val duration = activity.duration?.takeIf { it > 0 }
+        // SPORT 50 : la durée de référence est la durée ADMISSIBLE (effort mesuré
+        // en priorité, verdict ActiveDuration) — une sortie avec pauses rejetée
+        // n'entre pas ; une sortie avec pauses ADMISE sur sa durée active ne
+        // gonfle pas l'allure avec du temps de pause.
+        val admissible = ActiveDuration.admissibleSeconds(activity)
+        val duration = admissible?.takeIf { it > 0 }
         val pace =
             if (distance != null && duration != null)
                 (duration * 1000.0 / distance).takeIf { it.isFinite() && it > 0 }
