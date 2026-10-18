@@ -96,6 +96,7 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
         root.mkdirs()
         val json = buildJsonObject { put("v", 1); put("savedAt", clock().toEpochMilli()); put("routeKey", s.routeKey); s.alongM?.let { put("alongM", it) }
             put("state", s.state.name); put("movingMs", s.movingMs); put("movingM", s.movingM); s.lastTimeMs?.let { put("lastTimeMs", it) }
+            put("recoveredUnmeasuredM", s.recoveredUnmeasuredM); put("gapCount", s.gapCount)
             put("reached", buildJsonArray { s.reachedWaypoints.sorted().forEach { add(JsonPrimitive(it)) } }) }
         com.programmesport.place.SafeFiles.writeAtomically(f, File(root, "resume.json.tmp")) { it.write(json.toString().toByteArray()) }
     }
@@ -110,7 +111,9 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
             if (Duration.between(saved, clock()) > ttl || saved.isAfter(clock().plusSeconds(300))) { clear(); return null }
             LiveGuidance.Snapshot(o["routeKey"]!!.jsonPrimitive.content, o["alongM"]?.jsonPrimitive?.content?.toDouble(), LiveGuidance.State.valueOf(o["state"]!!.jsonPrimitive.content),
                 o["movingMs"]!!.jsonPrimitive.content.toLong(), o["movingM"]!!.jsonPrimitive.content.toDouble(), o["lastTimeMs"]?.jsonPrimitive?.content?.toLong(),
-                o["reached"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet())
+                o["reached"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet(),
+                o["recoveredUnmeasuredM"]?.jsonPrimitive?.content?.toDouble() ?: 0.0,
+                o["gapCount"]?.jsonPrimitive?.content?.toInt() ?: 0)
         }.getOrElse { clear(); null }
     }
     /** Fin de sortie (arrivée, abandon) : rien ne reste. */

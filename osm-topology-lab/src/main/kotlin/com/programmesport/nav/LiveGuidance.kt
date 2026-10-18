@@ -16,9 +16,11 @@ import kotlin.math.sqrt
  * - Hors itinéraire avec HYSTÉRÉSIS : entrée après `offEnterFixes` positions ET `offEnterS` secondes au-delà du seuil d'entrée,
  *   sortie sous un seuil plus bas ; seuils élargis par la précision annoncée. Une position imprécise n'est jamais une alerte.
  * - Prochaine manœuvre : virages DÉDUITS DE LA GÉOMÉTRIE (angle mesuré), étapes, tronçons non reliés, arrivée. Aucun nom de rue inventé.
- * - Heure d'arrivée : seulement depuis l'allure RÉELLEMENT mesurée en mouvement (seuils minimaux) ou une allure fournie explicitement ;
- *   sinon null avec la raison.
- * - Pause / reprise détectées ; temps et distance en mouvement comptés hors pauses. [snapshot]/[restore] pour un parcours interrompu.
+ * - Heure d'arrivée : vitesse mesurée par [GuidanceMotion], ou allure fournie explicitement. Les deux sources restent distinctes.
+ *   Une durée sans déplacement, une coupure, un saut ou un retour hors continuité ne deviennent pas cette vitesse.
+ *   Sinon null, avec la raison.
+ * - Pause / reprise : le temps immobile n'est pas du mouvement, y compris avant l'alerte de pause.
+ *   [hold] est la pause demandée. [snapshot]/[restore] reprend un parcours sans compter l'interruption.
  * - Retour au départ : distance en revenant par l'itinéraire, en continuant une boucle, et à vol d'oiseau (signalée comme telle).
  */
 class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
@@ -41,10 +43,11 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
     data class Eta(val seconds: Long, val source: EtaSource)
     data class ReturnToStart(val backAlongRouteM: Double, val forwardLoopM: Double?, val straightLineM: Double, val recommendFr: String)
     data class Update(val state: State, val alongM: Double?, val remainingM: Double?, val offsetM: Double?, val next: Maneuver?, val toNextM: Double?,
-                      val eta: Eta?, val etaWhyNotFr: String?, val movingS: Long, val movingM: Double, val alerts: List<Alert>, val returnToStart: ReturnToStart?)
-    /** État minimal persistable (parcours interrompu : processus tué, téléphone redémarré). */
+                      val eta: Eta?, val etaWhyNotFr: String?, val movingS: Long, val movingM: Double, val alerts: List<Alert>, val returnToStart: ReturnToStart?,
+                      val motion: GuidanceMotion.Reading)
+    /** État minimal persistable (parcours interrompu : processus tué, téléphone redémarré). Les champs de fin ont une valeur par défaut : un ancien instantané reste lisible. */
     data class Snapshot(val routeKey: String, val alongM: Double?, val state: State, val movingMs: Long, val movingM: Double, val lastTimeMs: Long?,
-                        val reachedWaypoints: Set<String>)
+                        val reachedWaypoints: Set<String>, val recoveredUnmeasuredM: Double = 0.0, val gapCount: Int = 0)
 
     private val idx = RouteIndex(route)
     val lengthM get() = idx.lengthM
@@ -57,11 +60,22 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
     private var lastTime: Long? = null; private var lastProgressTime: Long? = null
     private var offCount = 0; private var offSince: Long? = null
     private var anchor: GeoPoint? = null; private var anchorTime: Long? = null
-    private var movingMs = 0L; private var movingM = 0.0
+    private val ledger = GuidanceMotion(options.maxSpeedMps)
+    private var announcePause = false
     private val reached = HashSet<String>()
     private val reacq = ArrayList<Double>()
 
-    fun snapshot() = Snapshot(routeKey(route), along, state, movingMs, movingM, lastTime, reached.toSet())
+    fun snapshot() = Snapshot(routeKey(route), along, state, ledger.movingMs, ledger.movingM, lastTime, reached.toSet(), ledger.recoveredUnmeasuredM, ledger.gapCount)
+
+    /** Pause demandée. Le temps qui suit n'est pas du mouvement, même avant l'ancienne attente de détection. */
+    fun hold() {
+        if (state == State.FINISHED || state == State.WAITING_START) return
+        state = State.PAUSED
+        announcePause = true
+        ledger.breakAnchor()
+    }
+
+    fun motion(): GuidanceMotion.Reading = ledger.reading()
 
     fun feed(f: Fix): Update {
         val alerts = mutableListOf<Alert>()
@@ -127,15 +141,14 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
             if (state == State.OFF_ROUTE) { state = State.ON_ROUTE; alerts += Alert.BACK_ON_ROUTE }
             offCount = 0; offSince = null
         }
-        // Progression : seulement sur l'itinéraire (offset ≤ seuil d'entrée), jamais en arrière de plus de backtrackM.
+        // Progression du curseur. La distance mesurée est décidée ensuite : un trou ne la crédite pas.
         if (chosenFinal != null && chosenFinal.offsetM <= enter) {
-            val np = chosenFinal.distanceM
-            if (prev != null && np > prev && !rejoined && state != State.PAUSED && lt != null) { movingM += np - prev }
-            // Position VRAIE sur l'itinéraire (peut reculer : demi-tour réel, D-NAV-02) ; un recul de bruit reste < backtrackM.
-            along = np
+            along = chosenFinal.distanceM
             if (rejoined) alerts += Alert.REJOINED
         }
-        if (state != State.PAUSED && lt != null && dtS < 300) movingMs += f.timeMs - lt
+        if (announcePause) { alerts += Alert.PAUSED; announcePause = false }
+        val placed = chosenFinal != null && chosenFinal.offsetM <= enter
+        ledger.onFix(f.timeMs, along, onRoute = placed, rejoined = rejoined, paused = state == State.PAUSED)
         val cur = along
         if (cur != null) {
             maneuvers.filter { it.kind == ManeuverKind.WAYPOINT && it.atM <= cur + tol && it.label !in reached && (prev == null || it.atM > prev - tol) }
@@ -152,14 +165,14 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
         val cur = along
         val next = cur?.let { c -> maneuvers.firstOrNull { it.atM > c + 5.0 } }
         val remaining = cur?.let { (lengthM - it).coerceAtLeast(0.0) }
-        val movingS = movingMs / 1000
-        val (eta, why) = when {
-            remaining == null -> null to "Position sur l'itinéraire inconnue."
-            state == State.FINISHED -> Eta(0, EtaSource.MEASURED) to null
-            movingM >= options.etaMinMovingM && movingS >= options.etaMinMovingS -> Eta((remaining / (movingM / movingS)).toLong(), EtaSource.MEASURED) to null
-            options.plannedSpeedMps != null && options.plannedSpeedMps > 0 -> Eta((remaining / options.plannedSpeedMps).toLong(), EtaSource.PLANNED_SPEED) to null
-            else -> null to "Pas encore assez de mouvement mesuré (${options.etaMinMovingM.toInt()} m et ${options.etaMinMovingS} s) pour estimer l'arrivée."
+        val movingS = ledger.movingMs / 1000
+        val arrival = GuidanceMotion.arrival(
+            remaining, ledger.reading(), options.plannedSpeedMps, options.etaMinMovingM, options.etaMinMovingS, state == State.FINISHED,
+        )
+        val eta = arrival.seconds?.let { seconds ->
+            Eta(seconds, if (arrival.source == GuidanceMotion.Source.PLANNED) EtaSource.PLANNED_SPEED else EtaSource.MEASURED)
         }
+        val why = arrival.whyNotFr
         val rts = if (cur != null && p != null && start != null) {
             val fwd = if (closedLoop) remaining!! else null
             val back = cur
@@ -168,7 +181,7 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
                 else -> "Revenir par l'itinéraire : ${back.toInt()} m. La distance à vol d'oiseau n'est pas un chemin."
             })
         } else null
-        return Update(state, cur, remaining, offset, next, next?.let { it.atM - cur!! }, eta, why, movingS, movingM, alerts, rts)
+        return Update(state, cur, remaining, offset, next, next?.let { it.atM - cur!! }, eta, why, movingS, ledger.movingM, alerts, rts, ledger.reading())
     }
 
     companion object {
@@ -177,7 +190,7 @@ class LiveGuidance(val route: RunningRoute, val options: Options = Options()) {
         fun restore(route: RunningRoute, s: Snapshot, options: Options = Options()): LiveGuidance? {
             if (routeKey(route) != s.routeKey) return null
             return LiveGuidance(route, options).also { g -> g.along = s.alongM; g.state = if (s.state == State.FINISHED) State.FINISHED else if (s.alongM == null) State.WAITING_START else State.PAUSED
-                g.movingMs = s.movingMs; g.movingM = s.movingM; g.lastTime = s.lastTimeMs; g.reached += s.reachedWaypoints }
+                g.ledger.restore(s.movingMs, s.movingM, s.recoveredUnmeasuredM, s.gapCount, s.alongM, s.lastTimeMs); g.lastTime = s.lastTimeMs; g.reached += s.reachedWaypoints }
         }
         internal fun hav(a: GeoPoint, b: GeoPoint): Double {
             val r = 6_371_008.8; val dLat = Math.toRadians(b.lat - a.lat); val dLon = Math.toRadians(b.lon - a.lon)

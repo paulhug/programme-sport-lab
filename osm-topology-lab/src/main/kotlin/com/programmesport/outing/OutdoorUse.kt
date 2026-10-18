@@ -10,6 +10,7 @@ import com.programmesport.RouteVariantSearch
 import com.programmesport.RunMode
 import com.programmesport.RunningRoute
 import com.programmesport.TravelMode
+import com.programmesport.nav.GuidanceMotion
 import com.programmesport.offline.OfflinePreparation
 import com.programmesport.offline.PmTiles
 import com.programmesport.offline.TilePackStore
@@ -197,6 +198,20 @@ object OutdoorUse {
         at: Long,
         stop: RouteVariantSearch.Stop,
     ): RouteVariantSearch.Outcome = RouteVariantSearch.interpret(request, plan, replies, at, stop)
+
+    /**
+     * Arrivée à partir d'une lecture de guidage déjà tenue.
+     * [plannedSpeedMps] n'est utilisé que si le mouvement mesuré ne suffit pas, et la source le dit.
+     * Ce n'est pas la distance de [activity].
+     */
+    fun guidanceArrival(
+        remainingM: Double?,
+        reading: GuidanceMotion.Reading,
+        plannedSpeedMps: Double?,
+        minMovingM: Double = 500.0,
+        minMovingS: Long = 120,
+        finished: Boolean = false,
+    ): GuidanceMotion.Arrival = GuidanceMotion.arrival(remainingM, reading, plannedSpeedMps, minMovingM, minMovingS, finished)
 
     private fun lift(figure: PlanFigures.Figure) =
         OutingFigures.Figure(OutingFigures.Kind.valueOf(figure.kind.name), figure.value, figure.textFr)
