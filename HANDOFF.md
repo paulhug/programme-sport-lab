@@ -15,6 +15,13 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G53 — annonces de guidage
+
+- Branche : `grok/g53-annonces-guidage`, depuis `30bdfc55d40fe33cdcde9927e98948c202c1c377` (G52, PR #16). Elle ne déplace pas `grok/g52-mesures-guidage`.
+- Code : `798355748ce96c6767d8c206bb0208beacf1fff9`. Raccord : `docs/grok/G53-WORK.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-13-G53.md`.
+- `CourseCues` dit une instruction à la fois à partir de `LiveGuidance.Update` : approche, maintenant, étape, écart, retour, pause, arrivée. La même clé n'est pas répétée. Pas de rue, pas de chemin de retour. L'arrivée mesurée de G52 n'est pas recalculée. `CONTRACT_VERSION` reste 9.
+- JVM ciblée, 18 octobre 2026, 13:49 UTC, hors ligne : `CourseCuesTest` 9/9, `LiveGuidanceTest` 14/14, `GuidanceMotionTest` 8/8, `LiveGuidanceMotionTest` 9/9, `PrivacyDefaultsTest` 3/3. Jeu synthétique. Pas d'APK.
+
 ## G52 — mouvement mesuré du guidage
 
 - Branche : `grok/g52-mesures-guidage`, depuis `417dac210f0ab40a269198387213b499179598a6` (G51, PR #14). Elle ne déplace pas `grok/g51-variantes-authentiques`.
