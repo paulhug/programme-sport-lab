@@ -55,9 +55,11 @@ Table des codes **observés** sur la matrice (genre, moteurs, occurrences, actio
 5. Dates : `Long` ms epoch UTC. L'application convertit en Europe/Paris pour l'affichage.
 6. Types non `@Serializable` : ils sont lus en mémoire, aucun stockage n'est requis. Pour les persister, ajouter la
    sérialisation dans un lot dédié.
-7. **Écart de modèle relevé** : `LoadKind.EQUIPMENT_UNKNOWN` existe dans le lab (checkpoint 46) mais pas dans le
-   `domain-model` de `programme-sport@06429c10`. La copie de `TrainingPrescription.kt` (Experience) ne compile pas contre
-   le lab (deux `when` non exhaustifs). Le portage doit apporter cette valeur et ses deux branches de présentation.
+7. `LoadKind.EQUIPMENT_UNKNOWN` (lab, checkpoint 46) : **déjà présent** dans la convergence Android
+   (`paulhug/programme-sport` PR #106, tête `82461af4`). Il figure dans `domain-model/.../Model.kt` et ses branches de
+   présentation sont dans `experience-2027/.../TrainingPrescription.kt` (« Charge inconnue · à saisir après
+   réalisation »). **Aucun correctif n'est demandé à Codex.** L'écart ne concernait que l'ancienne copie
+   `claude/youthful-faraday-jfif52@06429c10`, antérieure à ce raccord.
 
 ## 4. Contrat de présentation Claude (Experience)
 
@@ -155,5 +157,7 @@ existant `FirstTrainingTest`) **n'est pas modifié** ; il est laissé à Claude.
 - Pas d'effort chiffré (RPE, fréquence cardiaque) : `effort` est une catégorie lue des règles existantes (drapeau `hard`,
   zone, type) ; aucun seuil nouveau.
 - Types non sérialisés ; pas d'intégration Android (Codex) ni de libellés Experience (Claude) dans cette PR.
+- `ChainedSession.kt` (D1) existe sur `claude/youthful-faraday-jfif52@06429c10`, mais pas sur la tête de la PR #106
+  (`82461af4`). L'adaptateur `HyroxChain` attend donc que Codex reçoive ce type.
 - Modules `map-v2`, `route-safety-v2` et `route-export-v2` : échecs **préexistants** et identiques à la base (11/15,
   1/8, 12/12, `NoSuchElementException`), dans des modules non touchés.

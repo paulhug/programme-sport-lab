@@ -30,7 +30,9 @@
   `SessionDurations.compare`.
 - [x] Défauts a, b, c, d, f corrigés (commit séparé, écarts nommés dans `CwEngines002GoldenTest.Corrections`).
 - [x] Contrat : `docs/contracts/CW-ENGINES-002-TYPED-REASONS.md` ; preuves : `docs/evidence/cw-engines-002/`.
-- [x] PR indépendante ouverte, non fusionnée.
+- [x] Code final testé : `02fe9a6d199ef08e447ff82310bc4b6ba3f199e8` (les commits suivants ne touchent que `docs/`).
+- [x] PR **brouillon** indépendante, non fusionnée, ouverte le 19/10/2026 (la tentative précédente du 18/10 n'avait
+  créé aucune PR : formulaire non validé). Numéro et URL : voir `docs/coordination/PASSATION-CW-ENGINES-002.md`.
 
 ## Reprise
 - Relancer : `gradle :engine-core:test` (attendu : 1484 tests, 0 échec, dont 20 tests CW-ENGINES-002).
