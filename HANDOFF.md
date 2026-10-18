@@ -15,6 +15,15 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## Longs itinéraires GPX
+
+- Branche : `grok/gpx-long-itineraires`, depuis `e379c81b06930a497d12fdc0135ce8e94c62d17e` (docs de la préparation, PR #23). Elle ne déplace pas `grok/preparation-sortie` ni la PR #102.
+- Code : `96b19e682a1d72d366498f6c8321f33e27567ee5`. Raccord : `docs/grok/GPX-LONG.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-17-GPX-LONG.md`. Ce n'est pas un cycle G56.
+- `OutdoorFacade.exportLong` découpe sans retirer de point tant qu'aucun segment ne dépasse 20 000 points. Au-delà, l'allègement est une proposition : l'objet reçu reste intact, et un écart poussé à 2 000 m qui ne passe pas sous la limite ne produit pas de fichier de remplacement. Un segment sans deux points revient à sa place, géométrie vide. `GpxImport.parse` ne le voit pas. `CONTRACT_VERSION` reste 9.
+- Géométrie de référence : boucle BRouter publique déjà dans le dépôt, 6 555 points, 210 354 m côté fournisseur, environ 209 985 m par `RouteMath` — les deux chiffres restent distincts. La répétition ×4, les 64 segments et les grilles de 25 000 et 50 000 points sont des charges, pas des parcours. Aucun corpus sous licence n'a été téléchargé.
+- JVM ciblée, 18 octobre 2026, vers 17:37 UTC, hors ligne, strict : `LongGpxChainTest` 6/6, `GpxFormatAdaptTest` 4/4, `MultisportPropertyTest` 5/5, `MultisportTest` 9/9, `OutdoorFacadeContractTest` 7/7, `PipelineExportAdaptationTest` 2/2, `MessagesContractTest` 3/3, `CrossEngineChainTest` 2/2, `GpxPartsIdentityReviewTest` 1/1. Pas la suite complète. La sonde Android n'a pas été exécutée. Pas d'APK.
+- Android garde la session, le journal, `RecordedGpx` et les cartes de la PR #95. Appeler `exportLong` à côté du journal, pas à la place de `RecordedGpx`. Ne pas ouvrir `OutdoorFollow` dans le démarrage de l'enregistrement. `GpxSalvage` perd toujours les marqueurs multisport : ne pas le réécrire pour les retrouver.
+
 ## Préparation de sortie
 
 - Branche : `grok/preparation-sortie`, depuis `381f4a59e342632b384e4ce37445b735ade4ab74` (docs G55). Elle ne déplace pas `grok/g55-chaine-outdoor` ni la PR #102.
