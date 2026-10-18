@@ -1,0 +1,4 @@
+com.programmesport.SportPlannerCivilTimePolicyTest 8 fail 0 err 0
+com.programmesport.SportPlannerDstTest 17 fail 0 err 0
+com.programmesport.SportPlannerHorizonPastSlotsTest 14 fail 0 err 0
+com.programmesport.SportPlannerTest 13 fail 0 err 0
