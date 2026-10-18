@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -58,7 +59,15 @@ class MultisportPropertyTest {
             val written = it.segments.filter { s -> s.geometry.sumOf { g -> g.size } >= 2 }
             if (written.isEmpty() || written.any { s -> s.geometry.sumOf { g -> g.zipWithNext().sumOf { (a, b) -> RouteMath.distance(a, b) } } < 1.0 }) return@repeat
             val back = try { MultisportGpx.read(w.bytes, 0) } catch (e: IllegalArgumentException) { fail("cas $k : ${e.message}"); return@repeat }
-            assertEquals("cas $k", written.map { s -> s.discipline }, back.itinerary.segments.map { s -> s.discipline })
+            assertEquals("cas $k", it.segments.map { s -> s.discipline }, back.itinerary.segments.map { s -> s.discipline })
+            assertEquals("cas $k", it.transitions.size, back.itinerary.transitions.size)
+            it.transitions.zip(back.itinerary.transitions).forEach { (a, b) ->
+                if (a.location == null) assertNull("cas $k", b.location)
+                else assertTrue("cas $k", RouteMath.distance(a.location, b.location!!) < 0.05)
+            }
+            back.itinerary.segments.zip(it.segments).forEach { (got, src) ->
+                if (src.geometry.sumOf { g -> g.size } < 2) assertTrue("cas $k", got.geometry.isEmpty())
+            }
             val pairs = it.segments.flatMap { s -> s.geometry.flatMap { g -> g.zipWithNext() } }.map { (a, b) -> key(a) to key(b) }.toSet()
             back.itinerary.segments.forEach { s -> s.geometry.forEach { g -> g.zipWithNext().forEach { (a, b) -> assertTrue("cas $k : paire inventée $a -> $b (${RouteMath.distance(a, b)} m) dans ${s.discipline}", (key(a) to key(b)) in pairs) } } }
         }

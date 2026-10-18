@@ -197,5 +197,21 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 - `GpxReceivedTimes.forRoute` exige la même `geometryKey`. Un GPX prévu n'a pas d'heure de trace. `salvageGpx` ne reconstruit pas la fin manquante.
 - `Multisport.analyse` : un segment sans point ne masque pas l'écart jusqu'à la géométrie suivante, et ne le compte qu'une fois. Pas de raccord droit. Pas une performance unique.
 
+## 19. v9, ajout du 18 octobre 2026 — itinéraire long
+
+`CONTRACT_VERSION` reste **9**. Le §18 décrivait la préparation : aucune méthode nouvelle **à ce commit-là**. Ce paragraphe en ajoute une, sans faire monter la constante.
+
+`OutdoorFacade.exportLong(itinerary, cancel)` → `Outcome<GpxFormatAdapt.Exchange>`. Même calcul : `GpxFormatAdapt.exchange`.
+
+- Découpage sans perte (`losslessParts`) si chaque segment a au plus 20 000 points et que chaque partie se relit (`GpxImport` : 4 Mo, 50 traces, 20 000 points). Aucun point retiré.
+- Un segment plus dense : `simplify` est une **proposition**. L'itinéraire reçu n'est pas modifié. `rejoinedFromLightened` n'est vrai que si la relecture vient de cette proposition. `withinLimit` faux (tolérance poussée à 2 000 m, plafond de l'algorithme) : pas de fichier de remplacement, note « Allègement insuffisant pour rester relisible : », code `GPX_LIGHTEN_SHORT`.
+- `exportMultisport` / `writeParts` refusent encore un segment au-dessus de 20 000 points. Ne pas les appeler à la place de `exportLong` dans ce cas.
+- Un segment de moins de deux points n'est pas une `<trk>`. Il est annoncé dans `<metadata><desc>` (`programme-sport-sans-trace`) et revient vide, `GeometryOrigin.NONE`, seulement via `MultisportGpx.read`. `GpxImport.parse` ne le voit pas. Marqueur tronqué ou indice incohérent : `GPX_OMITTED_MARKER_BAD`, rien n'est ajouté.
+- Partie manquante, dupliquée ou d'un autre lot : `readParts` ne renvoie pas d'itinéraire.
+- Le résultat n'est pas une activité réalisée. L'export d'une sortie faite reste `RecordedGpx.write`. `GpxSalvage` reconstruit un GPX minimal et perd ces marqueurs : ne pas l'utiliser pour réassembler un lot.
+- Plafond du modèle : 1 à 64 segments. Au-delà, refus avant l'export. Ce n'est pas une limite d'appareil.
+
+
+
 
 

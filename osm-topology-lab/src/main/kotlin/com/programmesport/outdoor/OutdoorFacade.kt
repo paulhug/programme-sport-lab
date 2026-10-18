@@ -79,6 +79,12 @@ object OutdoorFacade {
     fun exportMultisport(it: Itinerary, cancel: Cancellation = NEVER) = guarded(cancel) { GpxFormatAdapt.writeParts(it) }
 
     /**
+     * Itinéraire long : découpage sans perte si chaque segment tient dans les limites, sinon proposition
+     * d'allègement mesurée. Le résultat relu n'est pas une activité réalisée. `CONTRACT_VERSION` reste 9.
+     */
+    fun exportLong(it: Itinerary, cancel: Cancellation = NEVER) = guarded(cancel) { GpxFormatAdapt.exchange(it) }
+
+    /**
      * Recherche de lieux hors ligne d'abord : index installés (projetés par défaut : tas ≈ 0), IGN France facultatif
      * (`ign` = transport fourni par Work, soumis à son consentement réseau ; null = hors ligne strict).
      */

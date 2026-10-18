@@ -1,6 +1,7 @@
 package com.programmesport.multisport
 
 import com.programmesport.GeoPoint
+import com.programmesport.GpxImport
 import com.programmesport.RouteMath
 
 /**
@@ -37,7 +38,9 @@ object GpxFormatAdapt {
     data class Simplified(val itinerary: Itinerary, val pointsBefore: Int, val pointsAfter: Int, val maxDeviationM: Double,
                           val ascentBefore: Map<String, Double?>, val ascentAfter: Map<String, Double?>, val noteFr: String?,
                           /** Écart d'altitude max entre un point retiré et l'altitude interpolée du tracé allégé (null si sans altitude). */
-                          val maxVerticalDeviationM: Double? = null)
+                          val maxVerticalDeviationM: Double? = null,
+                          /** Faux si la tolérance d'écart ne suffit pas à passer sous [maxPoints] : l'original est conservé. */
+                          val withinLimit: Boolean = true)
 
     /** Réduction Douglas-Peucker par tronçon jusqu'à [maxPoints] ; extrémités de chaque tronçon (lacunes, transitions) conservées. */
     fun simplify(it: Itinerary, maxPoints: Int = MAX_POINTS): Simplified {
@@ -51,12 +54,16 @@ object GpxFormatAdapt {
             if (c.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } } <= maxPoints) { best = c; hi = eps } else lo = eps
         }
         val out = best ?: it
-        val dev = it.segments.zip(out.segments).maxOf { (a, b) -> a.geometry.zip(b.geometry).maxOfOrNull { (ga, gb) -> ga.maxOf { p -> distToPolyline(p, gb) } } ?: 0.0 }
+        val dev = it.segments.zip(out.segments).maxOf { (a, b) -> a.geometry.zip(b.geometry).maxOfOrNull { (ga, gb) -> planDeviation(ga, gb) } ?: 0.0 }
         val vdev = it.segments.zip(out.segments).flatMap { (a, b) -> a.geometry.zip(b.geometry).map { (ga, gb) -> vertical(ga, gb) } }.filterNotNull().maxOrNull()
         val after = out.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } }
-        return Simplified(out, before, after, dev, asc(it), asc(out),
+        val within = after <= maxPoints
+        val note = if (within)
             "Tracé allégé de $before à $after points pour respecter la limite de relecture ; écart maximal ${"%.1f".format(java.util.Locale.ROOT, dev)} m" +
-            (vdev?.let { v -> ", ${"%.1f".format(java.util.Locale.ROOT, v)} m en altitude" } ?: "") + ", dénivelé recalculé à vérifier.", vdev)
+                (vdev?.let { v -> ", ${"%.1f".format(java.util.Locale.ROOT, v)} m en altitude" } ?: "") + ", dénivelé recalculé à vérifier."
+        else
+            "Allègement insuffisant pour rester relisible : $after points restent au-delà de $maxPoints (tolérance d'écart poussée à 2 000 m). Tracé d'origine conservé, rien n'est retiré."
+        return Simplified(out, before, after, dev, asc(it), asc(out), note, vdev, within)
     }
 
     /** Même allègement pour un itinéraire simple (tronçons conservés) ; renvoie la route allégée et le constat. */
@@ -107,16 +114,109 @@ object GpxFormatAdapt {
         return Rejoined(Itinerary(id, parts.first().second.itinerary.name, segs, trs), parts.flatMap { it.second.noticesFr }.distinct())
     }
 
+    /**
+     * Export puis réimport d'un itinéraire long. Le découpage sans perte est préféré.
+     * L'allègement n'est qu'une proposition mesurée : l'objet reçu n'est pas modifié.
+     * Un fichier unique illisible n'est pas présenté comme la sortie à garder.
+     */
+    data class Exchange(
+        val pointCount: Int,
+        val writtenTrackCount: Int,
+        val raw: MultisportGpx.Written,
+        val rawReimportable: Boolean,
+        val losslessParts: List<MultisportGpx.Written>?,
+        val lightened: Simplified?,
+        val proposalParts: List<MultisportGpx.Written>?,
+        val rejoined: Itinerary?,
+        val rejoinedFromLightened: Boolean,
+        val noticesFr: List<String>,
+        val elapsedMs: Long,
+    ) {
+        val codes: List<com.programmesport.messages.OutdoorMessage>
+            get() = com.programmesport.messages.OutdoorMessage.codes(noticesFr + raw.noticesFr + listOfNotNull(lightened?.noteFr))
+    }
+
+    fun exchange(it: Itinerary): Exchange {
+        val t0 = System.nanoTime()
+        val pointCount = it.segments.sumOf { s -> s.geometry.sumOf { g -> g.size } }
+        val writtenTrackCount = it.segments.count { s -> s.geometry.sumOf { g -> g.size } >= 2 }
+        val raw = MultisportGpx.write(it)
+        val rawReimportable = raw.bytes.size <= GpxImport.MAX_BYTES && runCatching { GpxImport.parse(raw.bytes, 0) }.isSuccess
+        val dense = it.segments.any { s -> s.geometry.sumOf { g -> g.size } > MAX_POINTS }
+        val notes = mutableListOf<String>()
+        var lossless: List<MultisportGpx.Written>? = null
+        var light: Simplified? = null
+        var proposal: List<MultisportGpx.Written>? = null
+        var rejoined: Itinerary? = null
+        var fromLight = false
+        if (!dense) {
+            val parts = writeParts(it)
+            val readable = parts.all { p -> p.bytes.size <= GpxImport.MAX_BYTES && runCatching { GpxImport.parse(p.bytes, 0) }.isSuccess }
+            if (readable) {
+                lossless = parts
+                val back = readParts(parts.map { p -> p.bytes }, 0)
+                rejoined = back.itinerary
+                notes += back.noticesFr
+                notes += if (parts.size > 1)
+                    "Export en ${parts.size} parties : chaque fichier reste dans les limites de relecture. Aucun point retiré."
+                else "Un seul fichier suffit. Aucun point retiré."
+                if (rejoined == null) notes += "Découpage produit, mais l'assemblage a été refusé. Rien n'est inventé à la place."
+            } else notes += "Des parties dépassent encore la relecture. Rien n'est substitué."
+        } else {
+            light = simplify(it)
+            if (light.noteFr != null) notes += light.noteFr
+            if (light.withinLimit) {
+                val parts = runCatching { writeParts(light.itinerary) }.getOrNull()
+                val readable = parts != null && parts.all { p -> p.bytes.size <= GpxImport.MAX_BYTES && runCatching { GpxImport.parse(p.bytes, 0) }.isSuccess }
+                if (readable && parts != null) {
+                    proposal = parts
+                    rejoined = readParts(parts.map { p -> p.bytes }, 0).itinerary
+                    fromLight = rejoined != null
+                    notes += "Proposition allégée relisible en ${parts.size} fichier(s). Le tracé d'origine n'est pas remplacé."
+                } else notes += "La proposition allégée n'est pas relisible. Le tracé d'origine est conservé."
+            }
+        }
+        if (!rawReimportable) notes += "Le fichier unique n'est pas relisible (${raw.bytes.size} octets, $pointCount points, $writtenTrackCount traces avec géométrie)."
+        return Exchange(
+            pointCount, writtenTrackCount, raw, rawReimportable, lossless, light, proposal, rejoined, fromLight, notes,
+            (System.nanoTime() - t0) / 1_000_000,
+        )
+    }
+
+    /** Indices des sommets conservés, dans l'ordre. Null si [kept] n'est pas une sous-suite de [orig]. */
+    private fun keptIndex(orig: List<GeoPoint>, kept: List<GeoPoint>): IntArray? {
+        val idx = IntArray(kept.size)
+        var k = 0
+        for (i in orig.indices) if (k < kept.size && orig[i] == kept[k]) { idx[k] = i; k++ }
+        return if (k == kept.size) idx else null
+    }
+
+    /** Écart plan au segment conservé qui encadre le point. Linéaire, pas la distance à toute la polyligne. */
+    private fun planDeviation(orig: List<GeoPoint>, kept: List<GeoPoint>): Double {
+        if (orig.isEmpty() || kept.isEmpty()) return 0.0
+        val idx = keptIndex(orig, kept) ?: return orig.maxOf { p -> distToPolyline(p, kept) }
+        if (kept.size == 1) return orig.maxOf { p -> RouteMath.distance(p, kept[0]) }
+        var md = 0.0
+        for (s in 0 until kept.lastIndex) {
+            val a = idx[s]; val b = idx[s + 1]
+            for (i in a + 1 until b) md = maxOf(md, segDist(orig[i], kept[s], kept[s + 1]))
+        }
+        return md
+    }
+
     /** Écart vertical : chaque point d'origine contre l'altitude interpolée (par rang) entre les points gardés qui l'encadrent. */
     private fun vertical(orig: List<GeoPoint>, kept: List<GeoPoint>): Double? {
-        if (orig.any { it.elevation == null }) return null
-        var k = 0; var md = 0.0; var ia = 0
-        for (i in orig.indices) {
-            if (k + 1 < kept.size && orig[i] == kept[k + 1]) { k++; ia = i }
-            if (orig[i] == kept[k]) { ia = i; continue }
-            val ib = (i until orig.size).first { orig[it] == kept[k + 1] }
-            val z = kept[k].elevation!! + (kept[k + 1].elevation!! - kept[k].elevation!!) * (i - ia).toDouble() / (ib - ia)
-            md = maxOf(md, kotlin.math.abs(orig[i].elevation!! - z))
+        if (kept.size < 2 || orig.any { it.elevation == null } || kept.any { it.elevation == null }) return null
+        val idx = keptIndex(orig, kept) ?: return null
+        var md = 0.0
+        for (s in 0 until kept.lastIndex) {
+            val ia = idx[s]; val ib = idx[s + 1]
+            if (ib <= ia) continue
+            val za = kept[s].elevation!!; val zb = kept[s + 1].elevation!!
+            for (i in ia + 1 until ib) {
+                val z = za + (zb - za) * (i - ia).toDouble() / (ib - ia)
+                md = maxOf(md, kotlin.math.abs(orig[i].elevation!! - z))
+            }
         }
         return md
     }

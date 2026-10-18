@@ -16,6 +16,9 @@ Claude décide du ton, de la hiérarchie, des couleurs et de l'emplacement. Grok
 | GPX_TOO_MANY_POINTS | `Plus de 20 000 points : la relecture par l'application refusera ce fichier` | export > 20 000 points | — | avertissement (proposer l'allègement) |
 | GPX_RELIEF_NOT_EXPORTED | `Relief échantillonné à part (IGN) non exporté` | profil séparé, points sans `<ele>` | — | avertissement (proposer `elevationFromProfile`) |
 | GPX_GAPS_KEPT | `Lacunes conservées telles quelles : aucun raccord ajouté.` | itinéraire avec lacune | que l'enchaînement est continu | information |
+| GPX_OMITTED_RESTORED | `Segments sans tracé repris depuis le fichier` | marqueur d'un segment sans deux points, relu | qu'une géométrie a été ajoutée | information |
+| GPX_OMITTED_MARKER_BAD | `Marqueur de segments sans tracé incohérent` | marqueur tronqué ou indices incompatibles | un segment reconstruit quand même | erreur |
+| GPX_LIGHTEN_SHORT | `Allègement insuffisant pour rester relisible :` | la tolérance d'écart ne passe pas sous la limite, ou la version produite ne se relit pas | qu'un fichier allégé est proposé | information |
 | GPX_TRANSITION_DUPLICATE | `Transition(s) ` | deux `<wpt>` T identiques | une position choisie | action (placer) |
 | GPX_DISCIPLINE_MISSING | `Discipline absente du fichier pour ` | `<type>` absent | une discipline devinée | action (choisir) |
 | GPX_PARTS_FOREIGN | `Parties d'itinéraires différents` | lot différent ou absent | — | erreur |

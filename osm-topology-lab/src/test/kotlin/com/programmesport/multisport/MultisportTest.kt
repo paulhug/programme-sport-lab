@@ -156,11 +156,15 @@ class MultisportTest {
         assertTrue(w.noticesFr.any { n -> n.contains("Durées de transition") })
         val read = MultisportGpx.read(w.bytes, 0)
         assertEquals("スイムラン Taveuni — 測試", read.itinerary.name)
-        assertEquals(listOf(Discipline.RUN, Discipline.SWIM_OPEN_WATER, Discipline.CUSTOM), read.itinerary.segments.map { s -> s.discipline })
+        assertEquals(listOf(Discipline.RUN, Discipline.SWIM_OPEN_WATER, Discipline.CUSTOM, Discipline.BIKE), read.itinerary.segments.map { s -> s.discipline })
+        assertTrue(read.itinerary.segments[3].geometry.isEmpty())
+        assertEquals(GeometryOrigin.NONE, read.itinerary.segments[3].origin)
         assertEquals("paddle debout", read.itinerary.segments[2].customLabel)
         assertEquals(GeoPoint(-16.80, 179.99), read.itinerary.transitions[0].location)
+        assertNull(read.itinerary.transitions[1].location)
+        assertNull(read.itinerary.transitions[2].location)
         assertNull("durée jamais recréée", read.itinerary.transitions[0].userDurationS)
-        assertEquals(listOf(true, true, true), read.disciplineFromFile)
+        assertEquals(listOf(true, true, true, true), read.disciplineFromFile)
         // route-export-v2 écrit déjà <type> d'après le mode : relu correctement (RUN).
         assertEquals(Discipline.RUN, MultisportGpx.read(com.programmesport.export.RouteExport.export(Multisport.toRoute(it.segments[0])!!).bytes, 0).itinerary.segments.single().discipline)
         // Un GPX ordinaire d'une autre application, sans <type> : rien deviné.

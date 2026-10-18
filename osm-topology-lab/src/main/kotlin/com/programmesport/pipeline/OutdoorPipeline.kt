@@ -87,14 +87,20 @@ object OutdoorPipeline {
         // Relecture refusée (limites GpxImport) : proposer un export allégé MESURÉ, jamais substitué en silence.
         val adapted = if (back.isEmpty() && route.points.size > com.programmesport.multisport.GpxFormatAdapt.MAX_POINTS) {
             val (light, sim) = com.programmesport.multisport.GpxFormatAdapt.simplifyRoute(route)
-            val ok = runCatching { GpxImport.parse(RouteExport.export(light, ExportOptions()).bytes, 0) }.isSuccess
+            val ok = sim.withinLimit && runCatching { GpxImport.parse(RouteExport.export(light, ExportOptions()).bytes, 0) }.isSuccess
             ExportAdaptation(sim.pointsBefore, sim.pointsAfter, sim.maxDeviationM, ok, sim.noteFr!!, sim.ascentBefore["s1"], sim.ascentAfter["s1"])
         } else null
         val stable = back.size == 1 && OfflineCoverage.geometryKey(back.single()) == OfflineCoverage.geometryKey(route) &&
             back.single().points.map { it.elevation } == route.points.map { it.elevation }
         val notices = quality.noticesFr.toMutableList()
         if (!stable) notices += "L'export GPX ne restitue pas exactement ce tracé : ne pas l'utiliser comme référence."
-        adapted?.let { notices += "Export proposé en version allégée : " + it.noteFr }
+        adapted?.let { a ->
+            notices += when {
+                a.rereadable -> "Export proposé en version allégée : " + a.noteFr
+                a.noteFr.startsWith("Allègement insuffisant") -> a.noteFr
+                else -> "Allègement insuffisant pour rester relisible : " + a.noteFr
+            }
+        }
         if (assessment == null) notices += "Praticabilité non évaluée : aucune source d'attributs de voie fournie."
         return Report(
             name = route.name, lengthM = index.lengthM, legs = index.legs.size,

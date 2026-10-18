@@ -31,10 +31,12 @@ class MultisportPlaceProbeTest {
         val o = AndroidGpxFiles.read(Env.targetContext.contentResolver, Uri.fromFile(f), 0) as AndroidGpxFiles.Outcome.Imported
         val back = MultisportGpx.read(o.bytes, 0)
         assertEquals(listOf("s3"), w.omittedSegments)
-        assertEquals(listOf(Discipline.RUN, Discipline.SWIM_OPEN_WATER), back.itinerary.segments.map { s -> s.discipline })
+        assertEquals(listOf(Discipline.RUN, Discipline.SWIM_OPEN_WATER, Discipline.WALK), back.itinerary.segments.map { s -> s.discipline })
+        assertTrue(back.itinerary.segments[2].geometry.isEmpty())
         val r = Multisport.analyse(back.itinerary)
         assertTrue(r.findings.any { x -> x.kind == Multisport.Kind.NO_WATER_SAFETY_GUARANTEE })
-        assertNotNull(back.itinerary.transitions.single().location)
+        assertNotNull(back.itinerary.transitions[0].location)
+        assertNull(back.itinerary.transitions[1].location)
     }
 
     @Test fun recherche_de_lieux_et_placement() {
