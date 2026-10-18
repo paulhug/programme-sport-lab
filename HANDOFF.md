@@ -16,6 +16,14 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Grand mandat — achèvement et préparation à l'intégration du domaine Sport (branche vibe/battery-54-ef47ff, SHA 9e6cd3e)
+- **Banc Android réel exécuté sur la branche de livraison** : sport-android-probe (Robolectric, 17 tests verts) — la compatibilité binaire des modèles avec le code Android existant (constructeurs positionnels intacts malgré les champs 50-54) est PROUVÉE, y compris 3000 activités, fuseaux horaires, corrections d'historique, triathlon.
+- **SportDirector** (facade consolidé, pur) : UN appel overview(...) assemble Coach.build (délégué, aucun second Coach) + planning + séance à la demande + bilan batterie ; conversationTurn délégué. Raccord Android au coût minimal.
+- **SportIntegrationReadinessTest** (9 JVM) : facade, bricks triathlon/swimrun/duathlon/aquathlon désormais couverts sur JVM, interopérabilité complète d'un journal unique (pauses/durée active, ruck, club, batterie, séance à la demande) digéré sans contradiction.
+- **Preuves** : 1557 tests au total (1532 JVM + 17 Robolectric + content/domain), 0 échec.
+- **Guide d'intégration unique** : `docs/contracts/SPORT-INTEGRATION-GUIDE.md` (facade, contrats 46-54, invariants transversaux, preuves, limites honnêtes : androidTest compilés non exécutés faute d'appareil ; fuseau appareil recommandé ; escalade/aerobic documentées ; récurrences hebdo seules).
+- **Domaine Sport prêt pour l'intégration** ; en attente du raccord Codex.
+
 ### Checkpoint 54 — batterie d'évaluation multi-épreuves (branche vibe/battery-54-ef47ff)
 - **Correctif ciblé planning** : créneaux libres à durée RÉELLE (jusqu'au prochain engagement) ; une séance de 45 min ne chevauche plus jamais un engagement adjacent (budget réduit au créneau, < 20 min = écart expliqué) ; contre-épreuve dédiée.
 - **Nouvelle capacité** : `AssessmentBattery`/`BatteryItem`/`BatteryTarget`/`BatteryResult` + moteur `AssessmentBatteryEngine` (pur) — procédure complète par épreuve (briefing, préparation avec allures JUSTIFIÉES, blockers réutilisant BenchmarkPlanning, blocage des enchaînements maximaux sans ≥ 4 h), bilan par épreuve (manquante = ni échec ni zéro), écarts aux cibles personnelles dans l'unité du résultat, évolutions au MÊME protocole uniquement, aucun score global ni moyenne non comparable. Protocoles du pack uniquement ; résultats = TestResult standardisés (aucune seconde vérité).
