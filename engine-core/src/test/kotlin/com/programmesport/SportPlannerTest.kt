@@ -247,6 +247,33 @@ class SportPlannerTest {
         }
     }
 
+    // — 10c. Complément Sport 54 : la durée libre est IMPÉRATIVEMENT bornée à la
+    //         fin de Settings.windows, même si l'engagement suivant commence après la fenêtre.
+    @Test
+    fun `free slot duration is capped at the window end even when the next engagement starts later`() {
+        // Engagement mercredi 23:30 (APRÈS la fin de la fenêtre 15:00-23:00) :
+        // le créneau de 22:30 ne doit pas s'étendre à 23:30 (60 min) — il se
+        // termine à 23:00 (30 min), borné par la fenêtre réelle.
+        val lateClub = engagement("late", "Club tardif", "strength", DayOfWeek.WEDNESDAY, 23 * 60 + 30, 60)
+        val plan = SportPlanner.plan(pack, input(), listOf(lateClub), now, 7)
+        // Aucun créneau ne dépasse la fenêtre : la durée ne peut pas excéder
+        // la distance entre le début du créneau et 23:00.
+        val windowEndMinute = 23 * 60
+        plan.proposals.forEach { p ->
+            val startMinute = p.slot.startMinute
+            val maxAllowed = windowEndMinute - startMinute
+            assertTrue(
+                "cr\u00e9neau de ${p.slot.minutes} min \u00e0 $startMinute d\u00e9passe la fen\u00eatre (max $maxAllowed)",
+                p.slot.minutes <= maxAllowed,
+            )
+        }
+        // Vérification directe : le créneau de 22:30, s'il existe, fait exactement 30 min.
+        val slot2230 = plan.proposals.map { it.slot }.firstOrNull { s ->
+            Instant.ofEpochMilli(s.dayAt).atZone(zone).toLocalDate().dayOfWeek == DayOfWeek.WEDNESDAY && s.startMinute == 22 * 60 + 30
+        }
+        if (slot2230 != null) assertEquals(30, slot2230.minutes)
+    }
+
     // — 10. Conservation : les exceptions persistent sur l'engagement, le recalcul est stable —
     @Test
     fun `recalculation is deterministic and keeps engagement information`() {

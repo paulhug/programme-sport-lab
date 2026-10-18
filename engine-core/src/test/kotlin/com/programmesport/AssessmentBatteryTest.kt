@@ -204,6 +204,38 @@ class AssessmentBatteryTest {
         )
     }
 
+    // — 9b. Complément Sport 54 : la PREMIÈRE épreuve maximale n'est jamais bloquée
+    //        par des épreuves futures ; seule la récupération après un maximal
+    //        ANTÉRIEUR contraint, et le champ de repos reste une consigne (pas une preuve).
+    @Test
+    fun `first maximal event is never blocked by later events and rest is a directive not a proof`() {
+        // Léger (order 1) puis Cooper (order 2) : la PREMIÈRE épreuve (Léger)
+        // ne doit porter AUCUN bloqueur d'enchaînement — le Cooper est futur.
+        val items = listOf(
+            BatteryItem("i1", "leger_20m", order = 1, restMinutesBefore = 10),
+            BatteryItem("i2", "cooper_720", order = 2, restMinutesBefore = 30),
+        )
+        val b = AssessmentBattery("b", "Deux maximaux", items, AssessmentBattery.Status.PLANNED, now)
+        val report = AssessmentBatteryEngine.build(pack, input(), emptyList(), b, emptyList(), now)
+        val legerStage = report.stages.first { it.item.protocolId == "leger_20m" }
+        assertTrue(
+            "la première épreuve ne doit pas être bloquée par les futures : ${legerStage.blockers}",
+            legerStage.blockers.none { it.contains("Effort maximal") },
+        )
+        // L'épreuve SUIVANTE reste contrainte par le maximal antérieur — et le
+        // message dit que la récupération déclarée est une consigne, pas une preuve.
+        val cooperStage = report.stages.first { it.item.protocolId == "cooper_720" }
+        assertTrue(cooperStage.blockers.any { it.contains("consigne, elle ne prouve pas le repos effectué") })
+        // Avec l'intervalle suffisant (≥ 4 h) déclaré, le bloqueur disparaît.
+        val spaced = b.copy(items = listOf(
+            items[0],
+            items[1].copy(restMinutesBefore = 250),
+        ))
+        val reportSpaced = AssessmentBatteryEngine.build(pack, input(), emptyList(), spaced, emptyList(), now)
+        val cooperSpaced = reportSpaced.stages.first { it.item.protocolId == "cooper_720" }
+        assertTrue(cooperSpaced.blockers.none { it.contains("Effort maximal") })
+    }
+
     // — 9. Douleur : les bloqueurs existants s'appliquent à l'épreuve (aucune dérogation) —
     @Test
     fun `active pain blocks the maximal events with existing rules`() {

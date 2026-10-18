@@ -195,16 +195,19 @@ object AssessmentBatteryEngine {
         } catch (e: Exception) {
             errors += "Épreuve ${protocol.name} : vérification impossible — $e"
         }
-        // Efforts maximaux : deux MAX le même jour ne s'enchaînent pas.
+        // Efforts maximaux (complément Sport 54) : l'enchaînement ne concerne que
+        // les épreuves maximales ANTÉRIEURES (order < item.order) — la première
+        // épreuve d'une batterie n'est jamais bloquée par des épreuves futures.
+        // Le champ de récupération est une CONSIGNE de procédure, pas une preuve
+        // de repos effectué : l'intervalle déclaré reste exigé avant le démarrage.
         val isMax = protocol.guided?.mode in setOf(BenchmarkMode.MAX_REPS, BenchmarkMode.SHUTTLE, BenchmarkMode.RUN_DISTANCE, BenchmarkMode.RUN_TIME)
         if (isMax) {
-            val otherMax = battery.items.filter { it.id != item.id && it.order != item.order }.mapNotNull { other ->
-                pack.tests.firstOrNull { it.id == other.protocolId }?.takeIf { p ->
-                    p.guided?.mode in setOf(BenchmarkMode.MAX_REPS, BenchmarkMode.SHUTTLE, BenchmarkMode.RUN_DISTANCE, BenchmarkMode.RUN_TIME)
-                }?.name
-            }
-            if (otherMax.isNotEmpty() && item.restMinutesBefore < 240)
-                errors += "Effort maximal (${protocol.name}) enchaîné avec d'autres efforts maximaux (${otherMax.joinToString()}) : prévoyez au moins 4 h de récupération ou séparez les épreuves sur plusieurs jours — aucun forçage."
+            val earlierMax = battery.items
+                .filter { it.order < item.order }
+                .mapNotNull { other -> pack.tests.firstOrNull { it.id == other.protocolId } }
+                .filter { p -> p.guided?.mode in setOf(BenchmarkMode.MAX_REPS, BenchmarkMode.SHUTTLE, BenchmarkMode.RUN_DISTANCE, BenchmarkMode.RUN_TIME) }
+            if (earlierMax.isNotEmpty() && item.restMinutesBefore < 240)
+                errors += "Effort maximal (${protocol.name}) après ${earlierMax.joinToString { it.name }} : prévoyez au moins 4 h de récupération après l'effort maximal précédent ou séparez les épreuves sur plusieurs jours — la récupération déclarée est une consigne, elle ne prouve pas le repos effectué ; aucun forçage."
         }
         return errors.distinct()
     }

@@ -30,7 +30,24 @@ Contre-épreuve dédiée dans SportPlannerTest.
 - **Résultats** : des TestResult standardisés comme tous les autres (aucune
   seconde vérité), avec protocole, date, conditions et provenance conservés.
 
-## Tests — 1530 exécutés, 0 échec
+## Complément ciblé (même branche, même PR)
+Deux incohérences vérifiées et corrigées :
+1. **Batteries maximales** : `blockersFor` examinait toutes les épreuves
+   maximales (futures comprises) — la première épreuve était bloquée à tort.
+   Corrigé : seules les épreuves maximales ANTÉRIEURES (order < item.order)
+   contraignent ; le champ de récupération est explicitement une CONSIGNE, pas
+   une preuve de repos effectué (dit dans le message). Contre-épreuve :
+   `first maximal event is never blocked by later events and rest is a
+   directive not a proof` (première épreuve libre, la suivante contrainte,
+   intervalle ≥ 4 h déclaré → bloqueur levé).
+2. **Planning** : la durée libre pouvait dépasser la fin de Settings.windows
+   quand l'engagement suivant commençait après la fenêtre. Corrigé : durée
+   IMPÉRATIVEMENT bornée à la fin réelle de la fenêtre. Contre-épreuve :
+   `free slot duration is capped at the window end even when the next
+   engagement starts later` (engagement 23:30, fenêtre 15:00-23:00 : créneau
+   22:30 = 30 min, jamais 60).
+
+## Tests — 1532 exécutés, 0 échec
 `AssessmentBatteryTest` (11 scénarios) : démonstration complète création →
 préparation → exécution (Léger, tractions, gainage) → interruption → bilan
 partiel daté → comparaison ultérieure ; allure justifiée vs non fabriquée ;

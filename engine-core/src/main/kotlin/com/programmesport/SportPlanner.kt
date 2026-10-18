@@ -172,10 +172,15 @@ object SportPlanner {
                 }
                 if (!overlapsStart) {
                     // Durée libre réelle : jusqu'au prochain engagement qui
-                    // commence APRÈS le créneau, ou la fin de la fenêtre.
+                    // commence APRÈS le créneau, IMPÉRATIVEMENT bornée à la fin
+                    // réelle de la fenêtre de disponibilité (complément Sport 54 :
+                    // un engagement suivant commençant après la fenêtre ne doit
+                    // jamais étendre le créneau au-delà de celle-ci).
+                    val windowEnd = dayStartMs + toMin * 60_000L
                     val nextBusyStart = allBusy.filter { (start, _) -> start > slotStart }
                         .minOfOrNull { it.first }
-                    val freeMs = (nextBusyStart ?: (dayStartMs + toMin * 60_000L)) - slotStart
+                    val freeUntilMs = minOf(nextBusyStart ?: windowEnd, windowEnd)
+                    val freeMs = freeUntilMs - slotStart
                     val freeMinutes = (freeMs / 60_000L).toInt()
                     if (freeMinutes >= 30) freeSlots += FreeSlot(dayStartMs, minute, freeMinutes)
                 }
