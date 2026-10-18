@@ -87,11 +87,19 @@ object MultisportProgress {
                     "swim" -> "swim"
                     else -> null
                 }
-                if (discipline != null && activity.duration != null && activity.duration!! > 0) {
+                // SPORT 51 — durée ADMISSIBLE (règles Sport 50) : la durée d'effort
+                // mesurée prime sur le temps écoulé (une sortie vélo de 60 min dont
+                // 20 de pauses avec 40 min mesurées ne compte QUE 40 min) ; une
+                // sortie REJETÉE (périodes sans données, donnée incohérente) reste
+                // consultable dans le journal mais ne fabrique ni tendance ni
+                // progression non démontrée. Rétrocompatible : PAR_DEFAULT sans
+                // durée active retombe sur le temps écoulé, comme toujours.
+                val seconds = if (discipline != null) ActiveDuration.admissibleSeconds(activity) else null
+                if (discipline != null && seconds != null && seconds > 0) {
                     facts += DisciplineFact(
                         discipline = discipline,
                         at = activity.at,
-                        seconds = activity.duration!!,
+                        seconds = seconds,
                         distanceM = activity.distanceM?.takeIf { it > 0 },
                         activityId = activity.id,
                         phaseId = "",
