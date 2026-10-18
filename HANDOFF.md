@@ -15,6 +15,15 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## Causes géographiques typées
+
+- Branche : `grok/causes-geo`, depuis `40a80c39f6ce48f9a46b7b3372a29f3039979408` (docs des longs GPX, PR #25). Elle ne déplace pas `grok/gpx-long-itineraires` ni la PR #102.
+- Code : `5614f14da8a123452cde361c2fc17d72542ccf9b`. Raccord : `docs/grok/CAUSES-GEO.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-18-CAUSES-GEO.md`. Ce n'est pas un cycle G56. Partie Grok de CV-MOTEURS-1 seulement.
+- `GeoFidelity` lit les décisions déjà prises. Une durée inconnue reste null. `deadlineAllowed` exige une estimation justifiée. L'ordre d'une pesée n'est pas une sécurité. Une heure de roadbook incertaine n'est pas une arrivée à afficher. `CONTRACT_VERSION` reste 9.
+- Géométrie : IGN Guillestre → Ceillac du 12 octobre 2026, boucle BRouter publique, tuiles Monaco déjà dans le dépôt. Les contre-épreuves sans allure, à montée trop forte, à relief incomplet ou à trou sont synthétiques. Aucun corpus sous licence n'a été téléchargé.
+- JVM ciblée, 18 octobre 2026, vers 20:42 UTC, hors ligne, strict : `GeoFidelityChainTest` 3/3, `RouteDurationTest` 10/10, `OutingFiguresTest` 5/5, `RoadbookTest` 4/4, `OutdoorPrepareTest` 3/3, `OutdoorFacadeContractTest` 7/7, `MessagesContractTest` 3/3, `OutdoorUseTest` 7/7, `PlanFiguresTest` 3/3. Pas la suite complète. Pas d'APK.
+- Android garde la session, le journal, `RecordedGpx` et les cartes de la PR #95. Lire `GeoCause`, pas la phrase du moteur. Ne pas ouvrir `OutdoorFollow` dans le démarrage de l'enregistrement.
+
 ## Longs itinéraires GPX
 
 - Branche : `grok/gpx-long-itineraires`, depuis `e379c81b06930a497d12fdc0135ce8e94c62d17e` (docs de la préparation, PR #23). Elle ne déplace pas `grok/preparation-sortie` ni la PR #102.
