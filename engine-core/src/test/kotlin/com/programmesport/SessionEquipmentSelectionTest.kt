@@ -45,7 +45,7 @@ class SessionEquipmentSelectionTest {
         sessionEquipment: Set<String> = emptySet(),
         minutes: Int = 45,
         bodyweightOnly: Boolean = false,
-    ) = SessionOnDemandRequest(SessionKind.STRENGTH, minutes, bodyweightOnly, false, focus, sessionEquipment, emptySet(), now)
+    ) = SessionOnDemandRequest(SessionKind.STRENGTH, minutes, bodyweightOnly, false, focus, null, null, sessionEquipment, emptySet(), now)
 
     private fun mainSteps(p: SessionOnDemandProposal) =
         p.plan!!.plan.steps.filter { it.block == Block.MAIN }
@@ -253,7 +253,7 @@ class SessionEquipmentSelectionTest {
         )
         val p = SessionOnDemand.propose(
             pack, allConfirmed, now,
-            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, false, null, emptySet(), emptySet(), now),
+            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, false, null, null, null, emptySet(), emptySet(), now),
         )
         assertTrue(p.blockers.isEmpty())
         assertEquals(
@@ -263,7 +263,7 @@ class SessionEquipmentSelectionTest {
         // gymSetup cp46 : socle salle inchangé.
         val gym = SessionOnDemand.propose(
             pack, allConfirmed, now,
-            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, true, null, emptySet(), emptySet(), now),
+            SessionOnDemandRequest(SessionKind.STRENGTH, 45, false, true, null, null, null, emptySet(), emptySet(), now),
         )
         assertTrue(gym.blockers.isEmpty())
         val gymMains = gym.plan!!.plan.steps.filter { it.block == Block.MAIN }.map { it.exercise }

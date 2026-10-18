@@ -16,6 +16,52 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 53 — planning sportif adaptatif et activités en club (branche vibe/planning-53-ef47ff)
+- **Nouvelle capacité** : `SportEngagement` (récurrent hebdo/ponctuel, heure locale du lieu, fuseau IANA, validité, statut, exceptions datées annulation/déplacement) + `Settings.timeZoneId` optionnel (null = UTC historique) ; moteur `SportPlanner` (pur, déterministe) : occurrences par fuseau, créneaux libres depuis Settings.windows, séances complémentaires complètes via SessionOnDemand.propose avec RAISON de placement, écarts DITS (conflits chevauchants, horizon saturé), trajectoire glissante sans dette. Un engagement ne crée jamais de résultat ni de charge (invariant testé).
+- **Correctif révélé par tests** : créneaux évalués en UTC contre engagements en heure locale (décalage 2 h) — résolu par le fuseau des réglages.
+- **Tests** : 11 scénarios (`SportPlannerTest`) ; **1518 exécutés, 0 échec** ; Sport 48-52 intacts.
+- Contrat Codex : `docs/contracts/SPORT53-PLANNING-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-53-PLANNING-ADAPTATIF.md`.
+
+### Checkpoint 52 — cohérence de la charge et de la fatigue avec Sport 50/51 (branche vibe/contribution-fatiigue-52-ef47ff)
+- **Engine.contribution** (activités sans séries) consulte le verdict `ActiveDuration` (réutilisé, jamais un second système) : durée ADMISSIBLE pour les sorties admises (60/20/40 contribue comme une vraie 40 min) ; réponse PRUDENTE pour les rejetées — une mesure insuffisante n'est pas une preuve d'absence d'effort : dose minimale plafonnée (≤ 0,25) sur le RPE déclaré quand un temps écoulé atteste l'activité, zéro sans information fiable ; rétrocompatibilité PAR_DEFAULT exacte au centième ; séries réalisées préservées.
+- **Conséquences** : replay (fatigue fondée sur l'effort démontré, DATA_GAPS sans gonflement), espacement difficile et Coach alimentés par des états honnêtes, doublons par id inchangés.
+- **Tests** : 11 contre-épreuves (`ContributionCoherenceTest`) ; **1507 exécutés, 0 échec** ; Sport 48-51 intacts.
+- Contrat : `docs/contracts/SPORT52-CONTRIBUTION-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-52-CONTRIBUTION-COHERENCE.md`.
+
+### Checkpoint 51 — garanties Sport 50 propagées aux consommateurs restants (branche vibe/active-consumers-51-ef47ff)
+- **MultisportProgress.byDiscipline** (mono-discipline) : durée ADMISSIBLE au lieu du temps écoulé brut — 60 min écoulées dont 20 de pauses avec 40 mesurées comptent 40 min ; sorties REJECTED exclues des faits (consultables, aucune tendance) ; PAR_DEFAULT rétrocompatible ; phases multisport distinctes (correction d'une phase sans toucher les autres).
+- **CoachRecovery.review** : contre-épreuve — sortie d'endurance REJECTED = pas une exposition démontrée (reprise non créditée) ; activités prouvées par séries (musculation, phases multisport) intactes ; sorties admises et historiques restent légitimes.
+- **GoalProgress** : progression fondée uniquement sur les faits admissibles (raccord amont vérifié).
+- **Tests** : 7 contre-épreuves (`ActiveConsumersTest`) ; **1496 exécutés, 0 échec** ; Sport 48/49B/50 intacts.
+- Contrat : `docs/contracts/SPORT51-CONSOMMATEURS-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-51-CONSOMMATEURS-DUREE-ACTIVE.md`.
+
+### Checkpoint 50 — durée active, pauses et progression multisport réelle (branche vibe/active-duration-50-ef47ff)
+- **Contrat Work** (OUTDOOR-JOURNAL-WORK-20261018) : `Activity.activeDuration` (durée d'effet mesurée, pauses exclues) + `Activity.effortContinuity` (PAR_DEFAULT/CONTINUOUS/PAUSES_DECLARED/DATA_GAPS), champs optionnels en fin de constructeur — rétrocompatibilité exacte des appels Android. Moteur `ActiveDuration` : verdicts d'admissibilité par sortie et par discipline — la course exige un effort continu (une sortie avec pause ne devient JAMAIS une course continue démontrée), marche/vélo/natation/ruck admettent le volume sur durée active, DATA_GAPS rejetés, incohérences rejetées jamais corrigées.
+- **Branché** sur EnduranceProgress (allure sur durée admissible), RunSessionsOnDemand (sortie longue), MultisportOnDemand (volumes, charge ruck ≥ 30 min admissibles), SessionOnDemand. Aucune vitesse/puissance/distance/charge/VMA inventée.
+- **Tests** : 15 cas limites (`ActiveDurationTest`) ; **1489 exécutés, 0 échec** ; garanties 48/49B conservées (régression verte complète).
+- Contrat d'intégration : `docs/contracts/SPORT50-DUREE-ACTIVE-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-50-DUREE-ACTIVE.md`.
+
+### Checkpoint 49B — types de séances multisports (extension, même branche)
+- `MultisportOnDemand.MultisportSessionKind` : ENDURANCE (défaut = cp49 exact), INTERVALS (marche/vélo/ruck : efforts par durées 2-4 min, récupération 1-2 min, séries bornées par le démontré, intensité par perception — AUCUNE vitesse ni puissance inventée), HILLY_WALK (relief réel inconnu, aucun dénivelé inventé, GEO jamais requis). Natation : fractionné REFUSÉ honnêtement (aucune référence d'allure aquatique), endurance intacte.
+- Conversation : « plutôt fractionné » sur la discipline multisport établie, « randonnée vallonnée » porte WALK, dernier choix conservé ; « fractionné » contextuel (course → type cp48).
+- 10 nouveaux tests (`MultisportSessionTypeTest`) ; **1473 exécutés, 0 échec** ; Sport 48 intact (re-testé) ; rétrocompatibilité cp49 exacte (null=ENDURANCE).
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49B-TYPES-MULTISPORT.md`.
+
+### Checkpoint 49 — séance libre multisport (branche indépendante vibe/multisport-49-ef47ff)
+- **SessionKind étendu** : WALK, BIKE, SWIM, HYROX, RUCK, CLIMB — squelettes RÉELS via `MultisportOnDemand` (pur) : marche/rando bornée par le démontré avec terrain inconnu dit ; ruck avec charge portée DÉMONTRÉE (carriedKg repris) ou INCONNUE (méthode + saisie, jamais 0 kg) ; vélo endurance sans aucune puissance inventée (travail ciblé refusé honnêtement) ; natation en piscine surveillée confirmée uniquement, aucune distance inventée ; HYROX = réutilisation PURE de HyroxPrograms (objectif actif requis, aucun empilement) ; escalade = prescription refusée honnêtement, pratique libre enregistrable distinguée.
+- **Correctif découvert par contre-épreuve** : le squelette focus (matériel de séance 47B compris) est borné à la musculation — une sélection de matériel ne déroute plus les disciplines non-musculation.
+- **Matériel de séance 47B honoré sur les sports équipés** : déclarer "bike"/"pool" dans sessionEquipment suffit (testé natation avec bassin du jour uniquement).
+- **Tests** : 20 nouveaux (`MultisportOnDemandTest`) ; 1463 exécutés, 0 échec. Rétrocompatibilité 46/47B/48 exacte. Conversation : randonnée, vélo, natation, hyrox, ruck, escalade reconnus.
+- Détail : `docs/evidence/mistral-sport/CHECKPOINT-49-SEANCE-LIBRE-MULTISPORT.md`. PR #8 et la branche stable 47B ne sont pas touchées.
+
+### Checkpoint 48 — séances de course à la demande, types réels (branche dédiée vibe/run-sessions-48-ef47ff)
+- **Types réels dans la demande libre** : `RunSessionsOnDemand.Kind` (EASY défaut = cp46 exact, TEMPO, THRESHOLD, SHORT_INTERVALS, LONG_INTERVALS, VMA, LONG_RUN) via `SessionOnDemandRequest.runKind` (optionnel) et `propose(..., tests)` (optionnel). Réutilise RunTrainingZones (Léger mesuré / Cooper estimatif, jamais de VMA inventée) — pas de second moteur. Le type change réellement la prescription (structures et fenêtres d'allure distinctes, testé).
+- **Correctif sortie longue** : plus de 70 min fixes ni VMA exigée — durée bornée par la dernière sortie démontrée × 1,25 et le budget ; sans base de 40 min démontrée, refus explicatif avec la voie de progression. Une demande de 35 min ne reçoit jamais 70.
+- **Conversation** : « fractionné court de 40 minutes », « finalement une course facile de 35 minutes » (dernier type ET dernière durée explicites remplacent l'acquis — la durée re-dite met à jour), « tempo plutôt qu'un footing ». Refus des types VMA sans test : explicite, avec la voie de calibration et l'offre de la course facile — aucune boucle.
+- **Côtes** : refus conservé sans relief réel ; contrat futur Outdoor documenté (parcours réel validé), jamais de pente fictive, GEO jamais requis pour le plat.
+- **Tests** : 13 nouveaux (`RunSessionsOnDemandTest`) ; 1443 exécutés, 0 échec. Réto-compatibilité : null/EASY = course facile cp46 identique.
+- **Branche dédiée** créée depuis 1085cd2 (47B stable) : Work intègre 47B sur mistral/sport-2027 sans changements concurrents. Détail : `docs/evidence/mistral-sport/CHECKPOINT-48-COURSE-A-DEMANDE.md`.
+
 ### Checkpoint 47B — correction ciblée de la sélection du matériel
 - **Défauts corrigés** (confirmés dans le code cp47) : focusSkeleton laissait le poids du corps devant le matériel demandé ; le Full Body ignorait sessionEquipment ; le matériel de séance exigeait une confirmation permanente (intersect réducteur).
 - **Sémantique 47B (contrat raccord Work 46, PR #86)** : `sessionEquipment` non vide = CONFIRMATION valable pour cette séance uniquement — utilisée en priorité par qualité du focus, sans aucune écriture dans le profil ; ids inconnus du catalogue jamais mobilisés (notice) ; inventaire permanent écarté pour la séance.
