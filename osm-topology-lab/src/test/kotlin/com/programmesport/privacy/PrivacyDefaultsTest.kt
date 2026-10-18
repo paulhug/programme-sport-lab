@@ -53,6 +53,7 @@ class PrivacyDefaultsTest {
         val txt = File(dir, "resume.json").readText()
         assertFalse("aucune coordonnée conservée", Regex("\"(lat|lon)").containsMatchIn(txt) || txt.contains("44.0"))
         assertNotNull(store.load())
+        assertNull("un ancien fichier n'invente pas le roadbook", store.loadRoadbook())
         now = now.plus(Duration.ofDays(6)); assertNotNull(store.load())
         now = now.plus(Duration.ofDays(2)); assertNull("expiré après 7 jours", store.load()); assertFalse(File(dir, "resume.json").exists())
         store.save(g.snapshot()); store.save(g.snapshot().copy(state = LiveGuidance.State.FINISHED)); assertNull(store.load())

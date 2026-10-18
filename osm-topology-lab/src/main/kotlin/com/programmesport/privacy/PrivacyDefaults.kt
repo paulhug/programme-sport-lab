@@ -2,6 +2,7 @@ package com.programmesport.privacy
 
 import com.programmesport.nav.CourseCues
 import com.programmesport.nav.LiveGuidance
+import com.programmesport.outing.RoadbookFollow
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -92,7 +93,7 @@ object LocationPolicy {
 class ResumeSnapshotStore(private val root: File, private val clock: () -> Instant = Instant::now, private val ttl: Duration = PrivacyDefaults.RESUME_TTL) {
     private val f get() = File(root, "resume.json")
 
-    @Synchronized fun save(s: LiveGuidance.Snapshot, cues: CourseCues.Snapshot? = null) {
+    @Synchronized fun save(s: LiveGuidance.Snapshot, cues: CourseCues.Snapshot? = null, roadbook: RoadbookFollow.Snapshot? = null) {
         if (s.state == LiveGuidance.State.FINISHED) { clear(); return }
         root.mkdirs()
         val json = buildJsonObject {
@@ -103,6 +104,12 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
             if (cues != null) put("cues", buildJsonObject {
                 put("started", cues.started); put("stopped", cues.stopped); cues.alongM?.let { put("alongM", it) }
                 put("said", buildJsonArray { cues.said.sorted().forEach { add(JsonPrimitive(it)) } })
+            })
+            if (roadbook != null) put("roadbook", buildJsonObject {
+                put("confirmedM", roadbook.confirmedM)
+                put("reached", buildJsonObject { roadbook.reached.keys.sorted().forEach { id -> put(id, roadbook.reached.getValue(id)) } })
+                put("reachedAlong", buildJsonObject { roadbook.reachedAlong.keys.sorted().forEach { id -> put(id, roadbook.reachedAlong.getValue(id)) } })
+                put("skipped", buildJsonArray { roadbook.skipped.sorted().forEach { add(JsonPrimitive(it)) } })
             })
         }
         com.programmesport.place.SafeFiles.writeAtomically(f, File(root, "resume.json.tmp")) { it.write(json.toString().toByteArray()) }
@@ -141,6 +148,27 @@ class ResumeSnapshotStore(private val root: File, private val clock: () -> Insta
             )
         }.getOrNull()
     }
+
+    /**
+     * Progression confirmée du roadbook, dans le même fichier.
+     * Identifiants, distances sur le tracé et heures. Pas de latitude.
+     * Absent sur un ancien `resume.json` : aucun franchissement n'est inventé.
+     */
+    @Synchronized fun loadRoadbook(): RoadbookFollow.Snapshot? {
+        if (load() == null) return null
+        val o = runCatching { Json.parseToJsonElement(f.readText()).jsonObject }.getOrNull() ?: return null
+        val c = o["roadbook"]?.jsonObject ?: return null
+        return runCatching {
+            val reached = c["reached"]?.jsonObject?.entries?.associate { (k, v) -> k to v.jsonPrimitive.content.toLong() } ?: emptyMap()
+            val along = c["reachedAlong"]?.jsonObject?.entries?.associate { (k, v) -> k to v.jsonPrimitive.content.toDouble() } ?: emptyMap()
+            val skipped = c["skipped"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet()
+            RoadbookFollow.Snapshot(
+                c["confirmedM"]?.jsonPrimitive?.content?.toDouble() ?: 0.0,
+                reached, along, skipped,
+            )
+        }.getOrNull()
+    }
+
     /** Fin de sortie (arrivée, abandon) : rien ne reste. */
     @Synchronized fun clear() { Files.deleteIfExists(f.toPath()); Files.deleteIfExists(File(root, "resume.json.tmp").toPath()) }
 }
