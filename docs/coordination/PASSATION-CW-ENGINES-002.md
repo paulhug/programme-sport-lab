@@ -1,7 +1,7 @@
 # Passation CW-ENGINES-002 → Codex (Android) et Claude (Experience) : réception sélective
 
 Source : `paulhug/programme-sport-lab`, branche `grokbot3/cw-engines-002-typed-reasons`, code testé `02fe9a6d`
-(base `e6723468`, PR #24). PR brouillon : **à compléter à l'ouverture**. Rien n'est fusionné. Aucune action n'est
+(base `e6723468`, PR #24). PR brouillon : **#30** https://github.com/paulhug/programme-sport-lab/pull/30 (base `vibe/free-run-goals-ef47ff`). Rien n'est fusionné. Aucune action n'est
 imposée : chacun prend ce qui lui sert.
 
 ## À prendre, à laisser
