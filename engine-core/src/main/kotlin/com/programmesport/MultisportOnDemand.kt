@@ -70,6 +70,7 @@ object MultisportOnDemand {
         val plan: Plan?,
         val blockers: List<String>,
         val notices: List<String>,
+        val facts: SportFacts.Sheet = SportFacts.Sheet(),
     )
 
     fun build(
@@ -85,30 +86,43 @@ object MultisportOnDemand {
     ): Report {
         val blockers = mutableListOf<String>()
         val notices = mutableListOf<String>()
-        if (input.live) blockers += "Terminez ou interrompez explicitement la séance en cours avant d'en préparer une autre."
+        val facts = SportFacts.Draft()
+        if (input.live) blockers += facts.refuse(
+            SportFacts.RefusalCode.SESSION_LIVE,
+            "Terminez ou interrompez explicitement la séance en cours avant d'en préparer une autre.",
+            SportFacts.Remedy.FINISH_OR_INTERRUPT_LIVE,
+        )
         val activePain = input.pain.filter { it.status != "resolved" && (it.until == null || it.until!! > now) }
-        if (activePain.any { it.redFlag }) blockers += "Signal d'alerte actif : aucune proposition d'effort."
-        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
+        if (activePain.any { it.redFlag }) blockers += facts.refuse(
+            SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+            "Signal d'alerte actif : aucune proposition d'effort.",
+        )
+        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList(), facts.freeze())
         val type = sessionType ?: MultisportSessionKind.ENDURANCE
-        // Fractionné en natation : AUCUNE référence d'allure aquatique au catalogue —
-        // refus honnête avec la voie réelle, jamais des durées « d'effort » inventées
-        // sans garde-fou de perception fiable dans l'eau.
         if (type == MultisportSessionKind.INTERVALS && kind == SessionKind.SWIM) {
             return Report(
                 null,
                 listOf(
-                    "Fractionné en natation : le catalogue ne définit aucune allure ni distance de référence en piscine permettant de borner honnêtement des efforts. Endurance en piscine surveillée reste proposable ; la pratique libre reste enregistrable.",
-                    "Voie réellement disponible : des fiches techniques de natation avec allures de référence (comme le Luc Léger pour la course) — aucune n'existe encore au catalogue.",
+                    facts.refuse(
+                        SportFacts.RefusalCode.INTENSITY_NOT_JUSTIFIED,
+                        "Fractionné en natation : le catalogue ne définit aucune allure ni distance de référence en piscine permettant de borner honnêtement des efforts. Endurance en piscine surveillée reste proposable ; la pratique libre reste enregistrable.",
+                        SportFacts.Remedy.CHOOSE_OTHER_DISCIPLINE,
+                    ),
+                    facts.refuse(
+                        SportFacts.RefusalCode.CATALOGUE_GAP,
+                        "Voie réellement disponible : des fiches techniques de natation avec allures de référence (comme le Luc Léger pour la course) — aucune n'existe encore au catalogue.",
+                    ),
                 ),
                 emptyList(),
+                facts.freeze(),
             )
         }
         return when (kind) {
-            SessionKind.WALK -> walk(input, now, budget, activePain, notices, ruck = false, type)
-            SessionKind.RUCK -> walk(input, now, budget, activePain, notices, ruck = true, type)
-            SessionKind.BIKE -> bike(input, now, budget, activePain, notices, effectiveEquipmentIds, type)
-            SessionKind.SWIM -> swim(input, now, budget, activePain, notices, effectiveEquipmentIds)
-            else -> Report(null, emptyList(), emptyList()) // hyrox/climb gérés par propose
+            SessionKind.WALK -> walk(input, now, budget, activePain, notices, facts, ruck = false, type)
+            SessionKind.RUCK -> walk(input, now, budget, activePain, notices, facts, ruck = true, type)
+            SessionKind.BIKE -> bike(input, now, budget, activePain, notices, facts, effectiveEquipmentIds, type)
+            SessionKind.SWIM -> swim(input, now, budget, activePain, notices, facts, effectiveEquipmentIds)
+            else -> Report(null, emptyList(), emptyList(), facts.freeze())
         }
     }
 
@@ -125,33 +139,38 @@ object MultisportOnDemand {
         budget: Int,
         activePain: List<Pain>,
         notices: MutableList<String>,
+        facts: SportFacts.Draft,
         ruck: Boolean,
         type: MultisportSessionKind,
     ): Report {
         val blockers = mutableListOf<String>()
         if (input.settings.availability["walk"]?.let { it != "active" } == true)
-            blockers += "La marche est en pause ou indisponible dans vos préférences."
+            blockers += facts.refuse(SportFacts.RefusalCode.SPORT_PAUSED, "La marche est en pause ou indisponible dans vos préférences.")
         if (painBlocking(activePain, setOf("hanche", "genou", "cheville")))
-            blockers += "Une douleur active couvre les appuis (hanche, genou ou cheville) : la marche est reportée, pas contournée."
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Une douleur active couvre les appuis (hanche, genou ou cheville) : la marche est reportée, pas contournée.",
+            )
         if (ruck && painBlocking(activePain, setOf("dos", "epaule")))
-            blockers += "Une douleur active couvre le dos ou les épaules : la marche avec charge est reportée — aucune variante inventée."
-        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Une douleur active couvre le dos ou les épaules : la marche avec charge est reportée — aucune variante inventée.",
+            )
+        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList(), facts.freeze())
 
         val sport = if (ruck) "ruck" else "walk"
-        // SPORT 50 : volume démontré sur la durée ADMISSIBLE (active mesurée en
-        // priorité) — les sorties rejetées (données incohérentes, périodes sans
-        // données) ne gonflent jamais le niveau démontré.
-        val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == sport }
-            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
-            .maxByOrNull { it.first.at }?.second
+        val demonstrated = latest(input, now, sport)
+        val demonstratedSeconds = demonstrated?.second
         val overhead = 12
         val budgetMainSeconds = ((budget - overhead) * 60).coerceAtLeast(300)
+        val prudent = if (ruck) RUCK_PRUDENT_SECONDS else WALK_PRUDENT_SECONDS
+        val uncapped = demonstratedSeconds?.let { (it * DEMONSTRATED_FACTOR).toLong() }
         val mainSeconds = when {
-            demonstratedSeconds == null ->
-                (if (ruck) RUCK_PRUDENT_SECONDS else WALK_PRUDENT_SECONDS).coerceAtMost(budgetMainSeconds)
-            else -> (demonstratedSeconds * DEMONSTRATED_FACTOR).toLong().coerceAtMost(budgetMainSeconds.toLong()).toInt()
+            demonstratedSeconds == null -> prudent.coerceAtMost(budgetMainSeconds)
+            else -> uncapped!!.coerceAtMost(budgetMainSeconds.toLong()).toInt()
         }
+        var confirm = false
+        var carriedKg: Double? = null
         notices += if (demonstratedSeconds == null)
             "Aucune sortie $sport démontrée : volume prudent de démarrage (${mainSeconds / 60} min), aucune performance supposée."
         else
@@ -169,13 +188,17 @@ object MultisportOnDemand {
                     (ActiveDuration.admissibleSeconds(a) ?: 0) >= RUCK_DEMONSTRATED_MIN_SECONDS
                 }?.carriedKg
             if (demonstratedCarried != null) {
+                carriedKg = demonstratedCarried
                 loadNote = "Poids porté : ${demonstratedCarried} kg, repris de votre dernier ruck démontré — aucune extrapolation. Saisissez le poids réellement porté à la validation ; la comparabilité ruck exige la même charge déclarée."
                 notices += "Charge portée reprise de votre dernier ruck démontré (${demonstratedCarried} kg déclarés) — aucune extrapolation ; saisie réelle exigée à la validation."
             } else {
+                confirm = true
                 loadNote = "Poids porté INCONNU — aucune donnée initiale. Commencez léger (sac à dos comfortable, environ 20 % du poids du corps au maximum), ajustez dès que la posture change, et saisissez le poids réellement porté ; il ne sera jamais estimé ni remplacé par 0 kg."
                 notices += "Charge portée inconnue : méthode de choix prudente donnée, saisie réelle exigée — jamais 0 kg ni une charge inventée."
             }
         }
+        facts.duration = bounded(budget, mainSeconds, demonstrated?.first, demonstratedSeconds, uncapped, prudent, confirm, if (confirm) SportFacts.Limitation.UNKNOWN_CARRIED_WEIGHT else null)
+            .copy(carriedKg = carriedKg)
 
         val id = if (ruck) "on-demand-ruck-$now" else "on-demand-walk-$now"
         val baseInstruction = buildString {
@@ -243,30 +266,46 @@ object MultisportOnDemand {
             steps = steps,
             reasons = notices.distinct(),
         )
-        return Report(plan, emptyList(), notices.distinct())
+        return Report(plan, emptyList(), notices.distinct(), facts.freeze(plan))
     }
 
     // — vélo —
 
-    private fun bike(input: Input, now: Long, budget: Int, activePain: List<Pain>, notices: MutableList<String>, effectiveEquipmentIds: Set<String>, type: MultisportSessionKind): Report {
+    private fun bike(
+        input: Input,
+        now: Long,
+        budget: Int,
+        activePain: List<Pain>,
+        notices: MutableList<String>,
+        facts: SportFacts.Draft,
+        effectiveEquipmentIds: Set<String>,
+        type: MultisportSessionKind,
+    ): Report {
         val blockers = mutableListOf<String>()
         if ("bike" !in effectiveEquipmentIds)
-            blockers += "Le vélo exige un vélo stationnaire confirmé (Exercices → Matériel, ou déclaré pour cette séance) ou une pratique libre enregistrée : aucune séance structurée n'est prescrite sans matériel confirmé."
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.EQUIPMENT_ABSENT,
+                "Le vélo exige un vélo stationnaire confirmé (Exercices → Matériel, ou déclaré pour cette séance) ou une pratique libre enregistrée : aucune séance structurée n'est prescrite sans matériel confirmé.",
+                SportFacts.Remedy.CONFIRM_EQUIPMENT,
+            )
         if (input.settings.availability["bike"]?.let { it != "active" } == true)
-            blockers += "Le vélo est en pause ou indisponible dans vos préférences."
+            blockers += facts.refuse(SportFacts.RefusalCode.SPORT_PAUSED, "Le vélo est en pause ou indisponible dans vos préférences.")
         if (painBlocking(activePain, setOf("hanche", "genou", "cheville")))
-            blockers += "Une douleur active couvre les appuis : le vélo est reporté, pas contourné."
-        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Une douleur active couvre les appuis : le vélo est reporté, pas contourné.",
+            )
+        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList(), facts.freeze())
 
-        val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == "bike" }
-            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
-            .maxByOrNull { it.first.at }?.second
+        val demonstrated = latest(input, now, "bike")
+        val demonstratedSeconds = demonstrated?.second
         val budgetMainSeconds = ((budget - 12) * 60).coerceAtLeast(300)
+        val uncapped = demonstratedSeconds?.let { (it * DEMONSTRATED_FACTOR).toLong() }
         val mainSeconds = when {
             demonstratedSeconds == null -> BIKE_PRUDENT_SECONDS.coerceAtMost(budgetMainSeconds)
-            else -> (demonstratedSeconds * DEMONSTRATED_FACTOR).toLong().coerceAtMost(budgetMainSeconds.toLong()).toInt()
+            else -> uncapped!!.coerceAtMost(budgetMainSeconds.toLong()).toInt()
         }
+        facts.duration = bounded(budget, mainSeconds, demonstrated?.first, demonstratedSeconds, uncapped, BIKE_PRUDENT_SECONDS, false, null)
         notices += if (demonstratedSeconds == null)
             "Aucune sortie vélo démontrée : volume prudent de démarrage, aucune puissance ni vitesse supposée."
         else
@@ -315,30 +354,45 @@ object MultisportOnDemand {
             id = id, name = "Vélo endurance à la demande", sport = "bike",
             steps = steps, reasons = notices.distinct(),
         )
-        return Report(plan, emptyList(), notices.distinct())
+        return Report(plan, emptyList(), notices.distinct(), facts.freeze(plan))
     }
 
     // — natation —
 
-    private fun swim(input: Input, now: Long, budget: Int, activePain: List<Pain>, notices: MutableList<String>, effectiveEquipmentIds: Set<String>): Report {
+    private fun swim(
+        input: Input,
+        now: Long,
+        budget: Int,
+        activePain: List<Pain>,
+        notices: MutableList<String>,
+        facts: SportFacts.Draft,
+        effectiveEquipmentIds: Set<String>,
+    ): Report {
         val blockers = mutableListOf<String>()
         if ("pool" !in effectiveEquipmentIds)
-            blockers += "La natation structurée exige un accès à un bassin confirmé (Exercices → Matériel, ou déclaré pour cette séance) et un bassin SURVEILLÉ : aucune séance n'est prescrite sans cela ; la pratique libre reste enregistrable."
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.POOL_UNCONFIRMED,
+                "La natation structurée exige un accès à un bassin confirmé (Exercices → Matériel, ou déclaré pour cette séance) et un bassin SURVEILLÉ : aucune séance n'est prescrite sans cela ; la pratique libre reste enregistrable.",
+                SportFacts.Remedy.CONFIRM_SUPERVISED_POOL,
+            )
         if (input.settings.availability["swim"]?.let { it != "active" } == true)
-            blockers += "La natation est en pause ou indisponible dans vos préférences."
+            blockers += facts.refuse(SportFacts.RefusalCode.SPORT_PAUSED, "La natation est en pause ou indisponible dans vos préférences.")
         if (painBlocking(activePain, setOf("epaule", "dos")))
-            blockers += "Une douleur active couvre les épaules ou le dos : la natation est reportée, pas contournée."
-        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Une douleur active couvre les épaules ou le dos : la natation est reportée, pas contournée.",
+            )
+        if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList(), facts.freeze())
 
-        val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == "swim" }
-            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
-            .maxByOrNull { it.first.at }?.second
+        val demonstrated = latest(input, now, "swim")
+        val demonstratedSeconds = demonstrated?.second
         val budgetMainSeconds = ((budget - 10) * 60).coerceAtLeast(300)
+        val uncapped = demonstratedSeconds?.let { (it * DEMONSTRATED_FACTOR).toLong() }
         val mainSeconds = when {
             demonstratedSeconds == null -> SWIM_PRUDENT_SECONDS.coerceAtMost(budgetMainSeconds)
-            else -> (demonstratedSeconds * DEMONSTRATED_FACTOR).toLong().coerceAtMost(budgetMainSeconds.toLong()).toInt()
+            else -> uncapped!!.coerceAtMost(budgetMainSeconds.toLong()).toInt()
         }
+        facts.duration = bounded(budget, mainSeconds, demonstrated?.first, demonstratedSeconds, uncapped, SWIM_PRUDENT_SECONDS, false, null)
         notices += if (demonstratedSeconds == null)
             "Aucune séance de natation démontrée : durée prudente de démarrage, AUCUNE distance ni compétence aquatique supposée."
         else
@@ -362,6 +416,48 @@ object MultisportOnDemand {
             id = id, name = "Natation à la demande", sport = "swim",
             steps = steps, reasons = notices.distinct(),
         )
-        return Report(plan, emptyList(), notices.distinct())
+        return Report(plan, emptyList(), notices.distinct(), facts.freeze(plan))
+    }
+
+    private fun latest(input: Input, now: Long, sport: String): Pair<Activity, Long>? =
+        input.activities
+            .filter { it.at <= now && it.sport == sport }
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }
+
+    private fun bounded(
+        budget: Int,
+        mainSeconds: Int,
+        activity: Activity?,
+        demonstratedSeconds: Long?,
+        uncapped: Long?,
+        prudentCapSeconds: Int,
+        confirm: Boolean,
+        limitationOverride: SportFacts.Limitation?,
+    ): SportFacts.DurationAdjustment {
+        val cause = when {
+            demonstratedSeconds == null && mainSeconds < prudentCapSeconds -> SportFacts.DurationCause.BUDGET_CAP
+            demonstratedSeconds == null -> SportFacts.DurationCause.PRUDENT_WITHOUT_HISTORY
+            uncapped != null && mainSeconds.toLong() < uncapped -> SportFacts.DurationCause.BUDGET_CAP
+            else -> SportFacts.DurationCause.DEMONSTRATED_FACTOR
+        }
+        val limitation = limitationOverride ?: when (cause) {
+            SportFacts.DurationCause.PRUDENT_WITHOUT_HISTORY -> SportFacts.Limitation.PRUDENT_START
+            SportFacts.DurationCause.DEMONSTRATED_FACTOR -> SportFacts.Limitation.DEMONSTRATED_LEVEL
+            SportFacts.DurationCause.BUDGET_CAP -> SportFacts.Limitation.BUDGET
+            else -> SportFacts.Limitation.NONE
+        }
+        return SportFacts.DurationAdjustment(
+            requestedMinutes = budget,
+            mainWorkSeconds = mainSeconds,
+            engineMinutes = null,
+            cause = cause,
+            factor = if (demonstratedSeconds == null) null else DEMONSTRATED_FACTOR,
+            referenceId = activity?.id,
+            referenceAt = activity?.at,
+            referenceOrigin = activity?.sources?.firstOrNull()?.origin,
+            limitation = limitation,
+            needsOneTimeConfirmation = confirm,
+        )
     }
 }

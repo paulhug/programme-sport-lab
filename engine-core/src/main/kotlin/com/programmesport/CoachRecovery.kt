@@ -90,4 +90,43 @@ object CoachRecovery {
         return pack.sports.find { it.id == activity.sport }?.qualities?.get(quality)?.let { it > 0 } == true ||
             activity.sets.any { row -> pack.exercises.find { it.id == row.exercise }?.transfers?.get(quality)?.let { it > 0 } == true }
     }
+
+    /**
+     * Occurrence et dose, sans changer [review].
+     * Une sortie faite peut être pratiquée sans compter comme dose de reprise.
+     * Une dose incomplète au sens de [WorkReference] est dite ; elle n'est pas
+     * retirée silencieusement du calcul historique.
+     */
+    fun account(pack: Pack, activity: Activity, goal: Goal, now: Long): SportFacts.ExposureAccount {
+        val practiced = activity.state == ActivityState.COMPLETED && activity.at <= now
+        val counts = practiced && relevant(pack, activity, goal)
+        val doseComplete = doseComplete(activity)
+        val exclusion = when {
+            !practiced -> SportFacts.DoseExclusion.NOT_PRACTICED
+            counts -> null
+            activity.sport in setOf("run", "bike", "walk", "swim", "ruck", "hike") &&
+                activity.sets.none { it.block == Block.MAIN && it.exercise == "run" } &&
+                ActiveDuration.verdict(activity).admissibility == ActiveDuration.Admissibility.REJECTED ->
+                SportFacts.DoseExclusion.DURATION_NOT_ADMISSIBLE
+            else -> SportFacts.DoseExclusion.NOT_RELEVANT_TO_GOAL
+        }
+        return SportFacts.ExposureAccount(activity.id, practiced, counts, doseComplete, exclusion)
+    }
+
+    private fun doseComplete(activity: Activity): Boolean? {
+        if (activity.targets.isEmpty()) return null
+        val byStep = activity.sets.groupBy { it.step }
+        return activity.targets.all { target ->
+            val rows = byStep[target.id] ?: return@all false
+            val exposure = ExerciseExposure(
+                activity = activity.id,
+                at = activity.at,
+                key = ExerciseLoad(target.load, target.perSide),
+                sets = rows,
+                target = target,
+                activityContext = activity.context,
+            )
+            WorkReference.issues(exposure, target).isEmpty()
+        }
+    }
 }

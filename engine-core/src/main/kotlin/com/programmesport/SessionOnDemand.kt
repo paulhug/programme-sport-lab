@@ -180,6 +180,7 @@ data class SessionOnDemandProposal(
     val blockers: List<String>,
     val notices: List<String>,
     val state: SessionProposalState = SessionProposalState.PROPOSED,
+    val facts: SportFacts.Sheet = SportFacts.Sheet(),
 ) {
     fun acceptable(): Boolean = plan != null && blockers.isEmpty() && state == SessionProposalState.PROPOSED
 }
@@ -214,22 +215,42 @@ object SessionOnDemand {
     ): SessionOnDemandProposal {
         val blockers = mutableListOf<String>()
         val notices = mutableListOf<String>()
+        val facts = SportFacts.Draft()
+        fun refused() = SessionOnDemandProposal(request, null, blockers.distinct(), notices, facts = facts.freeze())
         if (!request.valid()) {
             blockers += if (request.kind.sport in request.excludedSports)
-                "La demande exclut explicitement ${request.kind.label.lowercase()} aujourd'hui : aucune séance de cette discipline n'est produite."
-            else "Durée demandée invalide : le budget doit rester entre $MIN_MINUTES et $MAX_MINUTES minutes."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+                facts.refuse(
+                    SportFacts.RefusalCode.REQUEST_INVALID,
+                    "La demande exclut explicitement ${request.kind.label.lowercase()} aujourd'hui : aucune séance de cette discipline n'est produite.",
+                    SportFacts.Remedy.CHOOSE_OTHER_DISCIPLINE,
+                )
+            else facts.refuse(
+                SportFacts.RefusalCode.REQUEST_INVALID,
+                "Durée demandée invalide : le budget doit rester entre $MIN_MINUTES et $MAX_MINUTES minutes.",
+                requestedMinutes = request.minutes,
+            )
+            return refused()
         }
         if (input.live || input.declined) {
-            blockers += "Une séance est en direct ou refusée dans ce contexte : la demande à la demande est suspendue pour ne pas écrire deux fois le même jour."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += if (input.live) facts.refuse(
+                SportFacts.RefusalCode.SESSION_LIVE,
+                "Une séance est en direct ou refusée dans ce contexte : la demande à la demande est suspendue pour ne pas écrire deux fois le même jour.",
+                SportFacts.Remedy.FINISH_OR_INTERRUPT_LIVE,
+            ) else facts.refuse(
+                SportFacts.RefusalCode.SESSION_DECLINED_TODAY,
+                "Une séance est en direct ou refusée dans ce contexte : la demande à la demande est suspendue pour ne pas écrire deux fois le même jour.",
+            )
+            return refused()
         }
         val activePain = input.pain.filter {
             it.status != "resolved" && (it.until == null || it.until!! > now)
         }
         if (activePain.any { it.redFlag }) {
-            blockers += "Douleur signalée avec signe d'alerte : aucune séance d'entraînement n'est proposée. Consultez un professionnel de santé ; cette restriction ne se contourne pas."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Douleur signalée avec signe d'alerte : aucune séance d'entraînement n'est proposée. Consultez un professionnel de santé ; cette restriction ne se contourne pas.",
+            )
+            return refused()
         }
         val settingsBudget = input.settings.coachMaxMinutes
         val budget = request.minutes ?: settingsBudget ?: when (request.kind) {
@@ -264,6 +285,8 @@ object SessionOnDemand {
         val permanentConfirmedIds = input.equipment.filter { it.confirmed }.map { it.id }.toSet()
         val sessionIds = request.sessionEquipment.intersect(pack.equipment.map { it.id }.toSet())
         val unknownIds = request.sessionEquipment - sessionIds
+        facts.unknownEquipmentIds = unknownIds.sorted()
+        if (request.sessionEquipment.isNotEmpty()) facts.oneTimeEquipmentConfirmation = true
         if (unknownIds.isNotEmpty())
             notices += "Matériel déclaré inconnu du catalogue (${unknownIds.joinToString()}) : il n'est ni inventé ni mobilisé. Sélectionnez un matériel existant dans l'application."
         val effectiveEquipmentIds: Set<String> =
@@ -298,7 +321,7 @@ object SessionOnDemand {
             }
             SessionKind.RUN -> when {
                 request.runKind != null && request.runKind != RunSessionsOnDemand.Kind.EASY ->
-                    runOnDemand(pack, input, tests, now, request.runKind!!, budget, blockers, notices)
+                    runOnDemand(pack, input, tests, now, request.runKind!!, budget, blockers, notices, facts)
                 else -> runTemplate(input, budget, now)
             }
             SessionKind.MOBILITY -> pack.templates.firstOrNull { it.id == "mobility" }
@@ -306,6 +329,7 @@ object SessionOnDemand {
             // réutilisant les moteurs existants (aucune deuxième architecture).
             SessionKind.WALK, SessionKind.RUCK, SessionKind.BIKE, SessionKind.SWIM -> {
                 val report = MultisportOnDemand.build(pack, input, now, request.kind, budget, effectiveEquipmentIds, request.multisportKind)
+                facts.absorb(report.facts)
                 notices += report.notices
                 if (report.plan == null) blockers += report.blockers
                 report.plan
@@ -315,8 +339,15 @@ object SessionOnDemand {
                 // course/force, standards jamais extrapolés. L'objectif hyrox actif
                 // est requis — aucun deuxième programme empilé, aucune séance fictive.
                 val hyrox = HyroxPrograms.build(pack, input, now)
+                facts.absorb(hyrox.facts)
                 if (hyrox.plan == null) {
-                    blockers += hyrox.blockers.ifEmpty { listOf("Le format hybride requiert un objectif hyrox actif : créez-le pour obtenir les stations réelles ; aucune séance fictive n'est inventée.") }
+                    blockers += hyrox.blockers.ifEmpty {
+                        listOf(facts.refuse(
+                            SportFacts.RefusalCode.GOAL_REQUIRED,
+                            "Le format hybride requiert un objectif hyrox actif : créez-le pour obtenir les stations réelles ; aucune séance fictive n'est inventée.",
+                            SportFacts.Remedy.CREATE_HYBRID_GOAL,
+                        ))
+                    }
                     null
                 } else hyrox.plan
             }
@@ -324,7 +355,10 @@ object SessionOnDemand {
                 // Le catalogue n'a AUCUNE fiche d'escalade techniquement définie :
                 // prescription structurée refusée honnêtement ; la pratique libre
                 // reste enregistrable — distinction explicite, rien d'inventé.
-                blockers += "Escalade : le catalogue ne définit aucune fiche technique d'escalade permettant une prescription structurée sûre (aucune compétence d'escalade supposée). La pratique libre d'escalade reste enregistrable dans le journal ; une prescription structurée exigerait des fiches techniques réelles au catalogue."
+                blockers += facts.refuse(
+                    SportFacts.RefusalCode.CATALOGUE_GAP,
+                    "Escalade : le catalogue ne définit aucune fiche technique d'escalade permettant une prescription structurée sûre (aucune compétence d'escalade supposée). La pratique libre d'escalade reste enregistrable dans le journal ; une prescription structurée exigerait des fiches techniques réelles au catalogue.",
+                )
                 null
             }
         }
@@ -333,15 +367,29 @@ object SessionOnDemand {
                 // Refus d'un type de course : la voie de calibration est DITE par les
                 // bloqueurs ci-dessus ; la course facile reste explicitement offerte
                 // comme alternative — aucune impasse, aucune boucle de confirmations.
-                blockers += "La course facile reste disponible : elle est toujours proposable prudemment, sans référence."
+                blockers += facts.refuse(
+                    SportFacts.RefusalCode.REQUEST_INVALID,
+                    "La course facile reste disponible : elle est toujours proposable prudemment, sans référence.",
+                    SportFacts.Remedy.CHOOSE_OTHER_DISCIPLINE,
+                )
                 if (blockers.size == 1)
-                    blockers += "Le type de course « ${request.runKind.label} » ne peut pas être prescrit dans ce contexte."
+                    blockers += facts.refuse(
+                        SportFacts.RefusalCode.PROGRESSION_INCOMPATIBLE,
+                        "Le type de course « ${request.runKind.label} » ne peut pas être prescrit dans ce contexte.",
+                    )
             } else if (focused) {
-                blockers += "Aucun exercice du catalogue ne couvre le type « ${focus.label} » avec le matériel réellement disponible (${if (effectiveEquipmentIds.isEmpty()) "aucun" else effectiveEquipmentIds.joinToString()}). Aucune séance « équivalente » n'est inventée : élargissez le matériel déclaré ou choisissez un autre type."
+                blockers += facts.refuse(
+                    SportFacts.RefusalCode.EQUIPMENT_ABSENT,
+                    "Aucun exercice du catalogue ne couvre le type « ${focus.label} » avec le matériel réellement disponible (${if (effectiveEquipmentIds.isEmpty()) "aucun" else effectiveEquipmentIds.joinToString()}). Aucune séance « équivalente » n'est inventée : élargissez le matériel déclaré ou choisissez un autre type.",
+                    SportFacts.Remedy.CONFIRM_EQUIPMENT,
+                )
             } else {
-                blockers += "Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé."
+                blockers += facts.refuse(
+                    SportFacts.RefusalCode.CATALOGUE_GAP,
+                    "Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé.",
+                )
             }
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            return refused()
         }
 
         // 2. Douleurs : chaque étape de CHAQUE bloc est examinée ; retrait ou
@@ -357,13 +405,20 @@ object SessionOnDemand {
 
         fun steps(block: Block) = recoveryFiltered.steps.filter { it.block == block }
         if (steps(Block.MAIN).isEmpty()) {
-            blockers += "Aucun exercice principal ne survit aux restrictions du jour (matériel, douleurs, récupération). Aucune séance « de remplacement » n'est inventée : précisez le matériel disponible ou demandez une mobilité."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PROGRESSION_INCOMPATIBLE,
+                "Aucun exercice principal ne survit aux restrictions du jour (matériel, douleurs, récupération). Aucune séance « de remplacement » n'est inventée : précisez le matériel disponible ou demandez une mobilité.",
+                SportFacts.Remedy.CHOOSE_OTHER_DISCIPLINE,
+            )
+            return refused()
         }
         for (block in listOf(Block.WARMUP, Block.COOLDOWN)) {
             if (steps(block).isEmpty()) {
-                blockers += "Bloc ${block.name.lowercase()} entièrement couvert par des restrictions actives : aucune séance complète et sûre ne peut être assemblée honnêtement. Aucun équivalent approximatif n'est inventé."
-                return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+                blockers += facts.refuse(
+                    SportFacts.RefusalCode.PROGRESSION_INCOMPATIBLE,
+                    "Bloc ${block.name.lowercase()} entièrement couvert par des restrictions actives : aucune séance complète et sûre ne peut être assemblée honnêtement. Aucun équivalent approximatif n'est inventé.",
+                )
+                return refused()
             }
         }
 
@@ -418,8 +473,21 @@ object SessionOnDemand {
 
         if (Coach.estimateMinutes(composed) > budget) {
             val feasible = firstFeasibleBudget(pack, recoveryFiltered)
-            blockers += "Budget de $budget minutes insuffisant : la séance complète la plus réduite possible (échauffement, travail, retour au calme) demande $feasible minutes dans ce contexte. Une séance tronquée ne serait pas honnête ; demandez au moins $feasible minutes ou une autre discipline."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.DURATION_TOO_SHORT,
+                "Budget de $budget minutes insuffisant : la séance complète la plus réduite possible (échauffement, travail, retour au calme) demande $feasible minutes dans ce contexte. Une séance tronquée ne serait pas honnête ; demandez au moins $feasible minutes ou une autre discipline.",
+                SportFacts.Remedy.ASK_LONGER_BUDGET,
+                requestedMinutes = budget,
+                admissibleMinutes = feasible,
+            )
+            facts.duration = SportFacts.DurationAdjustment(
+                requestedMinutes = budget,
+                mainWorkSeconds = null,
+                engineMinutes = Coach.estimateMinutes(composed),
+                cause = SportFacts.DurationCause.INSUFFICIENT_FOR_COMPLETE_SESSION,
+                limitation = SportFacts.Limitation.BUDGET,
+            )
+            return refused()
         }
 
         val candidate = composed.copy(id = "on-demand-${request.kind.name.lowercase()}-$now", reasons = emptyList())
@@ -451,21 +519,29 @@ object SessionOnDemand {
         val errors = loaded.steps.flatMap { engine.stepSafetyErrors(it, input, loaded.calibration, rec.qualities) } +
             validator.errors(loaded, sessionEquipmentView)
         if (errors.isNotEmpty()) {
-            blockers += errors.distinct().map { "Sécurité : $it" }
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += errors.distinct().map { facts.refuse(SportFacts.RefusalCode.SAFETY_REJECTED, "Sécurité : $it") }
+            return refused()
         }
         if (request.kind.sport != "mobility" && AnatomicalLoad.hardOverlap(pack, loaded, anatomy).isNotEmpty()) {
             val zones = AnatomicalLoad.hardOverlap(pack, loaded, anatomy)
-            blockers += "Charge anatomique récente élevée sur ${zones.joinToString { BodyLocation.zones[it] ?: it }} : le travail difficile demandé recouvre ces zones aujourd'hui. Une mobilité légère reste possible sur demande."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Charge anatomique récente élevée sur ${zones.joinToString { BodyLocation.zones[it] ?: it }} : le travail difficile demandé recouvre ces zones aujourd'hui. Une mobilité légère reste possible sur demande.",
+                SportFacts.Remedy.CHOOSE_OTHER_DISCIPLINE,
+            )
+            return refused()
         }
         if (request.bodyweightOnly && loaded.steps.any { s ->
                 s.load.kind != LoadKind.BODYWEIGHT ||
                     pack.exercises.find { it.id == s.exercise }?.equipment.orEmpty().isNotEmpty()
             }
         ) {
-            blockers += "Contexte sans matériel : les exercices de cette séance nécessitent un équipement non disponible. Aucune variante « équivalente » n'est inventée à la place."
-            return SessionOnDemandProposal(request, null, blockers.distinct(), notices)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.EQUIPMENT_ABSENT,
+                "Contexte sans matériel : les exercices de cette séance nécessitent un équipement non disponible. Aucune variante « équivalente » n'est inventée à la place.",
+                SportFacts.Remedy.CONFIRM_EQUIPMENT,
+            )
+            return refused()
         }
 
         val estimated = Coach.estimateMinutes(loaded)
@@ -473,6 +549,15 @@ object SessionOnDemand {
         // nombres. Une notice ne « satisfait » pas une demande inadaptée : elle nomme
         // la limite réelle et l'option la plus utile.
         if (estimated < budget) {
+            if (facts.duration == null) {
+                facts.duration = SportFacts.DurationAdjustment(
+                    requestedMinutes = budget,
+                    mainWorkSeconds = null,
+                    engineMinutes = estimated,
+                    cause = SportFacts.DurationCause.CATALOGUE_AND_RESTRICTIONS,
+                    limitation = SportFacts.Limitation.CATALOGUE,
+                )
+            }
             notices += "Durée estimée $estimated min pour un budget de $budget min : les prescriptions sûres du catalogue et vos restrictions actuelles plafonnent la séance à cette durée. Le reliquat n'est pas comblé artificiellement ; allongez les repos au ressenti ou demandez une seconde discipline aujourd'hui."
         }
 
@@ -509,6 +594,7 @@ object SessionOnDemand {
             SessionOnDemandPlan(loaded, estimated, notices.distinct(), served, reasons.distinct()),
             emptyList(),
             notices.distinct(),
+            facts = facts.freeze(loaded),
         )
     }
 
@@ -837,8 +923,10 @@ object SessionOnDemand {
         budget: Int,
         blockers: MutableList<String>,
         notices: MutableList<String>,
+        draft: SportFacts.Draft? = null,
     ): Plan? {
         val report = RunSessionsOnDemand.build(pack, input, tests, now, kind, budget)
+        draft?.absorb(report.facts)
         notices += report.notices
         if (report.plan == null) {
             // Refus explicatif TEL QUEL : le sportif voit la raison exacte et la voie

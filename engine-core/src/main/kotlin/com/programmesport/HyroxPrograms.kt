@@ -58,6 +58,7 @@ object HyroxPrograms {
         val plan: Plan?,
         val blockers: List<String>,
         val notes: List<String>,
+        val facts: SportFacts.Sheet = SportFacts.Sheet(),
     )
 
     /**
@@ -74,29 +75,52 @@ object HyroxPrograms {
                 .firstOrNull()
         }
         val blockers = mutableListOf<String>()
+        val facts = SportFacts.Draft()
         if (sport == null || goal == null) {
-            blockers += "Définissez un objectif actif de qualité hybride (course + force alternées)."
-            return Report(goal, null, blockers, emptyList())
+            facts.hyroxWithoutGoal = true
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.GOAL_REQUIRED,
+                "Définissez un objectif actif de qualité hybride (course + force alternées).",
+                SportFacts.Remedy.CREATE_HYBRID_GOAL,
+            )
+            return Report(goal, null, blockers, emptyList(), facts.freeze())
         }
         if (input.settings.availability["hyrox"]?.let { it != "active" } == true)
-            blockers += "Le cross-training hybride est en pause ou indisponible dans vos préférences."
+            blockers += facts.refuse(SportFacts.RefusalCode.SPORT_PAUSED, "Le cross-training hybride est en pause ou indisponible dans vos préférences.")
         if (input.settings.availability["run"]?.let { it != "active" } == true)
-            blockers += "La course est en pause ou indisponible : le format hybride alterne course et force."
-        if (input.live) blockers += "Terminez ou interrompez explicitement la s\u00e9ance en cours avant d\u2019en pr\u00e9parer une autre."
+            blockers += facts.refuse(SportFacts.RefusalCode.SPORT_PAUSED, "La course est en pause ou indisponible : le format hybride alterne course et force.")
+        if (input.live) blockers += facts.refuse(
+            SportFacts.RefusalCode.SESSION_LIVE,
+            "Terminez ou interrompez explicitement la s\u00e9ance en cours avant d\u2019en pr\u00e9parer une autre.",
+            SportFacts.Remedy.FINISH_OR_INTERRUPT_LIVE,
+        )
         val easy = input.settings.easyPace
-        if (easy == null) blockers += "Renseignez une allure facile actuelle dans Profil \u2192 Pr\u00e9f\u00e9rences : l\u2019alternance course-force part de l\u2019endurance."
+        if (easy == null) blockers += facts.refuse(
+            SportFacts.RefusalCode.PACE_MISSING,
+            "Renseignez une allure facile actuelle dans Profil \u2192 Pr\u00e9f\u00e9rences : l\u2019alternance course-force part de l\u2019endurance.",
+            SportFacts.Remedy.RECORD_EASY_PACE,
+        )
         val activePain = input.pain.filter { it.status != "resolved" && (it.until == null || it.until!! > now) }
-        if (activePain.any { it.redFlag }) blockers += "Un signal d\u2019alerte actif interdit toute proposition d\u2019effort."
+        if (activePain.any { it.redFlag }) blockers += facts.refuse(
+            SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+            "Un signal d\u2019alerte actif interdit toute proposition d\u2019effort.",
+        )
         if (activePain.any { "no_run" in it.rules || "no_impact" in it.rules })
-            blockers += "Une restriction active concerne la course ou les impacts : le format hybride alterné n\u2019est pas proposable tel quel."
-        if (blockers.isNotEmpty()) return Report(goal, null, blockers.distinct(), emptyList())
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.PAIN_OR_RESTRICTION,
+                "Une restriction active concerne la course ou les impacts : le format hybride alterné n\u2019est pas proposable tel quel.",
+            )
+        if (blockers.isNotEmpty()) return Report(goal, null, blockers.distinct(), emptyList(), facts.freeze())
 
         val recovery = CoachRecovery.review(pack, input, goal, now)
         val returnPercent = recovery.volumePercent ?: 100
         if (recovery.blocksHardWork && returnPercent < 100)
             blockers += "${recovery.stage} : s\u00e9ance hybride réduite, sans station difficile ni sprint."
-        if (recovery.blocksHardWork && returnPercent < 70)
-            return Report(goal, null, blockers.distinct(), listOf(recovery.explanation))
+        if (recovery.blocksHardWork && returnPercent < 70) {
+            val last = blockers.removeAt(blockers.lastIndex)
+            blockers += facts.refuse(SportFacts.RefusalCode.PROGRESSION_INCOMPATIBLE, last)
+            return Report(goal, null, blockers.distinct(), listOf(recovery.explanation), facts.freeze())
+        }
 
         // Stations : au poids du corps d'abord ; chargées seulement si le matériel est confirmé
         // avec une valeur unique exploitable (une plage non confirmée n'est pas une charge).
@@ -225,8 +249,12 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
         }
 
         if (stations.isEmpty()) {
-            blockers += "Aucune station de force compatible avec vos restrictions et votre matériel ; complétez le mat\u00e9riel confirmé ou choisissez des exercices au poids du corps."
-            return Report(goal, null, blockers.distinct(), notes)
+            blockers += facts.refuse(
+                SportFacts.RefusalCode.EQUIPMENT_ABSENT,
+                "Aucune station de force compatible avec vos restrictions et votre matériel ; complétez le mat\u00e9riel confirmé ou choisissez des exercices au poids du corps.",
+                SportFacts.Remedy.CONFIRM_EQUIPMENT,
+            )
+            return Report(goal, null, blockers.distinct(), notes, facts.freeze())
         }
 
         val id = "custom-hyrox-${goal.id}"
@@ -243,8 +271,14 @@ val chosen = selectStations(pack, input, now, recovery.blocksHardWork)
             pack = pack.version,
         )
         val errors = validator.errors(plan, input.equipment)
-        return if (errors.isEmpty()) Report(goal, plan, emptyList(), notes.distinct())
-        else Report(goal, null, errors.map { "S\u00e9ance hybride invalide : $it" }, notes.distinct())
+        return if (errors.isEmpty()) Report(goal, plan, emptyList(), notes.distinct(), facts.freeze(plan))
+        else Report(
+            goal,
+            null,
+            errors.map { facts.refuse(SportFacts.RefusalCode.SAFETY_REJECTED, "S\u00e9ance hybride invalide : $it") },
+            notes.distinct(),
+            facts.freeze(),
+        )
     }
 
     /**
