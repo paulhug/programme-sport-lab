@@ -1,0 +1,16 @@
+Branche grokbot2/sportplanner-weekly-budgets (base 3c0bea3f + amélioration). Commande: ./gradlew --dependency-verification=strict --rerun-tasks :engine-core:test :domain-model:test :content:test (JDK 17, 2026-10-19 01:12 CEST)
+com.programmesport.SportPlannerWeeklyBudgetsTest 12 fail 0 err 0
+PASS B2 unknown budgets keep the historic plan exactly | 
+PASS B9 past slots keep priority over a declared budget | 
+PASS B5 a club class moved or cancelled is recomputed without false duplicate | 
+PASS B6 the budget weekday is the local civil day in Europe-Paris not the UTC day | 
+PASS B3 a preferred day with an insufficient budget yields another time | 
+PASS B8 several goals - no debt and no artificial session | 
+PASS B4a an adaptable session is shortened by the engine to the declared budget | 
+PASS B1 Tuesday 20 min and Thursday 60 min - a run is not forced on Tuesday | 
+PASS B7a 25 October 2026 fall back keeps exact times and the Sunday budget | 
+PASS B7b 28 March 2027 spring forward keeps exact times and the local Sunday budget | 
+PASS B2b an undeclared day is unknown not unavailable | 
+PASS B4b a non-shortenable session is refused explicitly not stretched over the budget | 
+com.programmesport.StructuredAvailabilityZoneTest 1 fail 0 err 0
+PASS zoned weekday follows the civil day while the historic UTC function is unchanged | 

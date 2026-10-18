@@ -1,0 +1,14 @@
+Base: 3c0bea3f730603d002bed63be39de3f4027b30aa (PR #29). Adaptateur avant: avant/WeeklyBudgetPlannerAdapter.base.kt (budgets ignorés). Commande: ./gradlew --dependency-verification=strict --rerun-tasks :engine-core:test --tests com.programmesport.SportPlannerWeeklyBudgetsTest (JDK 17, 2026-10-19 01:11 CEST)
+com.programmesport.SportPlannerWeeklyBudgetsTest 12 fail 10 err 0
+PASS B2 unknown budgets keep the historic plan exactly | 
+PASS B9 past slots keep priority over a declared budget | 
+FAIL B5 a club class moved or cancelled is recomputed without false duplicate | java.lang.AssertionError: [ProposedSession(slot=FreeSlot(dayAt=1794870000000, startMinute=900, minutes=480, startAt=1794924000000), proposal=SessionOnDemandProposal(request=SessionOnDemandRequest(kind
+FAIL B6 the budget weekday is the local civil day in Europe-Paris not the UTC day | java.lang.AssertionError: [ProposedSession(slot=FreeSlot(dayAt=1794870000000, startMinute=30, minutes=90, startAt=1794871800000), proposal=SessionOnDemandProposal(request=SessionOnDemandRequest(kind=R
+FAIL B3 a preferred day with an insufficient budget yields another time | java.lang.AssertionError: jamais le mardi à 20 min
+FAIL B8 several goals - no debt and no artificial session | org.junit.ComparisonFailure: expected:<2026-11-1[9]> but was:<2026-11-1[7]>
+FAIL B4a an adaptable session is shortened by the engine to the declared budget | java.lang.AssertionError: expected:<20> but was:<45>
+FAIL B1 Tuesday 20 min and Thursday 60 min - a run is not forced on Tuesday | org.junit.ComparisonFailure: expected:<2026-11-1[9] 15:00> but was:<2026-11-1[7] 15:00>
+FAIL B7a 25 October 2026 fall back keeps exact times and the Sunday budget | org.junit.ComparisonFailure: expected:<2026-10-2[5] 15:00> but was:<2026-10-2[4] 15:00>
+FAIL B7b 28 March 2027 spring forward keeps exact times and the local Sunday budget | java.lang.AssertionError: expected:<60> but was:<null>
+FAIL B2b an undeclared day is unknown not unavailable | org.junit.ComparisonFailure: expected:<2026-11-1[8] 15:00> but was:<2026-11-1[7] 15:00>
+FAIL B4b a non-shortenable session is refused explicitly not stretched over the budget | java.lang.AssertionError: [ProposedSession(slot=FreeSlot(dayAt=1794870000000, startMinute=900, minutes=480, startAt=1794924000000), proposal=SessionOnDemandProposal(request=SessionOnDemandRequest(kind

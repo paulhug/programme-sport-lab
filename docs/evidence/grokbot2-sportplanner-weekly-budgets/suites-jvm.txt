@@ -1,0 +1,21 @@
+Base 3c0bea3f (#29) — avant : SportPlannerWeeklyBudgetsTest 12 tests, 10 échecs (B2, B9 passent : comportement historique / créneaux passés).
+
+Branche (--rerun-tasks, compilation + tests réexécutés, --dependency-verification=strict) :
+engine-core classes 157 tests 1545 fail 0 err 0 skip 0
+domain-model classes 9 tests 96 fail 0 err 0 skip 0
+content classes 2 tests 3 fail 0 err 0 skip 0
+
+Suites préservées (branche) :
+com.programmesport.SportPlannerTest 13 fail 0 err 0
+com.programmesport.SportPlannerDstTest 17 fail 0 err 0
+com.programmesport.SportPlannerCivilTimePolicyTest 8 fail 0 err 0
+com.programmesport.SportPlannerHorizonPastSlotsTest 14 fail 0 err 0
+com.programmesport.SportPlannerPreferredDaysTest 18 fail 0 err 0
+com.programmesport.SportPlannerPreferredDaysEvidenceTest 11 fail 0 err 0
+com.programmesport.StructuredAvailabilityTest 5 fail 0 err 0
+com.programmesport.SportIntegrationReadinessTest 8 fail 0 err 0
+com.programmesport.SportReceptionLoopTest 10 fail 0 err 0
+com.programmesport.StructuredAvailabilityZoneTest 1 fail 0 err 0
+com.programmesport.SportPlannerWeeklyBudgetsTest 12 fail 0 err 0
+
+Hors périmètre, NON imputable : :map-v2:test échoue 11/15 à l'identique sur la base 3c0bea3f (NoSuchElementException ; module sans référence à SportPlanner/StructuredAvailability). :sport-android-probe:test non exécuté (SDK Android absent).
