@@ -37,10 +37,13 @@ class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private va
     @Synchronized fun isCurrent(token: Long) = token == latest
 
     fun search(query: String, token: Long = begin(), around: GeoPoint? = null, limit: Int = 15): Response {
+        val hasNames = offline != null
+        val hasAddresses = addressPacks.isNotEmpty()
+        val hasLocal = hasNames || hasAddresses
         if (query.isBlank()) {
             val mode = when {
-                ign == null && offline == null -> Mode.NO_SOURCE
-                offline != null && ign == null -> Mode.OFFLINE_ONLY
+                !hasLocal && ign == null -> Mode.NO_SOURCE
+                hasLocal && ign == null -> Mode.OFFLINE_ONLY
                 else -> Mode.ONLINE_FR_AND_OFFLINE
             }
             return Response(token, query, mode, emptyList(), emptyList(),
@@ -50,9 +53,22 @@ class WorldPlaceSearch(private val offlinePacks: List<GeoNamesIndex>, private va
         val geo = addressPacks.flatMap { it.find(query, limit) } + offline.orEmpty().flatMap { it.find(query, limit * 2) }.distinctBy { it.sourceId ?: "${it.name}@${it.point}" }
         val ignText = ign?.let { t -> try { t(query) } catch (e: Exception) { null } }
         val ignCands = ignText?.let { txt -> try { PlaceSearch.fromIgnSearch(txt) } catch (e: RuntimeException) { notes += "Réponse IGN illisible : ignorée."; null } }
-        val mode = when { ignCands != null -> Mode.ONLINE_FR_AND_OFFLINE; offline != null -> Mode.OFFLINE_ONLY; else -> Mode.NO_SOURCE }
-        if (ign != null && ignCands == null) notes += "Recherche IGN indisponible : résultats hors ligne seulement (villes et localités, pas d'adresses)."
-        if (offline == null) notes += "Index hors ligne absent : recherche limitée à la France en ligne."
+        val answered = ignCands != null
+        val mode = when {
+            answered -> Mode.ONLINE_FR_AND_OFFLINE
+            hasLocal -> Mode.OFFLINE_ONLY
+            else -> Mode.NO_SOURCE
+        }
+        when {
+            !answered && !hasLocal ->
+                notes += "Aucune source de lieux : ni index local, ni réponse en ligne. Aucun lieu n'est inventé."
+            !answered && ign != null && !hasAddresses ->
+                notes += "Recherche IGN indisponible : résultats hors ligne seulement (villes et localités, pas d'adresses)."
+            !answered && ign != null ->
+                notes += "Recherche IGN indisponible : résultats hors ligne seulement."
+            !hasLocal ->
+                notes += "Index hors ligne absent : recherche limitée à la France en ligne."
+        }
         val geoShown = if (ignCands != null) geo.filter { !it.countryCode.equals("FR", true) } else geo
         // Population prêtée : même nom normalisé ET code INSEE de contenance = code commune IGN (lien explicite, pas proximité).
         val enrichedIgn = ignCands.orEmpty().map { c ->

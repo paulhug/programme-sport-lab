@@ -120,6 +120,26 @@ class MultisportTest {
         try { Multisport.reorder(base, listOf("s1", "s2")); fail() } catch (_: IllegalArgumentException) {}
     }
 
+    @Test fun `segment vide au milieu - l ecart entre les traces recues reste dit, sans raccord`() {
+        var it = Multisport.custom(listOf(Discipline.BIKE, Discipline.SWIM_OPEN_WATER, Discipline.RUN), name = "Paris Ceillac trou")
+        it = Multisport.replaceGeometry(it, "s1", bike.segments.ifEmpty { listOf(bike.points) }, GeometryOrigin.IMPORTED, "BRouter")
+        it = Multisport.replaceGeometry(it, "s3", run52, GeometryOrigin.IMPORTED, "IGN")
+        val report = Multisport.analyse(it)
+        assertEquals(GeometryOrigin.NONE, report.segments[1].origin)
+        assertNull(report.segments[1].lengthM)
+        assertTrue(report.findings.any { it.kind == Kind.GEOMETRY_MISSING && it.segmentId == "s2" })
+        val gaps = report.findings.filter { it.kind == Kind.GAP_INCOMPLETE }
+        assertEquals(1, gaps.size)
+        assertTrue((gaps.single().distanceM ?: 0.0) > 500_000)
+        assertFalse(report.complete)
+        assertNull(report.userTransitionTotalS)
+        assertEquals(report.segments[0].lengthM!! + report.segments[2].lengthM!!, report.knownLengthM, 1.0)
+        val written = MultisportGpx.write(it)
+        val back = GpxImport.parse(written.bytes, 0)
+        assertEquals(2, back.size)
+        assertTrue(back.all { track -> track.segments.all { leg -> leg.zipWithNext().all { (a, b) -> RouteMath.distance(a, b) < 2_000 } } })
+    }
+
     @Test fun `GPX - disciplines, transitions, libelle libre et nom non latin conserves, GPX ordinaire sans type`() {
         val a = GeoPoint(-16.80, 179.97)   // Taveuni (Fidji), traversée de l'antiméridien par la nage
         val swim = listOf(GeoPoint(-16.80, 179.995), GeoPoint(-16.80, -179.995), GeoPoint(-16.801, -179.99))

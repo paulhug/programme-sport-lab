@@ -187,4 +187,15 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 - La progression reprise est `ResumeSnapshotStore` (guidage, annonces, roadbook confirmé). Pas de latitude dans `resume.json`.
 - Le journal d'activité reste celui du produit Android. Ne pas recopier `confirmedM` dans `recordedM`.
 
+## 18. v9, ajout du 18 octobre 2026 — préparation sans fait inventé
+
+`CONTRACT_VERSION` reste **9**. Aucune méthode nouvelle sur `OutdoorFacade`.
+
+- `WorldPlaceSearch` : ni index de noms, ni pack d'adresses, ni réponse en ligne → mode `NO_SOURCE`, code `PLACE_NO_SOURCE`, liste vide. `PLACE_NO_OFFLINE_INDEX` seulement après une réponse en ligne réelle. Un pack d'adresses est une source locale : ne pas écrire « pas d'adresses ».
+- `OutdoorUse.weigh(variants, travel, mode)` à côté de `network`. `recommended` reste null. L'ordre n'est pas un choix. La même paire de géométries peut changer d'ordre selon la pratique. Cela ne crée pas un itinéraire non reçu et ne démontre pas la sécurité.
+- `OutdoorUse.offline` complète les cartes par sections. Il ne les remplace pas. Géométrie sur l'appareil ≠ tuiles lues.
+- `GpxReceivedTimes.forRoute` exige la même `geometryKey`. Un GPX prévu n'a pas d'heure de trace. `salvageGpx` ne reconstruit pas la fin manquante.
+- `Multisport.analyse` : un segment sans point ne masque pas l'écart jusqu'à la géométrie suivante, et ne le compte qu'une fois. Pas de raccord droit. Pas une performance unique.
+
+
 

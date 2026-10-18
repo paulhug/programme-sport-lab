@@ -10,6 +10,7 @@ import com.programmesport.RouteVariantSearch
 import com.programmesport.RunMode
 import com.programmesport.RunningRoute
 import com.programmesport.TravelMode
+import com.programmesport.compare.RouteComparison
 import com.programmesport.nav.CourseCues
 import com.programmesport.nav.GuidanceMotion
 import com.programmesport.nav.LiveGuidance
@@ -181,6 +182,45 @@ object OutdoorUse {
     /** Classement de géométries déjà reçues. [RouteNetworkRank.Report.substitutes] reste faux. */
     fun network(variants: List<RouteNetworkRank.Named>, travel: TravelMode, mode: RunMode): RouteNetworkRank.Report =
         RouteNetworkRank.rank(variants, travel, mode)
+
+    /**
+     * Pesée de géométries déjà reçues. Le classement de nature de voie et la comparaison de longueurs
+     * restent côte à côte. Aucune variante n'est choisie à la place de la personne. Le plus court n'est
+     * pas déclaré pertinent pour une autre pratique. Rien ici n'est une preuve de sécurité.
+     */
+    data class Weighing(
+        val rank: RouteNetworkRank.Report,
+        val comparison: RouteComparison.Comparison?,
+        val shortestLabel: String,
+        val shownFirst: String,
+        val shorterIsFirst: Boolean,
+        val linesFr: List<String>,
+    )
+
+    fun weigh(variants: List<RouteNetworkRank.Named>, travel: TravelMode, mode: RunMode): Weighing {
+        val rank = network(variants, travel, mode)
+        val shortest = variants.minBy { it.route.distanceM }
+        val first = variants.first { it.label == rank.order.first() }
+        val other = variants.firstOrNull { it.label != first.label }
+        val comparison = if (other == null) null else {
+            val second = if (shortest.label != first.label) shortest else other
+            RouteComparison.compare(
+                RouteComparison.Variant(first.label, first.route, null),
+                RouteComparison.Variant(second.label, second.route, null),
+            )
+        }
+        val lines = ArrayList<String>()
+        lines += when {
+            other == null -> "Une seule géométrie reçue. Aucune autre n'est dessinée."
+            shortest.label == first.label ->
+                "La géométrie mise devant est aussi la plus courte. Cela n'en fait pas la plus pertinente pour une autre pratique, ni une preuve de sécurité."
+            else ->
+                "« ${first.label} » est mise devant « ${shortest.label} », qui est plus courte. Le plus court n'est pas le plus pertinent pour cette pratique."
+        }
+        lines += "Cette lecture décrit des natures de voie déjà reçues. Elle ne démontre pas la sécurité, l'ouverture du jour, ni un chemin qui n'a pas été reçu."
+        if (comparison != null) lines += "La comparaison chiffre les écarts. Elle ne choisit pas à la place de la personne."
+        return Weighing(rank, comparison, shortest.label, first.label, shortest.label == first.label, lines)
+    }
 
     /**
      * Sondes à envoyer, dans l'ordre, sans réseau. Work exécute [RouteVariantSearch.Plan.probes],
