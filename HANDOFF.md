@@ -16,6 +16,13 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 51 — garanties Sport 50 propagées aux consommateurs restants (branche vibe/active-consumers-51-ef47ff)
+- **MultisportProgress.byDiscipline** (mono-discipline) : durée ADMISSIBLE au lieu du temps écoulé brut — 60 min écoulées dont 20 de pauses avec 40 mesurées comptent 40 min ; sorties REJECTED exclues des faits (consultables, aucune tendance) ; PAR_DEFAULT rétrocompatible ; phases multisport distinctes (correction d'une phase sans toucher les autres).
+- **CoachRecovery.review** : contre-épreuve — sortie d'endurance REJECTED = pas une exposition démontrée (reprise non créditée) ; activités prouvées par séries (musculation, phases multisport) intactes ; sorties admises et historiques restent légitimes.
+- **GoalProgress** : progression fondée uniquement sur les faits admissibles (raccord amont vérifié).
+- **Tests** : 7 contre-épreuves (`ActiveConsumersTest`) ; **1496 exécutés, 0 échec** ; Sport 48/49B/50 intacts.
+- Contrat : `docs/contracts/SPORT51-CONSOMMATEURS-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-51-CONSOMMATEURS-DUREE-ACTIVE.md`.
+
 ### Checkpoint 50 — durée active, pauses et progression multisport réelle (branche vibe/active-duration-50-ef47ff)
 - **Contrat Work** (OUTDOOR-JOURNAL-WORK-20261018) : `Activity.activeDuration` (durée d'effet mesurée, pauses exclues) + `Activity.effortContinuity` (PAR_DEFAULT/CONTINUOUS/PAUSES_DECLARED/DATA_GAPS), champs optionnels en fin de constructeur — rétrocompatibilité exacte des appels Android. Moteur `ActiveDuration` : verdicts d'admissibilité par sortie et par discipline — la course exige un effort continu (une sortie avec pause ne devient JAMAIS une course continue démontrée), marche/vélo/natation/ruck admettent le volume sur durée active, DATA_GAPS rejetés, incohérences rejetées jamais corrigées.
 - **Branché** sur EnduranceProgress (allure sur durée admissible), RunSessionsOnDemand (sortie longue), MultisportOnDemand (volumes, charge ruck ≥ 30 min admissibles), SessionOnDemand. Aucune vitesse/puissance/distance/charge/VMA inventée.
