@@ -142,6 +142,23 @@ object OutdoorFacade {
             else com.programmesport.nav.LiveGuidance(route, options)
         }
 
+    /**
+     * v9, ajout : suivi déjà tracé (guidage, annonces, roadbook). Pas un second enregistrement.
+     * Refus si la fiche ou l'instantané ne sont plus ceux du tracé. [CONTRACT_VERSION] reste 9.
+     */
+    fun openFollow(
+        route: RunningRoute,
+        sheet: com.programmesport.outing.RoadbookSheet.Sheet,
+        guidance: com.programmesport.nav.LiveGuidance.Snapshot? = null,
+        cues: com.programmesport.nav.CourseCues.Snapshot? = null,
+        roadbook: com.programmesport.outing.RoadbookFollow.Snapshot? = null,
+        options: com.programmesport.nav.LiveGuidance.Options = com.programmesport.nav.LiveGuidance.Options(),
+        cancel: Cancellation = NEVER,
+    ) = guarded(cancel) {
+        com.programmesport.outing.OutdoorFollow.open(route, sheet, guidance, cues, roadbook, options)
+            ?: throw IllegalArgumentException("Reprise refusée : l'itinéraire ou le roadbook ne correspond plus.")
+    }
+
     /** v2 — Écarts planifié / calculé / observé expliqués par composantes mesurées. */
     fun explainDistance(planned: RunningRoute, observed: List<com.programmesport.GeoPoint>?, declaredM: Double? = null, cancel: Cancellation = NEVER) =
         guarded(cancel) { com.programmesport.track.DistanceExplain.explain(planned, observed, declaredM) }
