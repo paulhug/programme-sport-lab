@@ -448,6 +448,75 @@ data class Activity(
 @Serializable
 enum class ActivityState { PLANNED, COMPLETED, CANCELLED }
 
+/**
+ * SPORT 53 — ENGAGEMENT SPORTIF RÉCURRENT OU PONCTUEL (planning vivant).
+ *
+ * Un engagement est une CONTRAINTE DE PLANIFICATION, jamais une activité
+ * réalisée : un cours simplement prévu ne crée ni résultat, ni charge mesurée,
+ * ni séance terminée. Il vit dans un fuseau horaire explicite (l'heure est
+ * locale au lieu déclaré ; les récurrences sont évaluées dans ce fuseau).
+ */
+@Serializable
+data class SportEngagement(
+    val id: String,
+    /** Libellé libre, ex. « Judo », « Natation club », « Muscu ». */
+    val label: String,
+    /** Discipline concernée (id du pack : run, swim, strength... ou libre pour un club). */
+    val sport: String,
+    /** RÉCURRENT (jour de semaine) ou PONCTUEL (date précise). */
+    val recurrence: Recurrence,
+    /**
+     * Pour une récurrence HEBDOMADAIRE : jour de semaine ISO (1=lundi..7=dimanche)
+     * dans le fuseau [zoneId]. Pour un engagement ponctuel : jour exact de
+     * l'événement (epoch ms à minuit local). Une récurrence n'impose PAS une
+     * semaine de sept jours : seuls les jours déclarés portent l'engagement.
+     */
+    val dayIso: Int? = null,
+    /** Pour un engagement PONCTUEL : date exacte (epoch ms à minuit local du fuseau). */
+    val dayAt: Long? = null,
+    /** Heure locale de début dans [zoneId], minutes depuis minuit (ex. 18*60+30). */
+    val startMinute: Int,
+    /** Durée prévue en minutes. */
+    val minutes: Int,
+    /** Fuseau horaire IANA du lieu de l'engagement (ex. Europe/Paris). */
+    val zoneId: String,
+    /** Début de validité (epoch ms) ; null = immédiat. */
+    val fromAt: Long? = null,
+    /** Fin de validité (epoch ms) ; null = sans fin. */
+    val untilAt: Long? = null,
+    /** Statut de vie de l'engagement. */
+    val status: Status = Status.ACTIVE,
+    /** Exceptions datées : annulations, reports, suppressions pour UN jour précis. */
+    val exceptions: List<EngagementException> = emptyList(),
+) {
+    @Serializable
+    enum class Recurrence { RECURRENT, ONE_OFF }
+
+    @Serializable
+    enum class Status { ACTIVE, SUSPENDED, ENDED }
+
+    init {
+        require(startMinute in 0..(24 * 60 - 1)) { "Heure de début invalide." }
+        require(minutes > 0) { "Durée d'engagement invalide." }
+    }
+}
+
+/** Exception datée d'un engagement : ce jour-là précisément, il est annulé ou déplacé. */
+@Serializable
+data class EngagementException(
+    val id: String,
+    /** Jour concerné (epoch ms à minuit local du fuseau de l'engagement). */
+    val day: Long,
+    val kind: Kind,
+    /** Déplacement : nouvelle heure locale de début (minutes depuis minuit), null sinon. */
+    val movedStartMinute: Int? = null,
+    /** Déplacement : nouveau jour (epoch ms minuit local), null sinon. */
+    val movedDay: Long? = null,
+) {
+    @Serializable
+    enum class Kind { CANCELLED, MOVED }
+}
+
 /** SPORT 50 — continuité d'effort documentée par la source d'enregistrement. */
 @Serializable
 enum class EffortContinuity {
@@ -573,6 +642,13 @@ data class Settings(
     val coachPreferenceAt: Long? = null,
     /** null keeps the legacy behaviour (all active goals); an explicit set may contain several goals. */
     val coachGoalIds: Set<String>? = null,
+    /**
+     * SPORT 53 — fuseau horaire IANA de l'utilisateur (ex. « Europe/Paris »),
+     * pour l'évaluation des fenêtres horaires et du planning. Null = UTC
+     * (comportement historique exact) ; les engagements portent leur PROPRE
+     * fuseau (lieu du club) et restent évalués dans le leur.
+     */
+    val timeZoneId: String? = null,
     /** Presentation only. Never changes computation, safety or source retention. */
     val interfaceLevel: String = "advanced",
     /** User choice to use the local model at all. The deterministic engine is always the

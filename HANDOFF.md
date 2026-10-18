@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 53 — planning sportif adaptatif et activités en club (branche vibe/planning-53-ef47ff)
+- **Nouvelle capacité** : `SportEngagement` (récurrent hebdo/ponctuel, heure locale du lieu, fuseau IANA, validité, statut, exceptions datées annulation/déplacement) + `Settings.timeZoneId` optionnel (null = UTC historique) ; moteur `SportPlanner` (pur, déterministe) : occurrences par fuseau, créneaux libres depuis Settings.windows, séances complémentaires complètes via SessionOnDemand.propose avec RAISON de placement, écarts DITS (conflits chevauchants, horizon saturé), trajectoire glissante sans dette. Un engagement ne crée jamais de résultat ni de charge (invariant testé).
+- **Correctif révélé par tests** : créneaux évalués en UTC contre engagements en heure locale (décalage 2 h) — résolu par le fuseau des réglages.
+- **Tests** : 11 scénarios (`SportPlannerTest`) ; **1518 exécutés, 0 échec** ; Sport 48-52 intacts.
+- Contrat Codex : `docs/contracts/SPORT53-PLANNING-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-53-PLANNING-ADAPTATIF.md`.
+
 ### Checkpoint 52 — cohérence de la charge et de la fatigue avec Sport 50/51 (branche vibe/contribution-fatiigue-52-ef47ff)
 - **Engine.contribution** (activités sans séries) consulte le verdict `ActiveDuration` (réutilisé, jamais un second système) : durée ADMISSIBLE pour les sorties admises (60/20/40 contribue comme une vraie 40 min) ; réponse PRUDENTE pour les rejetées — une mesure insuffisante n'est pas une preuve d'absence d'effort : dose minimale plafonnée (≤ 0,25) sur le RPE déclaré quand un temps écoulé atteste l'activité, zéro sans information fiable ; rétrocompatibilité PAR_DEFAULT exacte au centième ; séries réalisées préservées.
 - **Conséquences** : replay (fatigue fondée sur l'effort démontré, DATA_GAPS sans gonflement), espacement difficile et Coach alimentés par des états honnêtes, doublons par id inchangés.
