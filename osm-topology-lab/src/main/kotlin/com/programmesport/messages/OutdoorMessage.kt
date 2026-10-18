@@ -9,6 +9,7 @@ enum class OutdoorMessage(val textPrefix: String) {
     PLACE_IGN_UNAVAILABLE("Recherche IGN indisponible : résultats hors ligne seulement"),
     PLACE_IGN_UNREADABLE("Réponse IGN illisible : ignorée."),
     PLACE_NO_OFFLINE_INDEX("Index hors ligne absent : recherche limitée à la France en ligne."),
+    PLACE_NO_SOURCE("Aucune source de lieux : ni index local, ni réponse en ligne."),
     PLACE_NO_RESULT("Aucun résultat : placez le point directement sur la carte."),
     PLACE_FRANCE_ONLY("Résultats limités à la France (IGN)."),
     PLACE_PACK_UNHEALTHY("Index hors ligne «"),

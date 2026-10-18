@@ -1,6 +1,7 @@
 package com.programmesport.place
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,5 +41,21 @@ class OsmAddressPackTest {
         var s2 = PlacementFlow.reduce(PlacementFlow.State(), PlacementFlow.Event.Results(street.query, street.groups)).state
         s2 = PlacementFlow.reduce(s2, PlacementFlow.Event.Select(street.groups.first().id)).state
         assertTrue(PlacementFlow.reduce(s2, PlacementFlow.Event.Confirm).refusalFr != null)
+    }
+
+    @Test fun `pack adresses seul - source locale, aucun lieu invente`() {
+        val only = WorldPlaceSearch(emptyList(), null, listOf(pack))
+        val hit = only.search("4 Avenue de la Madone")
+        assertEquals(WorldPlaceSearch.Mode.OFFLINE_ONLY, hit.mode)
+        assertEquals(PlaceSearch.Category.ADDRESS, hit.groups.first().representative.category)
+        assertFalse(hit.notesFr.any { it.startsWith("Aucune source") || it.contains("France en ligne") })
+        assertEquals(WorldPlaceSearch.Mode.OFFLINE_ONLY, only.search(" ").mode)
+
+        val lost = WorldPlaceSearch(emptyList(), ign = { throw java.io.IOException("réseau") }, addressPacks = listOf(pack))
+            .search("4 Avenue de la Madone")
+        assertEquals(WorldPlaceSearch.Mode.OFFLINE_ONLY, lost.mode)
+        assertTrue(lost.groups.isNotEmpty())
+        assertTrue(lost.notesFr.any { it.startsWith("Recherche IGN indisponible") })
+        assertFalse(lost.notesFr.any { it.contains("pas d'adresses") || it.startsWith("Aucune source") })
     }
 }

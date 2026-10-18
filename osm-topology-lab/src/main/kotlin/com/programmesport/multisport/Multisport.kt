@@ -129,6 +129,16 @@ object Multisport {
     private fun first(seg: Segment) = seg.geometry.firstOrNull { it.isNotEmpty() }?.first()
     private fun last(seg: Segment) = seg.geometry.lastOrNull { it.isNotEmpty() }?.last()
 
+    /** Un segment sans point ne doit pas cacher l'écart jusqu'à la géométrie suivante. Une seule fois : au départ du trou. */
+    private fun spanPastMissing(it: Itinerary, i: Int, left: GeoPoint, label: String, transitionId: String, out: MutableList<Finding>) {
+        val right = ((i + 2) until it.segments.size).firstNotNullOfOrNull { k -> first(it.segments[k]) } ?: return
+        val d = RouteMath.distance(left, right)
+        if (d > JOIN_TOLERANCE_M) out += Finding(
+            Kind.GAP_INCOMPLETE, null, transitionId, d,
+            "$label : ${d.toInt()} m entre les géométries connues, de part et d'autre d'un segment sans tracé. Non relié.",
+        )
+    }
+
     fun analyse(it: Itinerary): Report {
         val out = mutableListOf<Finding>()
         val segs = it.segments.mapIndexed { i, s ->
@@ -159,13 +169,18 @@ object Multisport {
             var before: Double? = null; var after: Double? = null
             if (t.location == null) {
                 out += Finding(Kind.TRANSITION_LOCATION_UNKNOWN, null, t.id, null, "$label : emplacement non défini")
-                if (end != null && start != null) { val d = RouteMath.distance(end, start); before = d
-                    if (d > JOIN_TOLERANCE_M) out += Finding(Kind.GAP_INCOMPLETE, null, t.id, d, "$label : ${d.toInt()} m entre ${a.label} et ${b.label}, non relié") }
+                if (end != null && start != null) {
+                    val d = RouteMath.distance(end, start); before = d
+                    if (d > JOIN_TOLERANCE_M) out += Finding(Kind.GAP_INCOMPLETE, null, t.id, d, "$label : ${d.toInt()} m entre ${a.label} et ${b.label}, non relié")
+                } else if (end != null) {
+                    spanPastMissing(it, i, end, label, t.id, out)
+                }
             } else {
                 if (end != null) { before = RouteMath.distance(end, t.location)
                     if (before > JOIN_TOLERANCE_M) out += Finding(Kind.GAP_INCOMPLETE, a.id, t.id, before, "${a.label} s'arrête à ${before.toInt()} m de $label : non relié") }
                 if (start != null) { after = RouteMath.distance(t.location, start)
                     if (after > JOIN_TOLERANCE_M) out += Finding(Kind.GAP_INCOMPLETE, b.id, t.id, after, "${b.label} commence à ${after.toInt()} m de $label : non relié") }
+                else if (end != null) spanPastMissing(it, i, end, label, t.id, out)
             }
             TransitionReport(t.id, label, a.id to b.id, t.location, t.userDurationS, before, after)
         }

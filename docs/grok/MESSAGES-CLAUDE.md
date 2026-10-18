@@ -4,9 +4,10 @@ Claude décide du ton, de la hiérarchie, des couleurs et de l'emplacement. Grok
 
 | Code proposé | Texte actuel (début exact) | Déclencheur | N'affirme jamais | Type suggéré |
 |---|---|---|---|---|
-| PLACE_IGN_UNAVAILABLE | `Recherche IGN indisponible : résultats hors ligne seulement` | transport IGN en panne ou absent de réponse | qu'il n'y a pas de résultat en France | information |
+| PLACE_IGN_UNAVAILABLE | `Recherche IGN indisponible : résultats hors ligne seulement` | transport IGN en panne ou sans réponse, et un index local existe | qu'il n'y a pas de résultat ; « pas d'adresses » seulement s'il n'y a pas de pack d'adresses | information |
 | PLACE_IGN_UNREADABLE | `Réponse IGN illisible : ignorée.` | JSON invalide | — | information |
-| PLACE_NO_OFFLINE_INDEX | `Index hors ligne absent : recherche limitée à la France en ligne.` | aucun pack installé | — | action (installer un pack) |
+| PLACE_NO_OFFLINE_INDEX | `Index hors ligne absent : recherche limitée à la France en ligne.` | ni index de noms ni pack d'adresses, et une réponse en ligne a bien été obtenue | qu'une recherche en ligne a réussi si elle n'a pas répondu | action (installer un pack) |
+| PLACE_NO_SOURCE | `Aucune source de lieux : ni index local, ni réponse en ligne.` | ni index de noms, ni pack d'adresses, ni réponse en ligne | un lieu approchant | information |
 | PLACE_NO_RESULT | `Aucun résultat : placez le point directement sur la carte.` | liste vide | que le lieu n'existe pas | action (placement manuel) |
 | PLACE_FRANCE_ONLY | `Résultats limités à la France (IGN).` | IGN seul a répondu | qu'il n'existe rien ailleurs | information |
 | PLACE_PACK_UNHEALTHY | `Index hors ligne « ` | pack MISSING/CORRUPT/UNREADABLE | — | action (réinstaller) |

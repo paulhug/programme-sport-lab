@@ -60,6 +60,12 @@ class WorldPlaceSearchTest {
         // Sans réseau ni index : toujours une issue (placement manuel), jamais d'exception.
         val none = WorldPlaceSearch(null, null).search("Saas-Almagell")
         assertEquals(Mode.NO_SOURCE, none.mode); assertTrue(none.groups.isEmpty()); assertTrue(none.manualPlacementOffered)
+        assertTrue(none.notesFr.any { it.startsWith("Aucune source de lieux") })
+        assertFalse(none.notesFr.any { it.contains("France en ligne") || it.contains("hors ligne seulement") })
+        val lost = WorldPlaceSearch(null) { throw java.io.IOException("réseau") }.search("Ceillac")
+        assertEquals(Mode.NO_SOURCE, lost.mode)
+        assertTrue(lost.groups.isEmpty())
+        assertTrue(lost.notesFr.any { it.startsWith("Aucune source de lieux") })
     }
 
     @Test fun `saisie rapide - reponse tardive jamais publiee, transport en erreur sans exception`() {

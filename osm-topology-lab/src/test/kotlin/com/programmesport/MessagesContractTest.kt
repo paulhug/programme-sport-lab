@@ -28,7 +28,7 @@ class MessagesContractTest {
         val w = com.programmesport.multisport.MultisportGpx.write(it0)
         assertTrue(w.codes.toString(), OutdoorMessage.GPX_TOO_MANY_TRACKS in w.codes)
         val r = com.programmesport.place.WorldPlaceSearch(null, null).search("Nulle part")
-        assertEquals(listOf(OutdoorMessage.PLACE_NO_OFFLINE_INDEX, OutdoorMessage.PLACE_NO_RESULT), r.codes)
+        assertEquals(listOf(OutdoorMessage.PLACE_NO_SOURCE, OutdoorMessage.PLACE_NO_RESULT), r.codes)
         assertEquals(OutdoorMessage.PLACE_PACK_REJECTED_SHA, OutdoorMessage.of("Empreinte SHA-256 différente : pack refusé"))
         assertEquals(null, OutdoorMessage.of("texte hors contrat"))
     }
