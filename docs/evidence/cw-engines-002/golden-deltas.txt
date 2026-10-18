@@ -1,6 +1,7 @@
-scenarios=2314 unchanged=1963
+scenarios=2314 unchanged=1813
 a-no-template-after-real-cause=129
 b-contradictory-request=26
 c-demande-a-la-demande=102
 d-confortable=80
 f-run-duplicate-refusals=14
+g-vma-units=160
