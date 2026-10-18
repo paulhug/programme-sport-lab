@@ -1,0 +1,87 @@
+com.programmesport.SportPlannerCivilTimePolicyTest 8 fail 0 err 0
+PASS nonexistent class is unresolved with no candidate and no invented start | 
+PASS cancelled ambiguous class is reported but occupies nothing | 
+PASS ambiguous class is listed unresolved with both real candidates and blocks its uncertainty | 
+PASS move toward a nonexistent hour is unresolved and keeps the exact origin | 
+PASS move from an ambiguous origin to an exact hour exposes the exact target only | 
+PASS civil instant resolves exact ambiguous and nonexistent hours without choosing | 
+PASS free slot startAt is the real instant of the displayed hour and feeds the proposal | 
+PASS every placed time equals its declared local hour across both transitions | 
+com.programmesport.SportPlannerDstTest 17 fail 0 err 0
+PASS ambiguous 02h30 class on 2026-10-25 is not silently placed and is reported | 
+PASS move away from a transition day keeps the transition-day origin exact | 
+PASS club in another zone is planned on the user's real horizon across the date line | 
+PASS move onto a transition day lands at the declared local hour and keeps the origin | 
+PASS proposed session on a transition day starts at the displayed local hour | 
+PASS conflict between a Paris class and a New York class is detected on the autumn transition day | 
+PASS proposal never overlaps a class on a transition day | 
+PASS nonexistent 02h30 class on 2027-03-28 is not silently shifted and is reported | 
+PASS classes just before and just after the transition hour keep their declared local time | 
+PASS free slot duration is the real elapsed time when the window spans the transition | 
+PASS weekly 18h class stays at 18h around the autumn transition of 2026-10-25 | 
+PASS one-off 18h event on both transition days is at 18h local | 
+PASS same-day hour change on the spring transition day is at the declared local hour | 
+PASS weekly 18h class stays at 18h around the spring transition of 2027-03-28 | 
+PASS overlap check uses the effective moved occurrence not the vacated origin | 
+PASS ordinary week keeps the historic start-of-day plus minutes result | 
+PASS new york evening class rolls over to the next Paris day at the declared New York hour | 
+com.programmesport.SportPlannerHorizonPastSlotsTest 14 fail 0 err 0
+PASS duplicate moved exceptions for one origin produce a single occurrence | 
+PASS moved-in occurrence conflicting with another class is reported never hidden | 
+PASS moved-in target earlier today stays in the agenda even before now | 
+PASS no free slot starting before now is proposed while past classes stay in the agenda | 
+PASS moved-in occurrence of a New York club respects its zone and the US transition | 
+PASS horizon edge - target inside is shown, target just outside is not | 
+PASS occurrence moved from the previous week into the horizon is shown with its past origin | 
+PASS exact move target of an ambiguous origin occupies its slot | 
+PASS occurrence of the following week moved into the 14-day horizon appears at its moved date with its origin | 
+PASS moved-in toward an ambiguous hour stays unresolved with its exact origin and no invented time | 
+PASS moved-in occurrence onto the autumn transition day is at the declared hour | 
+PASS past filter on a transition day uses real instants | 
+PASS suspended engagement or origin beyond validity never brings a moved-in occurrence | 
+PASS day change - late evening has no future slot so the proposal moves to the next day | 
+com.programmesport.SportPlannerPreferredDaysEvidenceTest 11 fail 0 err 0
+PASS no history means no preference data and no history wording | 
+PASS two sessions on the same civil day count once | 
+PASS preference is computed not persisted and is deterministic | 
+PASS preferred day unavailable falls back with null preference data | 
+PASS ambiguous hours are never chosen on a preferred transition day | 
+PASS thresholds - a weekday without a session in the last 21 days does not qualify | 
+PASS coach refusal stays a refusal - history never creates a proposal | 
+PASS applied preference exposes exactly the facts used | 
+PASS thresholds - a weekday below one third of sessions does not qualify | 
+PASS thresholds - three tuesdays out of four sessions qualify | 
+PASS thresholds - fewer than four sessions never qualifies | 
+com.programmesport.SportPlannerPreferredDaysTest 18 fail 0 err 0
+PASS X1 weekday is computed in the activity's own time zone | 
+PASS S1 regular recent history places the session on the habitual weekday | 
+PASS S10b only past slots left gives an honest refusal naming past slots | 
+PASS S2 a single session never creates a preference | 
+PASS S3 no history keeps the exact first-compatible plan of the base | 
+PASS S8b preferred Sunday on the autumn transition day keeps exact local time | 
+PASS S6c activities unrelated to the goal never count | 
+PASS S8a fourteen-day horizon across the 2026-10-25 transition keeps exact local times with a preference | 
+PASS S10c only non-admissible activities and no slot - explicit refusal and nothing invented | 
+PASS X2 past slots of a preferred day are never proposed | 
+PASS S9 two computations with the same data are identical | 
+PASS S6b corrected journal entries use current values and removed ones are ignored | 
+PASS S6a non-admissible activities - planned cancelled estimated unreviewed conflicting or unproven - never count | 
+PASS S4a club class on the usual day moves the session to another free slot | 
+PASS S10a no admissible slot gives an explicit refusal without invented session or history claim | 
+PASS S7 a long break gives no preference and no catch-up sessions | 
+PASS S5 several goals - no duplicate and no extra session on the preferred day | 
+PASS S4b preferred days fully booked by club classes fall back without claiming history | 
+com.programmesport.SportPlannerTest 13 fail 0 err 0
+PASS complementary session is proposed in a free slot with a complete reason | 
+PASS empty engagements produce zero occurrences and normal proposals | 
+PASS free slot duration is capped at the window end even when the next engagement starts later | 
+PASS cancelling one date frees the slot and triggers a sliding recalculation without debt | 
+PASS club engagements produce occurrences without creating any realized activity | 
+PASS recalculation is deterministic and keeps engagement information | 
+PASS moving one date relocates the occurrence and keeps other weeks intact | 
+PASS suspended or ended engagement produces no occurrence | 
+PASS forty five minute session never overlaps an adjacent engagement | 
+PASS planned engagement never feeds engine states as realized work | 
+PASS overlapping engagements are reported never silently resolved | 
+PASS fully booked horizon discards the proposal with an explicit reason | 
+PASS one-off engagement occurs exactly once on its date | 

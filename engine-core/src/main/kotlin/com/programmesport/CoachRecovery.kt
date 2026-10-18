@@ -61,7 +61,12 @@ object CoachRecovery {
         }
     }
 
-    private fun relevant(pack: Pack, activity: Activity, goal: Goal): Boolean {
+    /**
+     * Pertinence d'une activité pour un objectif, avec exclusion des sorties dont la durée
+     * est rejetée par [ActiveDuration] (GPX ou sortie sans preuve d'effort). Réutilisée
+     * telle quelle par SportPlanner (jours privilégiés) : une seule règle de pertinence.
+     */
+    internal fun relevant(pack: Pack, activity: Activity, goal: Goal): Boolean {
         // SPORT 51 — contre-épreuve Sport 50 : pour les activités dont la preuve
         // d'exposition repose sur une DURÉE (sorties d'endurance : course, vélo,
         // marche, natation — sans séries réalisées), une sortie REJETÉE par le
