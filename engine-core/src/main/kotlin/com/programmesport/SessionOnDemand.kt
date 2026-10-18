@@ -1050,7 +1050,11 @@ object SessionOnDemand {
             if (request.sessionEquipment.isEmpty()) confirmedIds
             else request.sessionEquipment.intersect(catalogIds)
         var steps = base.steps
-        base.steps.filter { it.block == Block.MAIN }.forEach { step ->
+        // CW-ENGINES-002 (défaut de cohérence corrigé) : « sans matériel » vaut pour TOUTE la
+        // séance, comme le contrôle BODYWEIGHT_ONLY_CONFLICT qui examine chaque étape. Seuls les
+        // blocs MAIN étaient filtrés : l'échauffement scap_pull (barre), ajouté avec les tractions,
+        // restait après leur retrait et faisait refuser une séance au poids du corps faisable.
+        base.steps.filter { it.block == Block.MAIN || request.bodyweightOnly }.forEach { step ->
             val required = pack.exercises.find { it.id == step.exercise }?.equipment.orEmpty()
             val missing = required.filter { it !in availableIds }
             val violatesBodyweightOnly = request.bodyweightOnly && required.isNotEmpty()
