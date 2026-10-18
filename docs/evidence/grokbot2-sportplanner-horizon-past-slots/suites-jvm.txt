@@ -1,0 +1,9 @@
+Base 0197fd0 :
+engine-core 152 classes 1489 tests 0 échec
+domain-model 9 classes 96 tests 0 échec
+content 2 classes 3 tests 0 échec
+
+Branche :
+engine-core classes 4 tests 52 fail 0 err 0 skip 0
+domain-model classes 9 tests 96 fail 0 err 0 skip 0
+content classes 2 tests 3 fail 0 err 0 skip 0
