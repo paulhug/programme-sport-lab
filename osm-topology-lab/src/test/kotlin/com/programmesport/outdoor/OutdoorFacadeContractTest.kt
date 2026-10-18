@@ -82,7 +82,9 @@ class OutdoorFacadeContractTest {
         assertNotNull(back.itinerary)
         // Natation sans géométrie : non exportée (avis), jamais inventée ; vélo et course relus avec leur discipline.
         assertTrue(parts.single().omittedSegments.isNotEmpty())
-        assertEquals(it0.segments.drop(1).map { it.discipline }, back.itinerary!!.segments.map { it.discipline })
+        assertEquals(it0.segments.map { it.discipline }, back.itinerary!!.segments.map { it.discipline })
+        assertTrue(back.itinerary!!.segments.first().geometry.isEmpty())
+        assertEquals(com.programmesport.multisport.GeometryOrigin.NONE, back.itinerary!!.segments.first().origin)
         assertTrue(OutdoorFacade.importMultisport(emptyList(), at) is Outcome.Refused)
     }
 
