@@ -138,9 +138,13 @@ object MultisportOnDemand {
         if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
 
         val sport = if (ruck) "ruck" else "walk"
+        // SPORT 50 : volume démontré sur la durée ADMISSIBLE (active mesurée en
+        // priorité) — les sorties rejetées (données incohérentes, périodes sans
+        // données) ne gonflent jamais le niveau démontré.
         val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == sport && (it.duration ?: 0) > 0 }
-            .maxByOrNull { it.at }?.duration
+            .filter { it.at <= now && it.sport == sport }
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         val overhead = 12
         val budgetMainSeconds = ((budget - overhead) * 60).coerceAtLeast(300)
         val mainSeconds = when {
@@ -160,8 +164,10 @@ object MultisportOnDemand {
         var loadNote: String? = null
         if (ruck) {
             val demonstratedCarried = input.activities
-                .filter { it.at <= now && it.sport == "ruck" && it.carriedKg != null && (it.duration ?: 0) >= RUCK_DEMONSTRATED_MIN_SECONDS }
-                .maxByOrNull { it.at }?.carriedKg
+                .filter { it.at <= now && it.sport == "ruck" && it.carriedKg != null }
+                .maxByOrNull { it.at }?.takeIf { a ->
+                    (ActiveDuration.admissibleSeconds(a) ?: 0) >= RUCK_DEMONSTRATED_MIN_SECONDS
+                }?.carriedKg
             if (demonstratedCarried != null) {
                 loadNote = "Poids porté : ${demonstratedCarried} kg, repris de votre dernier ruck démontré — aucune extrapolation. Saisissez le poids réellement porté à la validation ; la comparabilité ruck exige la même charge déclarée."
                 notices += "Charge portée reprise de votre dernier ruck démontré (${demonstratedCarried} kg déclarés) — aucune extrapolation ; saisie réelle exigée à la validation."
@@ -253,8 +259,9 @@ object MultisportOnDemand {
         if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
 
         val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == "bike" && (it.duration ?: 0) > 0 }
-            .maxByOrNull { it.at }?.duration
+            .filter { it.at <= now && it.sport == "bike" }
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         val budgetMainSeconds = ((budget - 12) * 60).coerceAtLeast(300)
         val mainSeconds = when {
             demonstratedSeconds == null -> BIKE_PRUDENT_SECONDS.coerceAtMost(budgetMainSeconds)
@@ -324,8 +331,9 @@ object MultisportOnDemand {
         if (blockers.isNotEmpty()) return Report(null, blockers.distinct(), emptyList())
 
         val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == "swim" && (it.duration ?: 0) > 0 }
-            .maxByOrNull { it.at }?.duration
+            .filter { it.at <= now && it.sport == "swim" }
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         val budgetMainSeconds = ((budget - 10) * 60).coerceAtLeast(300)
         val mainSeconds = when {
             demonstratedSeconds == null -> SWIM_PRUDENT_SECONDS.coerceAtMost(budgetMainSeconds)

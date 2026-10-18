@@ -179,9 +179,13 @@ object RunSessionsOnDemand {
     // — course facile : comportement cp46 exact (volume prudent/démontré) —
 
     private fun easyMain(budget: Int, input: Input, now: Long, easyPace: Int, notices: MutableList<String>): Step {
+        // SPORT 50 : la référence de course facile utilise la durée ADMISSIBLE
+        // (active si mesurée, écoulée sinon selon le verdict) — une sortie avec
+        // pauses rejetée ne gonfle jamais le volume démontré.
         val demonstratedSeconds = input.activities
             .filter { it.at <= now && it.sport == "run" }
-            .maxByOrNull { it.at }?.duration
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         val requestedSeconds = ((budget - 18) * 60).coerceAtLeast(300)
         val mainSeconds = when {
             demonstratedSeconds == null -> 1800.coerceAtMost(requestedSeconds)
@@ -217,9 +221,13 @@ object RunSessionsOnDemand {
         blockers: MutableList<String>,
         notices: MutableList<String>,
     ): Step? {
+        // SPORT 50 : la sortie longue exige une durée ADMISSIBLE — et pour une
+        // base d'endurance continue, une sortie avec pauses déclarées SANS durée
+        // active est rejetée (le temps écoulé ne prouve pas un effort continu).
         val demonstratedSeconds = input.activities
-            .filter { it.at <= now && it.sport == "run" && (it.duration ?: 0) > 0 }
-            .maxByOrNull { it.at }?.duration
+            .filter { it.at <= now && it.sport == "run" }
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         if (demonstratedSeconds == null || demonstratedSeconds < LONG_RUN_MIN_DEMONSTRATED_SECONDS) {
             blockers += if (demonstratedSeconds == null)
                 "Sortie longue : aucune sortie continue démontrée dans votre historique. Une sortie longue se construit — commencez par une course facile d'environ 40 minutes, puis allongez progressivement ; aucune longue distance n'est inventée."

@@ -16,6 +16,12 @@
 
 ## Journal des checkpoints (mis à jour par Mistral à chaque grand cycle)
 
+### Checkpoint 50 — durée active, pauses et progression multisport réelle (branche vibe/active-duration-50-ef47ff)
+- **Contrat Work** (OUTDOOR-JOURNAL-WORK-20261018) : `Activity.activeDuration` (durée d'effet mesurée, pauses exclues) + `Activity.effortContinuity` (PAR_DEFAULT/CONTINUOUS/PAUSES_DECLARED/DATA_GAPS), champs optionnels en fin de constructeur — rétrocompatibilité exacte des appels Android. Moteur `ActiveDuration` : verdicts d'admissibilité par sortie et par discipline — la course exige un effort continu (une sortie avec pause ne devient JAMAIS une course continue démontrée), marche/vélo/natation/ruck admettent le volume sur durée active, DATA_GAPS rejetés, incohérences rejetées jamais corrigées.
+- **Branché** sur EnduranceProgress (allure sur durée admissible), RunSessionsOnDemand (sortie longue), MultisportOnDemand (volumes, charge ruck ≥ 30 min admissibles), SessionOnDemand. Aucune vitesse/puissance/distance/charge/VMA inventée.
+- **Tests** : 15 cas limites (`ActiveDurationTest`) ; **1489 exécutés, 0 échec** ; garanties 48/49B conservées (régression verte complète).
+- Contrat d'intégration : `docs/contracts/SPORT50-DUREE-ACTIVE-MISTRAL.md`. Détail : `docs/evidence/mistral-sport/CHECKPOINT-50-DUREE-ACTIVE.md`.
+
 ### Checkpoint 49B — types de séances multisports (extension, même branche)
 - `MultisportOnDemand.MultisportSessionKind` : ENDURANCE (défaut = cp49 exact), INTERVALS (marche/vélo/ruck : efforts par durées 2-4 min, récupération 1-2 min, séries bornées par le démontré, intensité par perception — AUCUNE vitesse ni puissance inventée), HILLY_WALK (relief réel inconnu, aucun dénivelé inventé, GEO jamais requis). Natation : fractionné REFUSÉ honnêtement (aucune référence d'allure aquatique), endurance intacte.
 - Conversation : « plutôt fractionné » sur la discipline multisport établie, « randonnée vallonnée » porte WALK, dernier choix conservé ; « fractionné » contextuel (course → type cp48).

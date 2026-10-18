@@ -789,9 +789,12 @@ object SessionOnDemand {
         val default = input.settings.easyPace == null
         // Volume principal plafonné par la dernière sortie continue DÉMONTRÉE (× 1,25) ;
         // sans sortie observée, volume prudent de 30 minutes — jamais 162 min inventées.
+        // SPORT 50 : durée ADMISSIBLE (active si mesurée) — une sortie avec pauses
+        // rejetée ne gonfle jamais la référence de volume facile.
         val demonstratedSeconds = input.activities
             .filter { it.at <= now && it.sport == "run" }
-            .maxByOrNull { it.at }?.duration
+            .mapNotNull { a -> ActiveDuration.admissibleSeconds(a)?.let { a to it } }
+            .maxByOrNull { it.first.at }?.second
         val requestedSeconds = ((budget - 18) * 60).coerceAtLeast(300)
         val mainSeconds = when {
             demonstratedSeconds == null -> RUN_PRUDENT_MAIN_SECONDS.coerceAtMost(requestedSeconds)
