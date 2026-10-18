@@ -15,6 +15,15 @@ Les mêmes faits restent dans les commits de `grok/outdoor-2027`, dans `docs/gro
 - `grok/outdoor-2027` et sa PR #3 ne sont pas déplacés
 - Aucune fusion vers `main`, aucune APK
 
+## G55 — chaîne Outdoor, suivi à côté du journal
+
+- Branche : `grok/g55-chaine-outdoor`, depuis `a03e62d5bb04054580f9790a4f2f6f0029dd4d64` (docs G54). Elle ne déplace pas `grok/g54-roadbook`.
+- Code : `75a1eb37b8032c044db966cd24b950c5d2c8ac8d`. Raccord : `docs/grok/G55-WORK.md`. Preuve : `docs/evidence/grok-outdoor/CHECKPOINT-15-G55.md`.
+- `OutdoorFollow` relie un seul guidage, les annonces et le roadbook. Il n'écrit pas le journal. L'application Android garde `OutdoorUse.Session`, `OutingStore` et `ActivityRecorder` (marques, `INTERRUPT`). Même position : `accept`, puis `onFix`. `CONTRACT_VERSION` reste 9.
+- Géométrie : réponses IGN Guillestre → Ceillac du 12 octobre 2026, déjà dans le dépôt. Perte avant réponse, annulation, hors ligne sans tuile, point hors tracé, saut qui ne confirme pas l'étape lointaine, export GPX qui n'est pas une activité, reprise sans latitude.
+- JVM ciblée, 18 octobre 2026, vers 15:13 UTC, hors ligne : `OutdoorChainTest` 1/1, `RoadbookTest` 4/4, `CourseCuesTest` 9/9, `PrivacyDefaultsTest` 3/3, `OutingTest` 15/15. Pas la suite complète. Pas d'APK.
+- Le produit Android n'a pas encore ces types. Ne pas les fusionner en écrasant la session produit. Codex PR #99 n'est pas qualifiée par ce travail et sa branche n'est pas modifiée.
+
 ## G54 — roadbook outdoor
 
 - Branche : `grok/g54-roadbook`, depuis `f2ab17333200aee5ec53be4f768bc667519a2c9a` (G53, PR #18). Elle ne déplace pas `grok/g53-annonces-guidage`.

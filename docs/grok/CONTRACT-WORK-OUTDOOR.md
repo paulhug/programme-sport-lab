@@ -177,3 +177,14 @@ Validée comme orientation produit par le propriétaire, sous réserve de confor
 - La `RouteWaypoint` reçue a le point confirmé, sans altitude inventée. La provenance (`basis`, précision, groupe) est dans `Inserted.stop`, pas dans le modèle partagé `RouteWaypoint`.
 - Aucune ligne n'est tracée entre les étapes. Le routage, MapLibre et le stockage restent à Cursor. Ne pas lire `role=provisional` ni le centre de la carte comme départ.
 
+## 17. v9, ajout du 18 octobre 2026 — suivi déjà tracé
+
+`CONTRACT_VERSION` reste **9**. `OutdoorFacade.openFollow(route, sheet, guidance?, cues?, roadbook?, options, cancel)` → `Outcome<OutdoorFollow>`.
+
+- Refus si `sheet.routeKey` n'est pas la clé de géométrie du tracé, ou si l'instantané de guidage ne se restaure pas. Rien n'est ouvert à vide.
+- Annulation déjà posée : `Cancelled`, avant la construction.
+- `OutdoorFollow.onFix` alimente le guidage déjà tenu, puis une annonce, puis le roadbook. Il n'écrit pas `OutingStore` et ne demande pas de position.
+- La progression reprise est `ResumeSnapshotStore` (guidage, annonces, roadbook confirmé). Pas de latitude dans `resume.json`.
+- Le journal d'activité reste celui du produit Android. Ne pas recopier `confirmedM` dans `recordedM`.
+
+
