@@ -265,16 +265,16 @@ object SessionOnDemand {
                     "Durée demandée invalide : le budget doit rester entre $MIN_MINUTES et $MAX_MINUTES minutes.",
                     Facts(requestedMinutes = request.minutes, minMinutes = MIN_MINUTES, maxMinutes = MAX_MINUTES))
                 // Demande « sans matériel » ET « salle équipée » : contradiction, pas une durée.
-                // Phrase historique conservée ici (voir CW-ENGINES-002, correction documentée à part).
+                // CW-ENGINES-002 (défaut corrigé) : la demande contradictoire n'est plus présentée comme une durée invalide.
                 else -> reason(Code.CONTRADICTORY_EQUIPMENT_REQUEST,
-                    "Durée demandée invalide : le budget doit rester entre $MIN_MINUTES et $MAX_MINUTES minutes.",
+                    "Demande contradictoire : « sans matériel » et « salle équipée » ne peuvent pas être demandés ensemble. Choisissez l'un des deux.",
                     Facts(requestedMinutes = request.minutes, detail = "bodyweightOnly+gymSetup"))
             })
             return refused(blockers.distinct(), notices.reasons.toList())
         }
         if (input.live || input.declined) {
             blockers.add(reason(if (input.live) Code.SESSION_ALREADY_ACTIVE else Code.PROPOSAL_DECLINED_TODAY,
-                "Une séance est en direct ou refusée dans ce contexte : la demande à la demande est suspendue pour ne pas écrire deux fois le même jour.",
+                "Une séance est en direct ou refusée dans ce contexte : la séance à la demande est suspendue pour ne pas écrire deux fois le même jour.",
                 alt = if (input.live) Alternative(Action.RESUME_OR_STOP_SESSION) else null))
             return refused(blockers.distinct(), notices.reasons.toList())
         }
@@ -418,7 +418,9 @@ object SessionOnDemand {
             } else if (focused) {
                 blockers.add(reason(Code.FOCUS_NOT_COVERED, "Aucun exercice du catalogue ne couvre le type « ${focus.label} » avec le matériel réellement disponible (${if (effectiveEquipmentIds.isEmpty()) "aucun" else effectiveEquipmentIds.joinToString()}). Aucune séance « équivalente » n'est inventée : élargissez le matériel déclaré ou choisissez un autre type.",
                     Facts(focus = focus, equipmentIds = effectiveEquipmentIds.toList()), Alternative(Action.WIDEN_EQUIPMENT)))
-            } else {
+            } else if (blockers.isEmpty()) {
+                // CW-ENGINES-002 (défaut corrigé) : ce message n'est vrai que si AUCUNE cause
+                // réelle n'a été dite ; il s'ajoutait à tort après le refus d'un moteur délégué.
                 blockers.add(reason(Code.NO_TEMPLATE, "Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé.",
                     Facts(sport = request.kind.sport, multisportKind = request.multisportKind)))
             }

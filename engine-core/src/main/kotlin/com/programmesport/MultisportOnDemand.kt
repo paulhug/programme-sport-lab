@@ -259,7 +259,7 @@ object MultisportOnDemand {
                     Facts(sport = "ruck", carriedKg = demonstratedCarried, reference = RunSessionsOnDemand.reference(carriedActivity)),
                     Alternative(Action.ENTER_CARRIED_LOAD_AT_END)))
             } else {
-                loadNote = "Poids porté INCONNU — aucune donnée initiale. Commencez léger (sac à dos comfortable, environ 20 % du poids du corps au maximum), ajustez dès que la posture change, et saisissez le poids réellement porté ; il ne sera jamais estimé ni remplacé par 0 kg."
+                loadNote = "Poids porté INCONNU — aucune donnée initiale. Commencez léger (sac à dos confortable, environ 20 % du poids du corps au maximum), ajustez dès que la posture change, et saisissez le poids réellement porté ; il ne sera jamais estimé ni remplacé par 0 kg."
                 carried = StepPrescriptions.CarriedLoad(null, StepPrescriptions.CarriedBasis.UNKNOWN, maxBodyweightPercent = RUCK_UNKNOWN_MAX_BODYWEIGHT_PERCENT)
                 notices.add(reason(Code.CARRIED_LOAD_UNKNOWN, "Charge portée inconnue : méthode de choix prudente donnée, saisie réelle exigée — jamais 0 kg ni une charge inventée.",
                     Facts(sport = "ruck", maxCarriedBodyweightPercent = RUCK_UNKNOWN_MAX_BODYWEIGHT_PERCENT),

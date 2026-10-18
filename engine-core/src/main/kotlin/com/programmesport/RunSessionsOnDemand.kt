@@ -291,8 +291,9 @@ object RunSessionsOnDemand {
                 add(reason(SportReasons.Code.PLAN_INVALID, "Séance ${kind.label} invalide : $it", SportReasons.Facts(runKind = kind, detail = it)))
             }
         }
+        // CW-ENGINES-002 (défaut corrigé) : une même restriction n'est plus répétée une fois par étape.
         if (errors.isNotEmpty())
-            return done(null, errors, notices.reasons.toList())
+            return done(null, errors.distinctBy { it.legacyText }, notices.reasons.toList())
         if (easyDefault)
             notices.add(reason(SportReasons.Code.EASY_PACE_DEFAULT, "Aucune allure facile enregistrée : plage prudente par défaut pour l'échauffement et le retour au calme, dite comme telle ; aucune performance supposée.",
                 SportReasons.Facts(paceSecondsPerKm = easyPace, reference = SportReasons.Reference(SportReasons.ReferenceKind.CATALOGUE_DEFAULT)),
