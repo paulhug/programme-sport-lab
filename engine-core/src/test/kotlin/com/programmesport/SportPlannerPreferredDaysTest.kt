@@ -14,7 +14,7 @@ import java.time.ZonedDateTime
 /**
  * P2 — JOURS PRIVILÉGIÉS PAR L'HISTORIQUE RÉALISÉ (SportPlanner.preferredDays).
  *
- * Dix scénarios-contre-épreuves exécutés contre [SportPlanner.plan] avec la SEULE API
+ * Les dix scénarios du propriétaire (S1–S10, sous-cas a/b/c) et deux cas limites (X1, X2), exécutés contre [SportPlanner.plan] avec la SEULE API
  * antérieure (jour du créneau proposé, request.at, texte de raison) : exécutés tels quels
  * contre la base (#28) pour établir le comportement actuel, puis contre l'amélioration.
  *
@@ -81,10 +81,10 @@ class SportPlannerPreferredDaysTest {
         assertFalse(p.reason, p.reason.contains("historique"))
     }
 
-    // S3 — Activités non admissibles (prévue, annulée, estimée, à revoir, conflit non arbitré,
+    // S6a — Activités non admissibles (prévue, annulée, estimée, à revoir, conflit non arbitré,
     // GPX sans durée prouvée) : ne comptent pas, même nombreuses et régulières.
     @Test
-    fun `S3 planned cancelled estimated unreviewed conflicting or unproven activities never count`() {
+    fun `S6a non-admissible activities - planned cancelled estimated unreviewed conflicting or unproven - never count`() {
         val ts = weekly(DayOfWeek.TUESDAY, "18:00")
         val acts = ts.mapIndexed { k, t -> run("s3p-$k", t, state = ActivityState.PLANNED) } +
             ts.mapIndexed { k, t -> run("s3c-$k", t + 60_000, state = ActivityState.CANCELLED) } +
@@ -97,9 +97,9 @@ class SportPlannerPreferredDaysTest {
         assertFalse(p.reason.contains("historique"))
     }
 
-    // S4 — Journal canonique : corrections (supersedes) → valeurs ACTUELLES ; suppressions ignorées.
+    // S6b — Journal canonique : corrections (supersedes) → valeurs ACTUELLES ; suppressions ignorées.
     @Test
-    fun `S4 corrected journal entries use current values and deleted ones are ignored`() {
+    fun `S6b corrected journal entries use current values and removed ones are ignored`() {
         fun entry(id: String, a: Activity, recorded: Long, supersedes: String? = null, deleted: Boolean = false) =
             Entry(id, a.id, "activity", a.at, recorded, a.zone, Codec.json.encodeToString(Activity.serializer(), a), supersedes, deleted, "synthetic-fixture")
         val entries = mutableListOf<Entry>()
@@ -122,19 +122,19 @@ class SportPlannerPreferredDaysTest {
         assertEquals("2026-11-17 15:00", local(p.proposal.request.at))
     }
 
-    // S5 — Activités sans lien avec l'objectif (natation pour un objectif course 5 km) : aucun lien fictif.
+    // S6c — Activités sans lien avec l'objectif (natation pour un objectif course 5 km) : aucun lien fictif.
     @Test
-    fun `S5 activities unrelated to the goal never count`() {
+    fun `S6c activities unrelated to the goal never count`() {
         val acts = weekly(DayOfWeek.TUESDAY, "18:00").mapIndexed { k, t -> run("s5-$k", t, sport = "swim") }
         val p = runProposal(plan(input(acts)))
         assertEquals("2026-11-15 15:00", local(p.proposal.request.at))
         assertFalse(p.reason.contains("historique"))
     }
 
-    // S6 — Longue interruption : historique ancien (dernière séance il y a > 21 jours) → aucune
+    // S7 — Longue interruption : historique ancien (dernière séance il y a > 21 jours) → aucune
     // préférence, aucune dette, aucune séance de rattrapage (une proposition au plus par objectif).
     @Test
-    fun `S6 a long break gives no preference and no catch-up sessions`() {
+    fun `S7 a long break gives no preference and no catch-up sessions`() {
         val acts = weekly(DayOfWeek.TUESDAY, "18:00", lastOnOrBefore = "2026-10-13").mapIndexed { k, t -> run("s6-$k", t) }
         val pl = plan(input(acts))
         assertEquals(1, pl.proposals.size)
@@ -142,10 +142,10 @@ class SportPlannerPreferredDaysTest {
         assertFalse(runProposal(pl).reason.contains("historique"))
     }
 
-    // S7 — Jours privilégiés entièrement pris par des cours du club : la préférence ne
+    // S4b — Jours privilégiés entièrement pris par des cours du club : la préférence ne
     // chevauche jamais un engagement → premier créneau compatible, sans mention d'historique.
     @Test
-    fun `S7 preferred days fully booked by club classes fall back without claiming history`() {
+    fun `S4b preferred days fully booked by club classes fall back without claiming history`() {
         val acts = (weekly(DayOfWeek.TUESDAY, "18:00") + weekly(DayOfWeek.THURSDAY, "18:00")).mapIndexed { k, t -> run("s7-$k", t) }
         val club = listOf(2, 4).map { iso ->
             SportEngagement("club$iso", "Club $iso", "strength", SportEngagement.Recurrence.RECURRENT, dayIso = iso,
@@ -160,10 +160,10 @@ class SportPlannerPreferredDaysTest {
         }
     }
 
-    // S8 — Une séance par jour au plus, aucune séance supplémentaire : deux objectifs, le jour
+    // S5 — Une séance par jour au plus, aucune séance supplémentaire : deux objectifs, le jour
     // privilégié du premier n'accueille pas aussi le second.
     @Test
-    fun `S8 preference never adds sessions nor stacks two sessions on the preferred day`() {
+    fun `S5 several goals - no duplicate and no extra session on the preferred day`() {
         val acts = weekly(DayOfWeek.TUESDAY, "18:00").mapIndexed { k, t -> run("s8-$k", t) }
         val pl = plan(input(acts, goals = listOf(runGoal(), strengthGoal())))
         assertTrue(pl.proposals.size <= 2)
@@ -171,20 +171,20 @@ class SportPlannerPreferredDaysTest {
         assertEquals("2026-11-17 15:00", local(runProposal(pl).proposal.request.at))
     }
 
-    // S9 — Fuseau : courses le lundi 21:00 à New York (= mardi 03:00 à Paris). Le jour de
+    // X1 — Fuseau : courses le lundi 21:00 à New York (= mardi 03:00 à Paris). Le jour de
     // semaine est celui du lieu de la séance (Activity.zone) : lundi.
     @Test
-    fun `S9 weekday is computed in the activity's own time zone`() {
+    fun `X1 weekday is computed in the activity's own time zone`() {
         val ny = ZoneId.of("America/New_York")
         val acts = weekly(DayOfWeek.MONDAY, "21:00", zone = ny, lastOnOrBefore = "2026-11-09").mapIndexed { k, t -> run("s9-$k", t, zone = "America/New_York") }
         val p = runProposal(plan(input(acts)))
         assertEquals("2026-11-16 15:00", local(p.proposal.request.at))
     }
 
-    // S10 — Changement d'heure : dimanches réguliers ; le dimanche 25/10/2026 (25 h) reçoit la
+    // S8b — Changement d'heure : dimanches réguliers ; le dimanche 25/10/2026 (25 h) reçoit la
     // séance à 15:00 heure locale EXACTE (CivilInstant), jamais à une heure ambiguë.
     @Test
-    fun `S10 preferred Sunday on the autumn transition day keeps exact local time`() {
+    fun `S8b preferred Sunday on the autumn transition day keeps exact local time`() {
         val n = at("2026-10-24", "08:00")
         val acts = weekly(DayOfWeek.SUNDAY, "10:00", lastOnOrBefore = "2026-10-18").mapIndexed { k, t -> run("s10-$k", t) }
         val p = runProposal(plan(input(acts, goals = listOf(runGoal(n))), n = n))
@@ -192,15 +192,131 @@ class SportPlannerPreferredDaysTest {
         assertEquals(at("2026-10-25", "15:00"), p.slot.startAt)
     }
 
-    // S11 (limite) — Créneaux passés : mardi 22:50, préférence mardi/jeudi → jamais un créneau
+    // X2 (limite) — Créneaux passés : mardi 22:50, préférence mardi/jeudi → jamais un créneau
     // passé du mardi ; le prochain jour privilégié (jeudi) est retenu.
     @Test
-    fun `S11 past slots of a preferred day are never proposed`() {
+    fun `X2 past slots of a preferred day are never proposed`() {
         val n = at("2026-11-17", "22:50")
         val acts = (weekly(DayOfWeek.TUESDAY, "18:00", lastOnOrBefore = "2026-11-16") + weekly(DayOfWeek.THURSDAY, "18:00", lastOnOrBefore = "2026-11-16"))
             .mapIndexed { k, t -> run("s11-$k", t) }
         val p = runProposal(plan(input(acts, goals = listOf(runGoal(n))), n = n))
         assertTrue(p.slot.startAt >= n)
         assertEquals("2026-11-19 15:00", local(p.proposal.request.at))
+    }
+
+    // — Projection de l'API antérieure (comparaison à l'identique, compilable sur la base) —
+    private fun projection(p: SportPlanner.Plan) = listOf(
+        p.occurrences.map { listOf(it.engagementId, it.startAt, it.minutes, it.cancelled, it.movedTo?.startAt) },
+        p.proposals.map { listOf(it.slot.dayAt, it.slot.startMinute, it.slot.minutes, it.slot.startAt, it.proposal.request.at, it.proposal.request.minutes, it.proposal.plan?.plan?.id, it.reason) },
+        p.discarded, p.horizonDays, p.unresolved,
+    )
+
+    // S3 — AUCUN historique : plan strictement identique au « premier créneau compatible » d'avant.
+    // Valeurs attendues figées depuis la sortie de la base (#28, 242401a) : premier créneau libre
+    // de chaque jour non utilisé, raison sans mention d'historique.
+    @Test
+    fun `S3 no history keeps the exact first-compatible plan of the base`() {
+        val club = listOf(SportEngagement("club", "Club", "strength", SportEngagement.Recurrence.RECURRENT, dayIso = 7,
+            startMinute = 15 * 60, minutes = 90, zoneId = "Europe/Paris"))
+        val pl = plan(input(emptyList(), goals = listOf(runGoal(), strengthGoal())), engagements = club)
+        val expectedRun = "Séance complémentaire pour l'objectif run, placée le 2026-11-15 à 16:30 : créneau libre en dehors de vos engagements."
+        assertEquals(expectedRun, runProposal(pl).reason)
+        assertEquals("2026-11-15 16:30", local(runProposal(pl).proposal.request.at))
+        assertTrue(pl.proposals.none { it.reason.contains("historique") })
+        // Un historique uniquement non admissible ou non pertinent produit EXACTEMENT le même plan.
+        val noise = weekly(DayOfWeek.TUESDAY, "18:00").flatMapIndexed { k, t ->
+            listOf(run("s3p-$k", t, state = ActivityState.PLANNED), run("s3s-$k", t + 60_000, sport = "swim"), run("s3g-$k", t + 120_000, duration = null))
+        }
+        val withNoise = plan(input(noise, goals = listOf(runGoal(), strengthGoal())), engagements = club)
+        assertEquals(projection(pl), projection(withNoise))
+    }
+
+    // S4a — Cours du club sur le jour habituel : la séance va dans un AUTRE créneau libre de ce
+    // jour, jamais par-dessus le cours.
+    @Test
+    fun `S4a club class on the usual day moves the session to another free slot`() {
+        val acts = weekly(DayOfWeek.TUESDAY, "18:00").mapIndexed { k, t -> run("s4a-$k", t) }
+        val club = listOf(SportEngagement("club", "Club", "strength", SportEngagement.Recurrence.RECURRENT, dayIso = 2,
+            startMinute = 15 * 60, minutes = 90, zoneId = "Europe/Paris"))
+        val pl = plan(input(acts), engagements = club)
+        val p = runProposal(pl)
+        assertEquals("2026-11-17 16:30", local(p.proposal.request.at))
+        val o = pl.occurrences.single()
+        assertFalse(p.slot.startAt < o.startAt + o.minutes * 60_000L && o.startAt < p.slot.startAt + 45 * 60_000L)
+    }
+
+    // S8a — Horizon de 14 jours traversant le 25/10/2026 avec préférence : heures locales EXACTES
+    // sur tout l'horizon (occurrences et propositions), séance privilégiée le dimanche de transition.
+    @Test
+    fun `S8a fourteen-day horizon across the 2026-10-25 transition keeps exact local times with a preference`() {
+        val n = at("2026-10-19", "08:00")
+        val acts = weekly(DayOfWeek.SUNDAY, "10:00", lastOnOrBefore = "2026-10-18").mapIndexed { k, t -> run("s8a-$k", t) }
+        val classes = listOf(7 to 18 * 60, 2 to 18 * 60 + 30).map { (iso, m) ->
+            SportEngagement("c$iso", "Cours $iso", "strength", SportEngagement.Recurrence.RECURRENT, dayIso = iso,
+                startMinute = m, minutes = 60, zoneId = "Europe/Paris")
+        }
+        val pl = plan(input(acts, goals = listOf(runGoal(n), strengthGoal(n))), n = n, engagements = classes, horizon = 14)
+        assertEquals(4, pl.occurrences.size)
+        pl.occurrences.forEach { o ->
+            val e = classes.single { it.id == o.engagementId }
+            val z = Instant.ofEpochMilli(o.startAt).atZone(paris)
+            assertEquals("${o.engagementId} $z", e.startMinute, z.hour * 60 + z.minute)
+        }
+        pl.proposals.forEach { p ->
+            val z = Instant.ofEpochMilli(p.proposal.request.at).atZone(paris)
+            assertEquals(p.slot.startMinute, z.hour * 60 + z.minute)
+            assertEquals(p.slot.startAt, p.proposal.request.at)
+        }
+        assertEquals("2026-10-25 15:00", local(runProposal(pl).proposal.request.at))
+        assertTrue(pl.unresolved.isEmpty())
+    }
+
+    // S9 — Deux calculs avec les mêmes données : résultat identique (déterminisme).
+    @Test
+    fun `S9 two computations with the same data are identical`() {
+        val acts = (weekly(DayOfWeek.TUESDAY, "18:00") + weekly(DayOfWeek.THURSDAY, "18:00")).mapIndexed { k, t -> run("s9-$k", t) }
+        val i = input(acts, goals = listOf(runGoal(), strengthGoal()))
+        val a = plan(i)
+        val b = plan(i)
+        assertEquals(projection(a), projection(b))
+        // L'ordre des activités dans le journal ne change rien.
+        assertEquals(projection(a), projection(plan(i.copy(activities = acts.reversed()))))
+    }
+
+    // S10a — Historique cohérent mais AUCUN créneau admissible (horizon entièrement pris) :
+    // refus explicite, aucune séance inventée, aucune revendication d'historique.
+    @Test
+    fun `S10a no admissible slot gives an explicit refusal without invented session or history claim`() {
+        val acts = weekly(DayOfWeek.TUESDAY, "18:00").mapIndexed { k, t -> run("s10a-$k", t) }
+        val busy = (1..7).map { iso -> SportEngagement("b$iso", "Club $iso", "strength", SportEngagement.Recurrence.RECURRENT,
+            dayIso = iso, startMinute = 15 * 60, minutes = 8 * 60, zoneId = "Europe/Paris") }
+        val pl = plan(input(acts), engagements = busy)
+        assertTrue(pl.proposals.isEmpty())
+        assertTrue(pl.discarded.toString(), pl.discarded.any { it.contains("Objectif run") && it.contains("aucun créneau libre") })
+        assertTrue(pl.discarded.none { it.contains("historique") })
+    }
+
+    // S10b — Seuls des créneaux PASSÉS restent : refus explicite qui dit la VRAIE raison (créneaux
+    // déjà passés), pas « les engagements couvrent les disponibilités ».
+    @Test
+    fun `S10b only past slots left gives an honest refusal naming past slots`() {
+        val n = at("2026-11-17", "22:50")
+        val acts = weekly(DayOfWeek.TUESDAY, "18:00", lastOnOrBefore = "2026-11-16").mapIndexed { k, t -> run("s10b-$k", t) }
+        val pl = plan(input(acts, goals = listOf(runGoal(n))), n = n, horizon = 1)
+        assertTrue(pl.proposals.isEmpty())
+        val reason = pl.discarded.single { it.contains("Objectif run") }
+        assertTrue(reason, reason.contains("déjà passés"))
+        assertFalse(reason, reason.contains("couvrent les disponibilités"))
+        assertFalse(reason.contains("historique"))
+    }
+
+    // S10c — Seuls des activités non admissibles et aucun créneau : refus explicite, aucune préférence dite.
+    @Test
+    fun `S10c only non-admissible activities and no slot - explicit refusal and nothing invented`() {
+        val acts = weekly(DayOfWeek.TUESDAY, "18:00").mapIndexed { k, t -> run("s10c-$k", t, state = ActivityState.CANCELLED) }
+        val pl = plan(input(acts, windows = listOf("15:00", "15:20")))
+        assertTrue(pl.proposals.isEmpty())
+        assertTrue(pl.discarded.toString(), pl.discarded.any { it.contains("Objectif run") && it.contains("aucun créneau libre") })
+        assertTrue(pl.discarded.none { it.contains("historique") })
     }
 }

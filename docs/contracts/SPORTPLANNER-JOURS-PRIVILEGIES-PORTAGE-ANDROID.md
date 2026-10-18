@@ -15,7 +15,7 @@ ont un diff vide, et la politique des heures inexistantes ou ambiguës ne change
 |---|---|
 | `engine-core/.../SportPlanner.kt` | `preferredDays` implémenté. Nouveau `DayPreference`, nouveau champ `ProposedSession.dayPreference: DayPreference? = null`, seuils en constantes publiques |
 | `engine-core/.../CoachRecovery.kt` | `relevant(pack, activity, goal)` passe de `private` à `internal`, sans changement de logique : une seule règle de pertinence objectif ↔ activité |
-| `engine-core/src/test/.../SportPlannerPreferredDaysTest.kt` | 11 scénarios-contre-épreuves (API antérieure) |
+| `engine-core/src/test/.../SportPlannerPreferredDaysTest.kt` | 18 tests : les 10 scénarios du propriétaire, S1 à S10 (sous-cas a/b/c), plus X1 et X2 (API antérieure) |
 | `engine-core/src/test/.../SportPlannerPreferredDaysEvidenceTest.kt` | 11 tests : données structurées, seuils, honnêteté, non-persistance |
 
 Aucune structure persistée n'est modifiée (`domain-model` : diff vide). **La préférence est calculée, jamais persistée.**
@@ -64,6 +64,13 @@ Elle ne fait que **choisir parmi les créneaux libres déjà calculés**, avec l
 - Sinon, il vaut `null`, et le texte reste « créneau libre en dehors de vos engagements ». Aucune mention d'historique.
 - Le texte `reason` ajoute alors un fait, par exemple « 6 séances pertinentes réalisées le mardi sur les 42 derniers jours ». L'Experience
   doit s'appuyer sur les **données structurées**, pas analyser ce texte.
+
+## 5 bis. Raison de refus « créneaux passés » (correctif révélé par S10)
+
+Quand aucun créneau ne reste parce que les créneaux de l'horizon sont déjà passés (filtre de #28), `discarded` contient désormais :
+« Objectif X : aucun créneau libre restant dans l'horizon pour une séance complémentaire — les créneaux de vos fenêtres horaires sont déjà
+passés ou couverts par vos engagements ; élargissez l'horizon ou les fenêtres. » Le message historique (« les engagements et vos fenêtres
+horaires couvrent les disponibilités ») est conservé quand aucun créneau passé n'a été écarté. Aucune donnée structurée ne change.
 
 ## 6. À faire côté Android (après #27 et #28)
 

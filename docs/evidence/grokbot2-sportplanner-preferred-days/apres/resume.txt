@@ -52,18 +52,25 @@ PASS applied preference exposes exactly the facts used |
 PASS thresholds - a weekday below one third of sessions does not qualify | 
 PASS thresholds - three tuesdays out of four sessions qualify | 
 PASS thresholds - fewer than four sessions never qualifies | 
-com.programmesport.SportPlannerPreferredDaysTest 11 fail 0 err 0
-PASS S9 weekday is computed in the activity's own time zone | 
-PASS S11 past slots of a preferred day are never proposed | 
+com.programmesport.SportPlannerPreferredDaysTest 18 fail 0 err 0
+PASS X1 weekday is computed in the activity's own time zone | 
 PASS S1 regular recent history places the session on the habitual weekday | 
+PASS S10b only past slots left gives an honest refusal naming past slots | 
 PASS S2 a single session never creates a preference | 
-PASS S5 activities unrelated to the goal never count | 
-PASS S7 preferred days fully booked by club classes fall back without claiming history | 
-PASS S6 a long break gives no preference and no catch-up sessions | 
-PASS S3 planned cancelled estimated unreviewed conflicting or unproven activities never count | 
-PASS S4 corrected journal entries use current values and deleted ones are ignored | 
-PASS S10 preferred Sunday on the autumn transition day keeps exact local time | 
-PASS S8 preference never adds sessions nor stacks two sessions on the preferred day | 
+PASS S3 no history keeps the exact first-compatible plan of the base | 
+PASS S8b preferred Sunday on the autumn transition day keeps exact local time | 
+PASS S6c activities unrelated to the goal never count | 
+PASS S8a fourteen-day horizon across the 2026-10-25 transition keeps exact local times with a preference | 
+PASS S10c only non-admissible activities and no slot - explicit refusal and nothing invented | 
+PASS X2 past slots of a preferred day are never proposed | 
+PASS S9 two computations with the same data are identical | 
+PASS S6b corrected journal entries use current values and removed ones are ignored | 
+PASS S6a non-admissible activities - planned cancelled estimated unreviewed conflicting or unproven - never count | 
+PASS S4a club class on the usual day moves the session to another free slot | 
+PASS S10a no admissible slot gives an explicit refusal without invented session or history claim | 
+PASS S7 a long break gives no preference and no catch-up sessions | 
+PASS S5 several goals - no duplicate and no extra session on the preferred day | 
+PASS S4b preferred days fully booked by club classes fall back without claiming history | 
 com.programmesport.SportPlannerTest 13 fail 0 err 0
 PASS complementary session is proposed in a free slot with a complete reason | 
 PASS empty engagements produce zero occurrences and normal proposals | 

@@ -1,12 +1,19 @@
-com.programmesport.SportPlannerPreferredDaysTest 11 fail 6 err 0
-FAIL S9 weekday is computed in the activity's own time zone | org.junit.ComparisonFailure: expected:<2026-11-1[6] 15:00> but was:<2026-11-1[5] 15:00>
-FAIL S11 past slots of a preferred day are never proposed | org.junit.ComparisonFailure: expected:<2026-11-1[9] 15:00> but was:<2026-11-1[8] 15:00>
 FAIL S1 regular recent history places the session on the habitual weekday | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL S10b only past slots left gives an honest refusal naming past slots | java.lang.AssertionError: Objectif run : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagem
+FAIL S4a club class on the usual day moves the session to another free slot | org.junit.ComparisonFailure: expected:<2026-11-1[7 16:3]0> but was:<2026-11-1[5 15:0]0>
+FAIL S5 several goals - no duplicate and no extra session on the preferred day | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL S6b corrected journal entries use current values and removed ones are ignored | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL S8a fourteen-day horizon across the 2026-10-25 transition keeps exact local times with a preference | org.junit.ComparisonFailure: expected:<2026-10-[25] 15:00> but was:<2026-10-[19] 15:00>
+FAIL S8b preferred Sunday on the autumn transition day keeps exact local time | org.junit.ComparisonFailure: expected:<2026-10-2[5] 15:00> but was:<2026-10-2[4] 15:00>
+FAIL X1 weekday is computed in the activity's own time zone | org.junit.ComparisonFailure: expected:<2026-11-1[6] 15:00> but was:<2026-11-1[5] 15:00>
+FAIL X2 past slots of a preferred day are never proposed | org.junit.ComparisonFailure: expected:<2026-11-1[9] 15:00> but was:<2026-11-1[8] 15:00>
+PASS S10a no admissible slot gives an explicit refusal without invented session or history claim | 
+PASS S10c only non-admissible activities and no slot - explicit refusal and nothing invented | 
 PASS S2 a single session never creates a preference | 
-PASS S5 activities unrelated to the goal never count | 
-PASS S7 preferred days fully booked by club classes fall back without claiming history | 
-PASS S6 a long break gives no preference and no catch-up sessions | 
-PASS S3 planned cancelled estimated unreviewed conflicting or unproven activities never count | 
-FAIL S4 corrected journal entries use current values and deleted ones are ignored | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
-FAIL S10 preferred Sunday on the autumn transition day keeps exact local time | org.junit.ComparisonFailure: expected:<2026-10-2[5] 15:00> but was:<2026-10-2[4] 15:00>
-FAIL S8 preference never adds sessions nor stacks two sessions on the preferred day | org.junit.ComparisonFailure: expected:<2026-11-1[7] 15:00> but was:<2026-11-1[5] 15:00>
+PASS S3 no history keeps the exact first-compatible plan of the base | 
+PASS S4b preferred days fully booked by club classes fall back without claiming history | 
+PASS S6a non-admissible activities - planned cancelled estimated unreviewed conflicting or unproven - never count | 
+PASS S6c activities unrelated to the goal never count | 
+PASS S7 a long break gives no preference and no catch-up sessions | 
+PASS S9 two computations with the same data are identical | 
+com.programmesport.SportPlannerPreferredDaysTest 18 fail 9 err 0

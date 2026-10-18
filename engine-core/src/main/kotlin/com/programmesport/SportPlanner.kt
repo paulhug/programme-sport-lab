@@ -264,6 +264,8 @@ object SportPlanner {
         val targetBusy = exactTargetsOfUnresolved.map { it.startAt to it.startAt + it.minutes * 60_000L }
         val allBusy = busy + movedBusy + uncertainBusy + targetBusy
         val freeSlots = mutableListOf<FreeSlot>()
+        // Des débuts de créneau ont-ils été écartés parce que déjà passés ? (raison de refus honnête)
+        var pastSlotsSkipped = false
         for (offset in 0 until horizonDays) {
             val dayLocal = today.plusDays(offset.toLong())
             val dayStartMs = CivilInstant.startOfDay(dayLocal, zone)
@@ -284,7 +286,9 @@ object SportPlanner {
                 if (slotStart == null) {
                     // Heure inexistante ou ambiguë : aucun créneau inventé à cette heure.
                     skipped += formatHm(minute)
-                } else if (slotStart < windowEnd && slotStart >= nowAt) {
+                } else if (slotStart < windowEnd && slotStart < nowAt) {
+                    pastSlotsSkipped = true
+                } else if (slotStart < windowEnd) {
                     // Seules les propositions NOUVELLES sont filtrées : aucun créneau
                     // commençant avant nowAt ; les occurrences passées restent au plan.
                     val overlapsStart = allBusy.any { (start, end) -> slotStart < end && start <= slotStart }
@@ -329,7 +333,11 @@ object SportPlanner {
                 Instant.ofEpochMilli(s.dayAt).atZone(zone).toLocalDate() !in usedDays
             }
             if (slot == null) {
-                discarded += "Objectif ${goal.name} : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagement ou élargissez les fenêtres."
+                discarded += if (pastSlotsSkipped)
+                    // Refus honnête : une partie des créneaux de l'horizon est déjà passée.
+                    "Objectif ${goal.name} : aucun créneau libre restant dans l'horizon pour une séance complémentaire — les créneaux de vos fenêtres horaires sont déjà passés ou couverts par vos engagements ; élargissez l'horizon ou les fenêtres."
+                else
+                    "Objectif ${goal.name} : aucun créneau libre dans l'horizon pour une séance complémentaire — les engagements et vos fenêtres horaires couvrent les disponibilités ; suspendez un engagement ou élargissez les fenêtres."
                 continue
             }
             var minutes = budgetFor(goal, input)

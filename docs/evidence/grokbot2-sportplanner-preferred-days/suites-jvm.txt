@@ -3,7 +3,7 @@ engine-core 153 classes 1503 tests 0 échec
 domain-model 9 classes 96 tests 0 échec
 content 2 classes 3 tests 0 échec
 
-Branche (--rerun-tasks) :
-engine-core classes 155 tests 1525 fail 0 err 0 skip 0
+Branche (--rerun-tasks, compilation + tests réexécutés) :
+engine-core classes 155 tests 1532 fail 0 err 0 skip 0
 domain-model classes 9 tests 96 fail 0 err 0 skip 0
 content classes 2 tests 3 fail 0 err 0 skip 0
