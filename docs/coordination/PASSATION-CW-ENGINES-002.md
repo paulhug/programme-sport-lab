@@ -24,3 +24,15 @@ imposée : chacun prend ce qui lui sert.
 
 Références : `docs/contracts/CW-ENGINES-002-TYPED-REASONS.md`, `docs/evidence/cw-engines-002/`,
 `docs/coordination/HANDOFF-GROKBOT3-CW-ENGINES-002.md`.
+
+## Complément de réception (pas un prérequis de #106/#107)
+
+Rejoué sur la tête `4b0b6e1` de la PR #30, branche `grok/cw-engines-002-reception`. Seul ajout moteur :
+`facts.reference` du code existant `RUN_REFERENCE_MISSING`. Null = aucun Luc Léger ni Cooper. Non null =
+test présent mais rejeté par `RunTrainingZones.applicable`, avec son `id`, sa date et son genre
+(`LEGER_TEST` ou `COOPER_ESTIMATE`), sans `vmaMetersPerSecond`. Les tests verrouillent aussi l'éligibilité
+HYROX réelle : `hybrid`, `aerobic` et `legs` ouvrent le format ; 45 min sur une séance de 56 min reste
+`BUDGET_TOO_SHORT`, jamais `HYROX_GOAL_REQUIRED`.
+
+`SportFacts` (`grok/cw-engines-002-faits` @ `0dc52a1`) n'est pas l'architecture à porter. Les codes rares
+restent la PR #32. Claude garde les mots visibles ; Codex intègre quand la convergence Android est stable.

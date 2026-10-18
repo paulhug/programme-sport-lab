@@ -1,6 +1,12 @@
 # CW-ENGINES-002 — Causes et décisions typées des moteurs Sport « à la demande »
 
-Livré par Grok Bot 3 sur `grokbot3/cw-engines-002-typed-reasons` (base `e6723468`, HEAD de PR #24).
+Livré par Grok Bot 3 sur `grokbot3/cw-engines-002-typed-reasons` (PR brouillon #30, tête `4b0b6e1`, base `e6723468`, HEAD de PR #24).
+Architecture canonique retenue : `SportReasons` + `StepPrescriptions`. La variante `SportFacts`
+(`grok/cw-engines-002-faits`, `0dc52a1`) n'est pas retenue ; son historique GitHub n'est pas supprimé.
+
+Réception (`grok/cw-engines-002-reception`, rejouée sur `4b0b6e1`, sans reprendre le chantier des codes rares de la PR #32) :
+le fait « VMA absente ou inutilisable » est ajouté sur `facts.reference` du code existant `RUN_REFERENCE_MISSING`
+(pas un second moteur, pas de phrase nouvelle). Ce complément de fiabilité n'est pas un prérequis des PR Android #106 et #107.
 Demande : CV-MOTEURS-1 (`CONVERGENCE-EXPERIENCE-20261018.md` §3.8) et CW-ENGINES-002 (`CLAUDE-WORK-RELAYS.md`),
 `paulhug/programme-sport@06429c10` (branche `claude/youthful-faraday-jfif52`).
 
@@ -77,7 +83,7 @@ Table des codes **observés** sur la matrice (genre, moteurs, occurrences, actio
 | `BUDGET_TOO_SHORT` | `REQUEST_AT_LEAST_MINUTES` (`minutes`) | `budgetMinutes`, `requiredMinutes` |
 | `NO_MAIN_EXERCISE_LEFT` | `REQUEST_MOBILITY` | — |
 | `CLIMBING_NOT_PRESCRIBABLE` / `SWIM_INTERVALS_UNSUPPORTED` | `RECORD_FREE_PRACTICE` | `sport`, `multisportKind` |
-| `RUN_REFERENCE_MISSING` + `GUIDANCE_TAKE_RUN_TEST` | `TAKE_RUN_TEST` | `maxAgeDays`, `runKind` |
+| `RUN_REFERENCE_MISSING` + `GUIDANCE_TAKE_RUN_TEST` | `TAKE_RUN_TEST` | `maxAgeDays`, `runKind`, `reference` |
 | `GUIDANCE_EASY_RUN_AVAILABLE` | `SWITCH_TO_EASY_RUN` (`runKind` = EASY) | — |
 | `LONG_RUN_NO_BASE` / `LONG_RUN_BASE_TOO_SHORT` | `BUILD_EASY_RUN_BASE` | `referenceSeconds`, `requiredSeconds`, `reference` (date, provenance) |
 | `HYROX_GOAL_REQUIRED` | `CREATE_HYROX_GOAL` | — |
@@ -139,8 +145,19 @@ existant `FirstTrainingTest`) **n'est pas modifié** ; il est laissé à Claude.
 - **Continuité déclarée** : `longRunGate` ouvre la sortie longue si la **dernière course admissible** dure ≥ 2400 s
   admissibles. Aucune fenêtre de récence, aucune exigence de provenance : une course manuelle `CONTINUOUS` et une course
   importée `PAR_DEFAULT` de 45 min l'ouvrent toutes deux. `PAUSES_DECLARED` sans durée active n'est pas admissible.
-  `reference.provenance` et `continuityDemonstrated` sont exposés pour que l'application **dise** sur quoi repose
-  l'ouverture. Changer la règle (exiger une continuité démontrée) est une décision physiologique : elle n'est pas prise ici.
+  `reference.provenance`, `reference.admissibility` et `continuityDemonstrated` sont exposés pour que l'application
+  **dise** sur quoi repose l'ouverture. `continuityDemonstrated == true` seulement si la continuité est mesurée
+  (durée active et `CONTINUOUS`). Une continuité seulement déclarée (`CONTINUOUS` sans durée active) et une durée
+  écoulée `PAR_DEFAULT` ouvrent aussi : les deux ont `continuityDemonstrated == false` et `ADMITTED_ELAPSED_VOLUME`.
+  Ce qui les distingue reste `Activity.effortContinuity`, déjà porté par l'activité ; il n'est pas recopié sur
+  `Reference`. La porte n'est ni durcie ni assouplie. Exiger une continuité démontrée serait une décision
+  physiologique : elle n'est pas prise ici.
+- **VMA absente ou inutilisable** : un seul code, `RUN_REFERENCE_MISSING`, et la même phrase historique.
+  `facts.reference == null` signifie qu'aucun Luc Léger ni Cooper n'existe. Une `reference` non nulle
+  (`LEGER_TEST` ou `COOPER_ESTIMATE`, avec `id` et `at`) signifie qu'un test de ces protocoles existe mais que
+  `RunTrainingZones.applicable` le rejette (périmé, incomplet ou non standardisé). Aucune vitesse n'est inventée.
+  L'action reste `TAKE_RUN_TEST`. La même référence est portée par `GUIDANCE_TAKE_RUN_TEST`. La matrice n'a pas
+  de test périmé : le fait est prouvé par `CwEngines002ContractsTest`, pas par le décompte de couverture.
 - **Occurrence vs dose en reprise** : `CoachRecovery.relevance` distingue `PRACTICED_NOT_COUNTED` (pratiquée et
   pertinente, mais durée rejetée par Sport 50) de `COUNTED`. La décision `review` est inchangée : le test vérifie sur toute
   la matrice que la dernière occurrence `COUNTED` est exactement `lastRelevantAt`.
