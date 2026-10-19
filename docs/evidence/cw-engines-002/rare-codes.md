@@ -25,7 +25,7 @@ Conséquence : ce lot n'étend aucune API.
 | ANATOMICAL_LOAD_HIGH | atteignable | SkiErg difficile il y a 6 h (épaule, poignet ≥ 1,0) sans fatigue poussée/tirage, puis séance avec pompes/tractions difficiles. Une charge sur le même motif est masquée par SAFETY_REFUSAL (« Espacement ou fatigue »), et les séances à focus n'ont pas d'étape difficile. | `AnatomicalLoadHighWhen…` |
 | STATION_EXCLUDED | atteignable | douleur zone sur une station (Hyrox:316) | `StationExcludedAndNoStationCompatible` |
 | NO_STATION_COMPATIBLE | atteignable | toutes les stations écartées (Hyrox:320) | idem |
-| RUN_ZONES_FROM_COOPER_ESTIMATE | atteignable | Cooper valide (standardisé, ≤ 28 j) sans Luc Léger | `RunZonesFromCooperEstimate` |
+| RUN_ZONES_FROM_COOPER_ESTIMATE | inatteignable par décision produit (consolidation canonique, `81368cd`) | Cooper valide sans Luc Léger → refus `RUN_REFERENCE_MISSING` avec `Reference(COOPER_ESTIMATE)` | `RunZonesFromCooperEstimateIsUnreachableByProductPolicy` |
 | STATION_DOSE_FROM_REFERENCE | atteignable | exposition complète avec prescription d'origine (WorkReference.issues vide) | `StationDoseFromReferenceAndRepsProgression` |
 | STATION_REPS_PROGRESSION | atteignable | deux expositions complètes comparables réussies avec la marge | idem |
 | RECOVERY_REDUCES_HYBRID | sous conditions | visible seulement si la séance réduite échoue (ex. reprise à 10 j + aucune station possible) ; sinon c'est HYBRID_VOLUME_CAPPED qui porte la cause | `RecoveryReducesHybridIs…` |
