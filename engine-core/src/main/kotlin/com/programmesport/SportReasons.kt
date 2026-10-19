@@ -103,6 +103,8 @@ object SportReasons {
         LOAD_UNKNOWN_EQUIPMENT(Kind.INFORMATION),
         LOAD_BODYWEIGHT_NO_REFERENCE(Kind.INFORMATION),
         LOAD_FROM_REFERENCE(Kind.INFORMATION),
+        /** Charge d'une exposition antérieure dont la masse n'est pas confirmée dans le matériel du jour (LoadKind.EQUIPMENT_UNKNOWN, Android) : à choisir et saisir. */
+        LOAD_REFERENCE_NOT_CONFIRMED(Kind.INFORMATION),
         COVERAGE_PULL_MISSING(Kind.INFORMATION),
         COVERAGE_COMPLETE(Kind.INFORMATION),
         GOAL_HARD_WORK_SUSPENDED(Kind.INFORMATION),
