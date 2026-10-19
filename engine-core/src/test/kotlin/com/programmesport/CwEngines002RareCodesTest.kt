@@ -32,7 +32,7 @@ class CwEngines002RareCodesTest {
     private val DAY = S.DAY
 
     private fun req(kind: SessionKind, minutes: Int, focus: SessionFocus? = null, bodyweightOnly: Boolean = false, sessionEquipment: Set<String> = emptySet()) =
-        SessionOnDemandRequest(kind, minutes, bodyweightOnly, false, focus, null, null, sessionEquipment, emptySet(), NOW)
+        SessionOnDemandRequest(kind = kind, minutes = minutes, bodyweightOnly = bodyweightOnly, focus = focus, sessionEquipment = sessionEquipment, at = NOW)
 
     private fun propose(input: Input, r: SessionOnDemandRequest, p: Pack = pack, tests: List<TestResult> = emptyList()) =
         SessionOnDemand.proposeExplained(p, input, NOW, r, tests).also { x ->
@@ -337,7 +337,7 @@ class CwEngines002RareCodesTest {
         val kinds = RunSessionsOnDemand.Kind.values().filter { it != RunSessionsOnDemand.Kind.EASY }
         var refused = 0
         for (c in S.contexts) for (k in kinds) for (m in listOf(30, 60)) {
-            val r = SessionOnDemandRequest(SessionKind.RUN, m, false, false, null, k, null, emptySet(), emptySet(), NOW)
+            val r = SessionOnDemandRequest(kind = SessionKind.RUN, minutes = m, runKind = k, at = NOW)
             val x = SessionOnDemand.proposeExplained(pack, c.input, NOW, r, c.tests)
             assertFalse("${c.id}/$k/$m", x.refusals.any { it.code == Code.RUN_KIND_NOT_PRESCRIBABLE })
             if (x.refusals.any { it.code == Code.GUIDANCE_EASY_RUN_AVAILABLE }) {
