@@ -16,7 +16,7 @@ import org.junit.Test
 class CwEngines002BodyweightOnlyWarmupTest {
     private val S = CwEngines002Scenarios
     private val pack = S.pack
-    private val request = SessionOnDemandRequest(SessionKind.STRENGTH, 45, true, false, null, null, null, emptySet(), emptySet(), S.NOW)
+    private val request = SessionOnDemandRequest(kind = SessionKind.STRENGTH, minutes = 45, bodyweightOnly = true, at = S.NOW)
     private val input = S.input(listOf(S.strength("pl", "pullup", 2, 5), S.strength("pu", "pushup", 2, 8)))
 
     @Test fun BodyweightOnlyRequestRemovesEquipmentWarmupInsteadOfRefusingTheSession() {

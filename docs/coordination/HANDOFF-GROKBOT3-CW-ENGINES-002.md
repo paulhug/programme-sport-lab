@@ -1,5 +1,7 @@
 # HANDOFF — Grok Bot 3 · CW-ENGINES-002 (causes typées des moteurs Sport)
 
+> Suite : consolidation canonique → `docs/coordination/HANDOFF-GROKBOT3-SPORT-CANONICAL.md`.
+
 **Point de reprise.** Mis à jour à chaque commit de la branche `grokbot3/cw-engines-002-typed-reasons`.
 
 ## Identité, base, frontières

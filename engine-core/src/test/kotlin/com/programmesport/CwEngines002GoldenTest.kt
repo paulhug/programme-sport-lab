@@ -73,17 +73,27 @@ class CwEngines002GoldenTest {
     object Corrections {
         private const val NO_TEMPLATE = "B|Aucun template de référence ne permet de construire cette séance dans le pack actuel. La demande est conservée telle quelle ; rien n'est inventé."
         private const val OLD_INVALID = "B|Durée demandée invalide : le budget doit rester entre 10 et 180 minutes."
+        /** (h) politique VMA Android canonique (programme-sport 15a15423) : textes exacts avant → après. */
+        private val COOPER_POLICY = listOf(
+            "Aucun test de course valide dans les 28 derniers jours : aucune zone ni allure spécifique ne peut être prescrite ; passez un Luc Léger ou un Cooper." to
+                "Aucun test de course valide dans les 28 derniers jours : aucune zone ni allure spécifique ne peut être prescrite ; passez un Luc Léger complet. La conversion Cooper en zones n’est pas qualifiée et ne prescrit aucune allure.",
+            "Voie réellement disponible : passez un test Luc Léger (mesure de palier, prioritaire) ou un Cooper (VMA estimée, dite comme telle) depuis la section Tests — c'est la seule façon d'obtenir des allures tempo/seuil/VMA chiffrées et comparables." to
+                "Voie réellement disponible : passez un test Luc Léger complet depuis la section Tests ; la conversion Cooper en zones n’est pas qualifiée — c'est la seule façon d'obtenir des allures tempo/seuil/VMA chiffrées et comparables.",
+        )
         private const val NEW_CONTRADICTION = "B|Demande contradictoire : « sans matériel » et « salle équipée » ne peuvent pas être demandés ensemble. Choisissez l'un des deux."
 
         /**
          * (g) Neutralise UNIQUEMENT ce que le correctif d'unité VMA peut changer : les allures
          * chiffrées des étapes (paceLow/paceHigh, fenêtre « m:ss/km à m:ss/km/km · x à y km/h »)
-         * et l'unité affichée du palier Léger (« m/s du palier » → « km/h du palier »).
+         * et la base affichée du palier Léger : historique « palier N, navette n (v m/s du
+         * palier) » → base Android « dernier palier entièrement réussi N (v km/h) ». La
+         * réécriture garde N et v tels quels : si le palier retenu change (navette incomplète),
+         * l'égalité échoue — elle ne peut rien masquer d'autre que l'unité et le libellé.
          */
         fun vmaNeutral(text: String): String = text
             .replace(Regex("paceLow=\\d+, paceHigh=\\d+"), "paceLow=?, paceHigh=?")
             .replace(Regex("\\d+:\\d\\d/km à \\d+:\\d\\d/km/km · [\\d.]+ à [\\d.]+ km/h"), "?/km à ?/km/km · ? à ? km/h")
-            .replace(" m/s du palier)", " km/h du palier)")
+            .replace(Regex("Luc Léger : palier (\\d+), navette \\d+ \\(([\\d.]+) (?:m/s|km/h) du palier\\)"), "Luc Léger : dernier palier entièrement réussi $1 ($2 km/h)")
 
         fun apply(key: String, value: String): Pair<String, List<String>> {
             val applied = mutableListOf<String>()
@@ -108,6 +118,8 @@ class CwEngines002GoldenTest {
             var text = lines.joinToString("\n")
             // (c) « la demande à la demande ».
             if ("la demande à la demande" in text) { text = text.replace("la demande à la demande", "la séance à la demande"); applied += "c-demande-a-la-demande" }
+            // (h) Cooper : aucune zone dérivée (politique Android) — deux phrases exactes remplacées.
+            if (COOPER_POLICY.any { it.first in text }) { COOPER_POLICY.forEach { (old, new) -> text = text.replace(old, new) }; applied += "h-cooper-policy-android" }
             // (d) anglicisme « comfortable ».
             if ("sac à dos comfortable" in text) { text = text.replace("sac à dos comfortable", "sac à dos confortable"); applied += "d-confortable" }
             return text to applied

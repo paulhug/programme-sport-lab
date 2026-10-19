@@ -47,6 +47,49 @@ class CwEngines002ContractsTest {
     }
 
     @Test
+    fun `a missing run reference and an unusable one share the sentence but not the fact`() {
+        val input = ctx("history-cooper-none").input
+        val kind = RunSessionsOnDemand.Kind.TEMPO
+        val absent = RunSessionsOnDemand.explain(pack, input, emptyList(), NOW, kind, 45)
+        val staleTest = S.leger(40)
+        val stale = RunSessionsOnDemand.explain(pack, input, listOf(staleTest), NOW, kind, 45)
+        val broken = S.leger(3).copy(respected = false)
+        val unusable = RunSessionsOnDemand.explain(pack, input, listOf(broken), NOW, kind, 45)
+        val usable = RunSessionsOnDemand.explain(pack, input, listOf(S.leger(3)), NOW, kind, 45)
+
+        assertNull(absent.report.plan); assertNull(stale.report.plan); assertNull(unusable.report.plan)
+        assertEquals(absent.report.blockers, stale.report.blockers)
+        assertEquals(absent.report.blockers, unusable.report.blockers)
+        assertNotNull(usable.report.plan)
+        assertTrue(usable.refusals.none { it.code == Code.RUN_REFERENCE_MISSING })
+
+        val missing = absent.refusals.first { it.code == Code.RUN_REFERENCE_MISSING }
+        val staleReason = stale.refusals.first { it.code == Code.RUN_REFERENCE_MISSING }
+        val brokenReason = unusable.refusals.first { it.code == Code.RUN_REFERENCE_MISSING }
+        assertEquals(missing.legacyText, staleReason.legacyText)
+        assertEquals(Action.TAKE_RUN_TEST, missing.alternative?.action)
+        assertEquals(Action.TAKE_RUN_TEST, staleReason.alternative?.action)
+        assertNull("aucun Luc Léger ni Cooper : la référence reste nulle", missing.facts.reference)
+        assertEquals(SportReasons.ReferenceKind.LEGER_TEST, staleReason.facts.reference?.kind)
+        assertEquals(staleTest.id, staleReason.facts.reference?.id)
+        assertEquals(staleTest.at, staleReason.facts.reference?.at)
+        assertNull("aucune vitesse inventée pour un test inutilisable", staleReason.facts.vmaMetersPerSecond)
+        assertEquals(broken.id, brokenReason.facts.reference?.id)
+        assertEquals(broken.at, brokenReason.facts.reference?.at)
+        assertEquals(SportReasons.ReferenceKind.LEGER_TEST, brokenReason.facts.reference?.kind)
+        assertNull(brokenReason.facts.vmaMetersPerSecond)
+        assertEquals(staleTest.id, stale.refusals.first { it.code == Code.GUIDANCE_TAKE_RUN_TEST }.facts.reference?.id)
+
+        val onDemand = SessionOnDemand.proposeExplained(pack, input, NOW, req("run-TEMPO-30"), listOf(staleTest))
+        val carried = onDemand.refusals.first { it.code == Code.RUN_REFERENCE_MISSING }
+        assertEquals(staleTest.id, carried.facts.reference?.id)
+        assertEquals(
+            stale.report.blockers + listOf("La course facile reste disponible : elle est toujours proposable prudemment, sans référence."),
+            onDemand.proposal.blockers,
+        )
+    }
+
+    @Test
     fun `budget too short carries budget, required minutes and the actionable alternative`() {
         val all = S.contexts.flatMap { c -> S.requests.map { r -> SessionOnDemand.proposeExplained(pack, c.input, NOW, r.request, c.tests) } }
         val short = all.flatMap { it.refusals }.filter { it.code == Code.BUDGET_TOO_SHORT }
@@ -168,6 +211,39 @@ class CwEngines002ContractsTest {
         val a = HyroxPrograms.eligibility(pack, ctx("aerobic-goal").input)
         assertTrue(a.eligible); assertFalse(a.hybridGoal); assertEquals("aerobic", a.goalQuality)
         assertEquals(setOf("hybrid", "aerobic", "legs"), a.qualitiesOpeningFormat)
+        // La qualité transférée produit une séance HyroxPrograms, pas seulement un drapeau.
+        // 56 min moteur : la demande à la demande de 45 min bute ensuite sur le budget historique,
+        // jamais sur un faux « objectif hybrid requis ».
+        val aeroPlan = HyroxPrograms.explain(pack, ctx("aerobic-goal").input, NOW)
+        assertNotNull(aeroPlan.report.plan)
+        assertEquals(56, aeroPlan.report.plan!!.let { Coach.estimateMinutes(it) })
+        val legsInput = ctx("hyrox-goal").input.copy(goals = listOf(S.goal("gl", "legs")))
+        val legs = HyroxPrograms.explain(pack, legsInput, NOW)
+        assertTrue(legs.eligibility.eligible)
+        assertEquals("legs", legs.eligibility.goalQuality)
+        assertFalse(legs.eligibility.hybridGoal)
+        assertNotNull(legs.report.plan)
+        assertEquals(56, Coach.estimateMinutes(legs.report.plan!!))
+        fun onDemand(input: Input, requestId: String) =
+            SessionOnDemand.proposeExplained(pack, input, NOW, req(requestId), emptyList())
+        val legs45 = onDemand(legsInput, "hyrox-45")
+        val short = legs45.refusals.single { it.code == Code.BUDGET_TOO_SHORT }
+        assertEquals(45, short.facts.budgetMinutes)
+        assertEquals(47, short.facts.requiredMinutes)
+        assertTrue(legs45.refusals.none { it.code == Code.HYROX_GOAL_REQUIRED })
+        assertNull(legs45.proposal.plan)
+        assertNotNull(onDemand(legsInput, "hyrox-90").proposal.plan)
+        val aero45 = onDemand(ctx("aerobic-goal").input, "hyrox-45")
+        assertEquals(Code.BUDGET_TOO_SHORT, aero45.refusals.single { it.code == Code.BUDGET_TOO_SHORT }.code)
+        assertTrue(aero45.refusals.none { it.code == Code.HYROX_GOAL_REQUIRED })
+        assertNotNull(onDemand(ctx("aerobic-goal").input, "hyrox-90").proposal.plan)
+        val hybridBuilt = HyroxPrograms.explain(pack, ctx("hyrox-goal").input, NOW)
+        assertNotNull(hybridBuilt.report.plan)
+        assertEquals(56, Coach.estimateMinutes(hybridBuilt.report.plan!!))
+        val hybrid45 = onDemand(ctx("hyrox-goal").input, "hyrox-45")
+        assertEquals(Code.BUDGET_TOO_SHORT, hybrid45.refusals.single { it.code == Code.BUDGET_TOO_SHORT }.code)
+        assertTrue(hybrid45.refusals.none { it.code == Code.HYROX_GOAL_REQUIRED })
+        assertNotNull(onDemand(ctx("hyrox-goal").input, "hyrox-90").proposal.plan)
         // La voie à la demande suit exactement la même éligibilité.
         for (c in S.contexts) {
             val e = HyroxPrograms.eligibility(pack, c.input)
@@ -212,9 +288,17 @@ class CwEngines002ContractsTest {
         fun gate(id: String) = RunSessionsOnDemand.longRunGate(ctx(id).input, NOW)
         val manual = gate("manual-continuous")
         assertTrue(manual.open); assertEquals(Origin.MANUAL, manual.reference?.provenance); assertEquals(2700L, manual.admissibleSeconds)
+        // Continuité DÉCLARÉE (CONTINUOUS, sans durée active mesurée) : la porte s'ouvre quand même.
+        // continuityDemonstrated reste faux — ce n'est pas une continuité mesurée.
+        assertEquals(false, manual.reference?.continuityDemonstrated)
+        assertEquals(ActiveDuration.Admissibility.ADMITTED_ELAPSED_VOLUME, manual.reference?.admissibility)
+        assertEquals(EffortContinuity.CONTINUOUS, ctx("manual-continuous").input.activities.single().effortContinuity)
         // Règle du lab exposée telle quelle : une course importée PAR_DEFAULT de 45 min ouvre aussi la sortie longue.
         val health = gate("health-run-par-default")
         assertTrue(health.open); assertEquals(Origin.IMPORTED, health.reference?.provenance)
+        assertEquals(false, health.reference?.continuityDemonstrated)
+        assertEquals(ActiveDuration.Admissibility.ADMITTED_ELAPSED_VOLUME, health.reference?.admissibility)
+        assertEquals(EffortContinuity.PAR_DEFAULT, ctx("health-run-par-default").input.activities.single().effortContinuity)
         // Pauses déclarées sans durée active : pas une référence admissible.
         val paused = gate("paused-run-no-active")
         assertFalse(paused.open); assertNull(paused.reference)

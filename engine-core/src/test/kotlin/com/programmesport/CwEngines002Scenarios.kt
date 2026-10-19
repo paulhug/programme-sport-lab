@@ -133,7 +133,10 @@ object CwEngines002Scenarios {
         multi: MultisportOnDemand.MultisportSessionKind? = null, focus: SessionFocus? = null,
         bodyweightOnly: Boolean = false, gym: Boolean = false, sessionEquipment: Set<String> = emptySet(),
         excluded: Set<String> = emptySet(),
-    ) = SessionOnDemandRequest(kind, minutes, bodyweightOnly, gym, focus, runKind, multi, sessionEquipment, excluded, NOW)
+    ) = SessionOnDemandRequest(
+        kind = kind, minutes = minutes, bodyweightOnly = bodyweightOnly, gymSetup = gym, focus = focus,
+        runKind = runKind, multisportKind = multi, sessionEquipment = sessionEquipment, excludedSports = excluded, at = NOW,
+    )
 
     val requests: List<Request> by lazy {
         buildList {

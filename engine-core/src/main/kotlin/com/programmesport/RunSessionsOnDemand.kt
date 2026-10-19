@@ -110,6 +110,22 @@ object RunSessionsOnDemand {
         )
     }
 
+    /**
+     * Dernier Luc Léger ou Cooper enregistré, quand [RunTrainingZones.applicable] n'en retient aucun.
+     * Null = aucun de ces protocoles : la référence est absente. Sinon elle est inutilisable
+     * (hors fenêtre, incomplète ou non standardisée). Aucune vitesse n'est inventée.
+     */
+    private fun relatedButNotApplicable(pack: Pack, tests: List<TestResult>): SportReasons.Reference? {
+        val leger = pack.tests.firstOrNull { it.id == "leger_20m" }?.id
+        val cooper = pack.tests.firstOrNull { it.id == "cooper_720" }?.id
+        val newest = tests
+            .filter { it.protocol == leger || it.protocol == cooper }
+            .maxWithOrNull(compareBy<TestResult> { it.at }.thenBy { it.id })
+            ?: return null
+        val kind = if (newest.protocol == leger) SportReasons.ReferenceKind.LEGER_TEST else SportReasons.ReferenceKind.COOPER_ESTIMATE
+        return SportReasons.Reference(kind, id = newest.id, at = newest.at)
+    }
+
     fun longRunGate(input: Input, now: Long): LongRunGate {
         val last = lastAdmissibleRun(input, now)
         val seconds = last?.second
@@ -170,18 +186,23 @@ object RunSessionsOnDemand {
         val easyBasis = if (easyDefault) StepPrescriptions.PaceBasis.DEFAULT_PRUDENT_PACE else StepPrescriptions.PaceBasis.DECLARED_EASY_PACE
 
         // Référence VMA : uniquement pour les types VMA-dépendants. Jamais inventée :
-        // Luc Léger (mesure) ou Cooper (estimation dite comme telle), sinon refus.
+        // Luc Léger (mesure, km/h converti en m/s, dernier palier entièrement réussi) ; un Cooper
+        // reste un résultat de test mais ne dérive aucune zone (politique produit, voir CooperEstimate).
         val vmaDependent = kind in setOf(Kind.TEMPO, Kind.THRESHOLD, Kind.SHORT_INTERVALS, Kind.LONG_INTERVALS, Kind.VMA)
         var vmaRef: RunTrainingZones.VmaReference? = null
         if (vmaDependent) {
             val (ref, why) = RunTrainingZones.applicable(pack, tests, now)
             vmaRef = ref
             if (ref == null) {
+                // Un test Léger/Cooper peut exister sans être applicable (périmé, incomplet,
+                // non standardisé). La phrase historique est la même ; le fait `reference`
+                // distingue « aucun test » (null) de « test présent mais inutilisable ».
+                val related = relatedButNotApplicable(pack, tests)
                 val testAlt = SportReasons.Alternative(SportReasons.Action.TAKE_RUN_TEST)
                 blockers.add(reason(SportReasons.Code.RUN_REFERENCE_MISSING, why ?: "Aucune référence de vitesse maximale valide : aucune allure spécifique ne peut être prescrite sans invention.",
-                    SportReasons.Facts(runKind = kind, maxAgeDays = RunTrainingZones.WINDOW_DAYS), testAlt))
-                blockers.add(reason(SportReasons.Code.GUIDANCE_TAKE_RUN_TEST, "Voie réellement disponible : passez un test Luc Léger (mesure de palier, prioritaire) ou un Cooper (VMA estimée, dite comme telle) depuis la section Tests — c'est la seule façon d'obtenir des allures tempo/seuil/VMA chiffrées et comparables.",
-                    SportReasons.Facts(runKind = kind), testAlt))
+                    SportReasons.Facts(runKind = kind, maxAgeDays = RunTrainingZones.WINDOW_DAYS, reference = related), testAlt))
+                blockers.add(reason(SportReasons.Code.GUIDANCE_TAKE_RUN_TEST, "Voie réellement disponible : passez un test Luc Léger complet depuis la section Tests ; la conversion Cooper en zones n’est pas qualifiée — c'est la seule façon d'obtenir des allures tempo/seuil/VMA chiffrées et comparables.",
+                    SportReasons.Facts(runKind = kind, reference = related), testAlt))
                 return done(null, blockers.distinct(), emptyList())
             }
             val refFacts = SportReasons.Facts(

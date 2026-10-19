@@ -1,3 +1,7 @@
+> **Consolidation canonique (`grokbot3/sport-canonical-consolidation`)** : la formule Cooper ci-dessous vit désormais dans
+> `CooperEstimate` (estimation seule) ; `RunTrainingZones` suit Android (aucune zone depuis un Cooper, dernier palier
+> Léger entièrement réussi). Voir `golden-cooper-policy.md`.
+
 # CW-ENGINES-002 — correction (g) : unité de la VMA, justification des écarts golden
 
 Correctif : `93669d6` (RunTrainingZones). Base : `6a21b22`.
