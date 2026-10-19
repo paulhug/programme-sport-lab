@@ -191,21 +191,23 @@ class CwEngines002RareCodesTest {
             seconds = 720.0, distanceM = distanceM)
     }
 
-    @Test fun RunZonesFromCooperEstimate() {
+    @Test fun RunZonesFromCooperEstimateIsUnreachableByProductPolicy() {
+        // Consolidation canonique : politique Android (programme-sport 15a15423) — un Cooper ne
+        // dérive aucune zone. Le code reste déclaré (compatibilité des contrats), il devient
+        // inatteignable par décision produit ; le Cooper reste exposé comme référence liée.
         val test = cooper(2600.0, 3)
-        val expected = RunTrainingZones.fromCooper(2600.0, test.at)!!
+        assertNull(RunTrainingZones.fromCooper(2600.0, test.at))
         val x = run(S.input(S.history), listOf(test), RunSessionsOnDemand.Kind.THRESHOLD)
-        val r = x.notices.single { it.code == Code.RUN_ZONES_FROM_COOPER_ESTIMATE }
-        assertEquals(ReferenceKind.COOPER_ESTIMATE, r.facts.reference?.kind)
-        assertEquals(test.at, r.facts.reference?.at)
-        assertNull("aucun id de résultat n'est exposé par la référence", r.facts.reference?.id)
-        assertNull(r.facts.reference?.provenance)
-        assertEquals(expected.vmaMs, r.facts.vmaMetersPerSecond!!, 0.0)
-        assertEquals(RunSessionsOnDemand.Kind.THRESHOLD, r.facts.runKind)
-        assertEquals("VMA estimée depuis le test Cooper (${expected.basis}) ; zones indicatives, à confirmer par un Luc Léger complet.", r.legacyText)
-        assertNotNull(x.report.plan)
-        // Contre-épreuve : un Luc Léger complet prime sur l'estimation Cooper.
+        assertNull(x.report.plan)
+        assertFalse(x.notices.any { it.code == Code.RUN_ZONES_FROM_COOPER_ESTIMATE })
+        val missing = x.refusals.single { it.code == Code.RUN_REFERENCE_MISSING }
+        assertEquals(ReferenceKind.COOPER_ESTIMATE, missing.facts.reference?.kind)
+        assertEquals(test.id, missing.facts.reference?.id)
+        assertEquals(test.at, missing.facts.reference?.at)
+        assertTrue(missing.legacyText.contains("La conversion Cooper en zones n\u2019est pas qualifi\u00e9e"))
+        // Contre-épreuve : un Luc Léger complet ouvre les zones, Cooper présent ou non.
         val both = run(S.input(S.history), listOf(test, S.leger()), RunSessionsOnDemand.Kind.THRESHOLD)
+        assertNotNull(both.report.plan)
         assertFalse(both.notices.any { it.code == Code.RUN_ZONES_FROM_COOPER_ESTIMATE })
         assertTrue(both.notices.any { it.code == Code.RUN_ZONES_FROM_LEGER })
     }

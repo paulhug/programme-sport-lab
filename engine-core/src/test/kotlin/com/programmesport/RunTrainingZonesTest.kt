@@ -46,31 +46,37 @@ class RunTrainingZonesTest {
     // ——— Zones ———
 
     @Test
-    fun `vma depuis luc leger - vitesse du palier, mesure (pas estimation)`() {
-        val ref = RunTrainingZones.fromShuttle(8, 1, now - day)
-        assertNotNull(ref)
-        // CW-ENGINES-002 : ShuttleBenchmark.speed rend des km/h (8 + 0,5 × palier, Léger et al.
-        // 1988) ; la VMA est stockée en m/s. L'ancienne attente comparait des km/h à des m/s.
-        assertEquals(ShuttleBenchmark.speed(8) / 3.6, ref!!.vmaMs, 1e-9)
-        assertEquals(ShuttleBenchmark.speed(8), ref.vmaKmh, 1e-9)
-        assertFalse("palier complet = mesure, pas estimation", ref.estimated)
-        assertTrue(ref.basis.contains("palier 8"))
+    fun `vma depuis luc leger - dernier palier entierement reussi, km h en m s, mesure`() {
+        // Politique Android canonique (programme-sport 15a15423) : la VMA est la vitesse du
+        // dernier palier ENTIÈREMENT réussi ; ShuttleBenchmark.speed rend des km/h (8 + 0,5 ×
+        // palier), la VMA est stockée en m/s.
+        val partial = RunTrainingZones.fromShuttle(8, 1, now - day)
+        assertNotNull(partial)
+        assertEquals(ShuttleBenchmark.speed(7) / 3.6, partial!!.vmaMs, 1e-9)
+        assertEquals(ShuttleBenchmark.speed(7), partial.vmaKmh, 1e-9)
+        assertFalse("palier réussi = mesure, pas estimation", partial.estimated)
+        assertTrue(partial.basis.contains("dernier palier enti\u00e8rement r\u00e9ussi 7"))
+        val full = RunTrainingZones.fromShuttle(8, ShuttleBenchmark.count(8), now - day)!!
+        assertEquals(ShuttleBenchmark.speed(8), full.vmaKmh, 1e-9)
+        assertNull("aucun palier entièrement réussi : aucune VMA", RunTrainingZones.fromShuttle(1, 1, now - day))
+        assertNull(RunTrainingZones.fromShuttle(0, 1, now - day))
+        assertNull(RunTrainingZones.fromShuttle(8, ShuttleBenchmark.count(8) + 1, now - day))
     }
 
     @Test
-    fun `vma depuis cooper - Cooper 1968 puis Leger et Mercier 1984, ESTIMATION dite`() {
-        val ref = RunTrainingZones.fromCooper(2800.0, now - day)
-        assertNotNull(ref)
-        // CW-ENGINES-002 : l'ancienne attente (2800 × 105 / 12 000 = 24,5 « m/s ») recopiait un
-        // défaut d'unité. Référence publiée : VO2max = (d − 504,9) / 44,73 (Cooper, JAMA 1968) ;
+    fun `cooper - estimation separee, jamais une zone prescrite`() {
+        // Politique de prescription : aucune zone dérivée d'un Cooper (décision produit).
+        assertNull(RunTrainingZones.fromCooper(2800.0, now - day))
+        // Estimation (séparée) : VO2max = (d − 504,9) / 44,73 (Cooper, JAMA 1968) ;
         // VMA (km/h) = VO2max / 3,5 (Léger & Mercier, Sports Med 1984) ; m/s = km/h / 3,6.
+        val e = CooperEstimate.estimate(2800.0)!!
         val vo2max = (2800.0 - 504.9) / 44.73
-        assertEquals(vo2max / 3.5 / 3.6, ref!!.vmaMs, 1e-9)
-        assertTrue("ordre de la vitesse moyenne tenue 12 min", ref.vmaMs in (2800.0 / 720.0)..(2800.0 / 720.0 * 1.2))
-        assertTrue("le Cooper est une estimation dite", ref.estimated)
-        assertTrue(ref.basis.contains("estim\u00e9e"))
-        assertTrue(ref.basis.contains("Cooper 1968"))
-        assertNull("distance sous l'ordonnée à l'origine de Cooper : aucune VMA", RunTrainingZones.fromCooper(500.0, now - day))
+        assertEquals(vo2max, e.vo2max, 1e-9)
+        assertEquals(vo2max / 3.5 / 3.6, e.vmaMs, 1e-9)
+        assertTrue("ordre de la vitesse moyenne tenue 12 min", e.vmaMs in (2800.0 / 720.0)..(2800.0 / 720.0 * 1.2))
+        assertTrue(e.withinValidity)
+        assertNull("distance sous l'ordonnée à l'origine de Cooper : aucune estimation", CooperEstimate.estimate(500.0))
+        assertNull(CooperEstimate.estimate(Double.NaN))
     }
 
     @Test
@@ -88,7 +94,7 @@ class RunTrainingZonesTest {
 
     @Test
     fun `fenetres d allure - ordre correct, conversions tapis coherentes`() {
-        val ref = RunTrainingZones.fromShuttle(8, 1, now - day)!! // 12,0 km/h
+        val ref = RunTrainingZones.fromShuttle(8, ShuttleBenchmark.count(8), now - day)!! // palier 8 complet : 12,0 km/h
         val endurance = RunTrainingZones.paceWindow(ref, RunTrainingZones.ZoneKind.ENDURANCE)!!
         val vma = RunTrainingZones.paceWindow(ref, RunTrainingZones.ZoneKind.VMA)!!
         // L'endurance est plus lente (s/km plus grand) que la VMA.
@@ -184,11 +190,17 @@ class RunTrainingZonesTest {
     }
 
     @Test
-    fun `cooper estimation - seances prescrites avec mention d'incertitude`() {
+    fun `cooper seul - refus honnete, le test reste un resultat reel`() {
+        // Politique Android : un Cooper enregistré n'ouvre aucune allure ; la raison le dit.
         val cooper = cooperResult(now - day, 2800.0)
+        val (ref, reason) = RunTrainingZones.applicable(pack, listOf(cooper), now)
+        assertNull(ref)
+        assertTrue(reason!!.contains("La conversion Cooper en zones n\u2019est pas qualifi\u00e9e"))
         val report = RunSessions.build(pack, input(), listOf(cooper), now, RunSessions.Kind.TEMPO)
-        val plan = requireNotNull(report.plan) { "COOPER tempo, blockers=${report.blockers}" }
-        assertTrue(plan.reasons.any { it.contains("estim\u00e9e") })
+        assertNull(report.plan)
+        assertTrue(report.blockers.any { it.contains("Cooper") })
+        // Le Cooper reste un vrai résultat de test : un objectif Cooper le lit tel quel.
+        assertEquals(2800.0, cooper.value, 0.0)
     }
 
     @Test

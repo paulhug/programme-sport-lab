@@ -15,6 +15,10 @@ import org.junit.Test
  * Bornes de plausibilité : elles ne fixent aucune règle nouvelle, elles découlent du protocole
  * lui-même — un palier Léger va de 8,5 à 18,5 km/h (paliers 1 à 21) et les zones vont de
  * 60 % à 105 % de la VMA (RunTrainingZones.ZoneKind).
+ *
+ * Consolidation canonique : RunTrainingZones suit la politique Android (dernier palier
+ * entièrement réussi, aucune zone depuis un Cooper). Les tests Cooper visent désormais
+ * l'estimation séparée [CooperEstimate], qui n'est pas branchée sur la prescription.
  */
 class CwEngines002VmaUnitsDefectTest {
     private val S = CwEngines002Scenarios
@@ -36,7 +40,7 @@ class CwEngines002VmaUnitsDefectTest {
     }
 
     @Test fun CooperVmaStaysInTheOrderOfTheMeasuredMeanSpeed() {
-        val ref = RunTrainingZones.fromCooper(2600.0, S.NOW)!!
+        val ref = CooperEstimate.estimate(2600.0)!!
         val meanMs = 2600.0 / 720.0
         // Une VMA estimée ne peut pas valoir plusieurs fois la vitesse moyenne tenue 12 minutes.
         assertTrue("VMA ${ref.vmaMs} m/s pour une moyenne de $meanMs m/s", ref.vmaMs < meanMs * 1.5)
@@ -45,7 +49,7 @@ class CwEngines002VmaUnitsDefectTest {
 
     @Test fun EveryStageGivesPaceWindowsInsideTheProtocolRange() {
         for (stage in 1..ShuttleBenchmark.STAGES) {
-            val ref = RunTrainingZones.fromShuttle(stage, 1, S.NOW)!!
+            val ref = RunTrainingZones.fromShuttle(stage, ShuttleBenchmark.count(stage), S.NOW)!!
             for (kind in RunTrainingZones.ZoneKind.values()) {
                 val w = RunTrainingZones.paceWindow(ref, kind)!!
                 assertTrue("palier $stage $kind ${w.fastestSecondsPerKm}", w.fastestSecondsPerKm >= fastestPace)
@@ -59,7 +63,7 @@ class CwEngines002VmaUnitsDefectTest {
         // environ 1760 à 4400 m au Cooper. En dessous, l'estimation sous-estime (limite dite,
         // non transformée en règle ici).
         for (d in 1800..4000 step 100) {
-            val ref = RunTrainingZones.fromCooper(d.toDouble(), S.NOW)!!
+            val ref = CooperEstimate.estimate(d.toDouble())!!
             val mean = d / 720.0
             assertTrue("$d m : ${ref.vmaMs} m/s", ref.vmaMs in (mean * 0.75)..(mean * 1.2))
         }

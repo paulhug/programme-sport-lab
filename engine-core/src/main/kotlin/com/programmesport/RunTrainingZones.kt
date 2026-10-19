@@ -2,52 +2,14 @@ package com.programmesport
 
 import kotlin.math.roundToInt
 
-/**
- * Zones d'entraînement de course dérivées UNIQUEMENT d'un test standardisé valide (P0, famille 2).
- *
- * ## Ce que ce fichier ne fait jamais
- * - Il n'invente aucune VMA : sans test Luc Léger ou Cooper valide et daté, `fromTest` rend
- *   null avec la raison ; aucune valeur par défaut, aucun « 60 % de la vitesse max supposée ».
- * - Il n'extrapole pas : la VMA vient du protocole réel (vitesse du dernier palier complet
- *   pour Luc Léger ; pour le Cooper, VO2max estimée puis convertie en vitesse — dit comme
- *   ESTIMATION avec sa limite, jamais comme une mesure).
- *
- * ## Unités (CW-ENGINES-002, défaut corrigé)
- * `VmaReference.vmaMs` est en m/s. `ShuttleBenchmark.speed` rend des km/h (protocole Léger) :
- * la conversion km/h → m/s est explicite ([KMH_PER_MS]). Auparavant la vitesse du palier était
- * lue comme des m/s (palier 6 = « 11 m/s ») et le Cooper donnait `d × 105 / 12 000` m/s
- * (22,75 m/s pour 2600 m), d'où des allures de 42 à 99 s/km.
- * - Il ne convertit pas une discipline en une autre et ne touche pas aux zones FC (données
- *   capteur : Work).
- *
- * ## Zones exposées (part des vitesses de VMA, fractions usuelles, bornées et sourcées)
- * ENDURANCE (0.60–0.72) · FOND/TEMPO (0.72–0.82) · SEUIL (0.82–0.92) · VMA (0.92–1.05)
- * Les fenêtres d'allure en s/km et km/h (tapis) découlent de la VMA ; l'incertitude de
- * l'estimation est transportée dans chaque zone.
- */
+/** Zones from a valid, dated standardized shuttle test, using explicit km/h to m/s
+ * conversion. The laboratory Cooper conversion is unqualified and returns no zones;
+ * measured Cooper results stay available to the rest of the product unchanged. */
 object RunTrainingZones {
     private const val DAY = 86_400_000L
 
     /** Fenêtre de validité du test servant de référence (28 j, même règle que le spécifique course). */
     const val WINDOW_DAYS = 28
-
-    /** 1 m/s = 3,6 km/h. */
-    const val KMH_PER_MS = 3.6
-
-    /**
-     * Cooper (1968) : VO2max (ml/kg/min) = (distance en 12 min, m − 504,9) / 44,73.
-     * Cooper K.H., « A means of assessing maximal oxygen intake. Correlation between field
-     * and treadmill testing », JAMA 203(3):201–204, 1968.
-     */
-    const val COOPER_INTERCEPT_M = 504.9
-    const val COOPER_SLOPE_M_PER_ML = 44.73
-
-    /**
-     * Coût énergétique de la course sur piste, 8 à 25 km/h : VO2 (ml/kg/min) ≈ 3,5 × vitesse
-     * (km/h). Léger L., Mercier D., « Gross energy cost of horizontal treadmill and track
-     * running », Sports Medicine 1:270–277, 1984 (doi:10.2165/00007256-198401040-00003).
-     */
-    const val TRACK_VO2_PER_KMH = 3.5
 
     enum class ZoneKind(val label: String, val lowFraction: Double, val highFraction: Double) {
         ENDURANCE("Endurance fondamentale", 0.60, 0.72),
@@ -98,30 +60,21 @@ object RunTrainingZones {
      * ne compte pas.
      */
     fun fromShuttle(stage: Int, shuttle: Int, at: Long): VmaReference? {
-        if (stage <= 0) return null
-        // km/h du palier : 8,0 + 0,5 × palier (Léger L., Mercier D., Gadoury C., Lambert J.,
-        // « The multistage 20 metre shuttle run test for aerobic fitness », J Sports Sci
-        // 6(2):93–101, 1988, doi:10.1080/02640418808729800).
-        val speedKmh = ShuttleBenchmark.speed(stage)
-        // Le palier n'est réussi que si sa dernière navette est annoncée complète : 0/0 = aucun.
-        if (shuttle <= 0) return null
-        if (shuttle > ShuttleBenchmark.count(stage)) return null
-        return VmaReference(speedKmh / KMH_PER_MS, at, "Luc Léger : palier $stage, navette $shuttle (${speedKmh} km/h du palier)", estimated = false)
+        if (stage !in 1..ShuttleBenchmark.STAGES || shuttle !in 1..ShuttleBenchmark.count(stage)) return null
+        val completed = if (shuttle == ShuttleBenchmark.count(stage)) stage else stage - 1
+        if (completed < 1) return null
+        // ShuttleBenchmark.speed is km/h (its cadence uses 72000/speed ms per 20 m).
+        val kmh = ShuttleBenchmark.speed(completed)
+        return VmaReference(kmh / 3.6, at,
+            "Luc Léger : dernier palier entièrement réussi $completed ($kmh km/h)", estimated = false)
     }
 
-    /**
-     * VMA depuis un test Cooper valide : distance maximale courue en 12 minutes.
-     * VMA estimée : VO2max de Cooper (1968), puis vitesse de même coût sur piste
-     * (Léger & Mercier 1984, VO2 ≈ 3,5 × km/h) — ESTIMATION dite comme telle, jamais une
-     * mesure directe. DÉCISION À CONFIRMER : l'ancienne formule citait une « relation
-     * d'Astrand ×105 » non retrouvée et dimensionnellement fausse ; la chaîne Cooper →
-     * VO2max → VMA ci-dessus est la référence standard publiée.
-     */
+    /** No qualified Cooper-to-VMA conversion is available in this integration. */
     fun fromCooper(distanceM: Double, at: Long): VmaReference? {
-        if (!distanceM.isFinite() || distanceM <= COOPER_INTERCEPT_M) return null
-        val vo2max = (distanceM - COOPER_INTERCEPT_M) / COOPER_SLOPE_M_PER_ML
-        val vmaKmh = vo2max / TRACK_VO2_PER_KMH
-        return VmaReference(vmaKmh / KMH_PER_MS, at, "Cooper : ${number(distanceM)} m en 12 min ; VMA estimée (Cooper 1968 puis Léger & Mercier 1984)", estimated = true)
+        // The laboratory formula distanceM * 105 / 12000 was labelled m/s but
+        // produces 24.5 m/s for 2800 m. No unverified replacement prescription.
+        // Keep the measured Cooper result; only its zone conversion is unavailable.
+        return null
     }
 
     /**
@@ -146,7 +99,7 @@ object RunTrainingZones {
         // Un Luc Léger complet (mesure de palier) prime sur un Cooper (estimation).
         val ref = legerRef ?: cooperRef
         return ref to if (ref == null)
-            "Aucun test de course valide dans les $WINDOW_DAYS derniers jours : aucune zone ni allure spécifique ne peut être prescrite ; passez un Luc Léger ou un Cooper."
+            "Aucun test de course valide dans les $WINDOW_DAYS derniers jours : aucune zone ni allure spécifique ne peut être prescrite ; passez un Luc Léger complet. La conversion Cooper en zones n’est pas qualifiée et ne prescrit aucune allure."
         else null
     }
 
@@ -161,7 +114,7 @@ object RunTrainingZones {
 
     /** Toutes les fenêtres, avec l'estimation transportée. */
     fun allWindows(reference: VmaReference?): Map<ZoneKind, PaceWindow> =
-        ZoneKind.entries.associateWith { paceWindow(reference, it)!!.copy() }
+        if (reference == null) emptyMap() else ZoneKind.entries.associateWith { paceWindow(reference, it)!!.copy() }
 
     /** Conversion s/km → km/h (tapis), sans arrondi trompeur. */
     fun kmh(secondsPerKm: Int): Double {
